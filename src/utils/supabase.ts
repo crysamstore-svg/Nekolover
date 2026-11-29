@@ -702,7 +702,7 @@ export async function sincronizarPayPalConZoho(
         emailSent: false,
         pendingSetup: true,
         message:
-          'Pago registrado en PayPal. Si aún no recibes el código en tu correo, usa tu ID de transacción o escríbenos a nekolover.online@nekolover.Online.'
+          'Pago registrado en PayPal. Si aún no recibes el código en tu correo, usa tu ID de transacción o escríbenos a nekolover.online@nekolover.online.'
       };
     }
 

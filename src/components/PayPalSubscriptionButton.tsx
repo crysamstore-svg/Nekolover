@@ -5,6 +5,8 @@ interface PayPalSubscriptionButtonProps {
   onSuccess: (subscriptionID: string) => void;
   onError?: (error: any) => void;
   onCheckoutClick?: () => void;
+  consentAccepted?: boolean;
+  onConsentRequired?: () => void;
   userEmail?: string;
 }
 
@@ -21,7 +23,9 @@ declare global {
 export const PayPalSubscriptionButton: React.FC<PayPalSubscriptionButtonProps> = ({
   onSuccess,
   onError,
-  onCheckoutClick
+  onCheckoutClick,
+  consentAccepted = true,
+  onConsentRequired
 }) => {
   const [sdkReady, setSdkReady] = useState(false);
   const [sdkFailed, setSdkFailed] = useState(false);
@@ -149,8 +153,17 @@ export const PayPalSubscriptionButton: React.FC<PayPalSubscriptionButtonProps> =
           <div
             ref={containerRef}
             id={containerId}
-            className="w-full block min-h-[46px]"
+            className={`w-full block min-h-[46px] transition ${!consentAccepted ? 'opacity-50 pointer-events-none' : ''}`}
           />
+
+          {!consentAccepted && (
+            <button
+              type="button"
+              onClick={() => onConsentRequired?.()}
+              aria-label="Acepta las casillas legales antes de continuar con PayPal"
+              className="absolute inset-0 z-10 w-full h-full cursor-pointer bg-transparent rounded-full"
+            />
+          )}
 
           {!sdkReady && (
             <div className="flex items-center justify-center gap-2 py-2 px-3 rounded-full bg-white/5 text-[11px] text-amber-200">
@@ -173,12 +186,27 @@ export const PayPalSubscriptionButton: React.FC<PayPalSubscriptionButtonProps> =
             return { target: '_blank', rel: 'noopener noreferrer' };
           }
         })())}
-        onClick={() => onCheckoutClick?.()}
-        className="w-full min-h-[44px] py-3 px-4 rounded-full bg-[#0070ba] hover:bg-[#005ea6] active:scale-[0.98] text-white font-bold text-xs shadow-[0_4px_16px_rgba(0,112,186,0.4)] transition flex items-center justify-center gap-2 border border-blue-300/30"
+        onClick={(e) => {
+          if (!consentAccepted) {
+            e.preventDefault();
+            onConsentRequired?.();
+            return;
+          }
+          onCheckoutClick?.();
+        }}
+        className={`w-full min-h-[44px] py-3 px-4 rounded-full bg-[#0070ba] hover:bg-[#005ea6] active:scale-[0.98] text-white font-bold text-xs shadow-[0_4px_16px_rgba(0,112,186,0.4)] transition flex items-center justify-center gap-2 border border-blue-300/30 ${
+          !consentAccepted ? 'opacity-65' : ''
+        }`}
       >
         <span>🅿️ Iniciar 3 días gratis con PayPal (luego $2/mes)</span>
         <ExternalLink className="w-3.5 h-3.5 shrink-0" />
       </a>
+
+      {!consentAccepted && (
+        <p className="text-[11px] text-amber-200 text-center bg-amber-950/50 border border-amber-400/40 rounded-xl px-3 py-1.5 w-full">
+          ☝️ Marca ambas casillas legales arriba para habilitar el pago con PayPal.
+        </p>
+      )}
 
       {(popupBlockedNotice || sdkFailed) && (
         <p className="text-[11px] text-amber-200/90 text-center bg-amber-950/40 border border-amber-400/30 rounded-xl px-3 py-1.5">

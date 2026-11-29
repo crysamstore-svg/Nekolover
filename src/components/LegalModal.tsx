@@ -56,11 +56,11 @@ export const LegalModal: React.FC<LegalModalProps> = ({
               <h3 className="dark-reborn-font font-bold text-base sm:text-lg text-[var(--accent-pink)] flex items-center gap-2">
                 <span>Centro Legal y Transparencia</span>
                 <span className="text-[10px] px-2 py-0.5 rounded-full bg-pink-500/20 text-pink-300 font-mono">
-                  v1.0.0
+                  v1.1.0
                 </span>
               </h3>
               <p className="text-[11px] text-[var(--text-muted)]">
-                Términos, Privacidad, Cookies, Reembolsos y Registro de Consentimiento
+                Términos, Privacidad, Cookies, Reembolsos, Propiedad Intelectual y Registro de Consentimiento
               </p>
             </div>
           </div>
@@ -148,31 +148,46 @@ export const LegalModal: React.FC<LegalModalProps> = ({
             <div className="space-y-4">
               <div className="bg-black/40 border border-white/10 p-3.5 rounded-2xl">
                 <h4 className="font-bold text-sm text-[var(--accent-pink)] mb-1 flex items-center gap-1.5">
-                  <span>1.</span> Naturaleza del Servicio (Software Lector)
+                  <span>1.</span> Naturaleza del Servicio y Edad Mínima
                 </h4>
-                <p className="text-[11px] text-white/80">
-                  <strong>NekoLover Read</strong> es exclusivamente una herramienta técnica de software (visor digital) diseñada para que el usuario abra, lea, organice y personalice sus propios archivos locales (<strong>EPUB, PDF, TXT</strong>). La aplicación se ejecuta de manera local en el navegador del dispositivo.
+                <p className="text-[11px] text-white/80 mb-1.5">
+                  <strong>NekoLover Read</strong> es un proyecto independiente desarrollado a título personal como una herramienta de software (visor digital local) para que el usuario abra, lea, organice y personalice sus propios archivos (<strong>EPUB, PDF, TXT</strong>) y audios locales directamente en su dispositivo.
+                </p>
+                <p className="text-[11px] text-white/75">
+                  Para contratar la suscripción VIP o realizar pagos, debes ser mayor de edad según la ley de tu país (o contar con autorización expresa de tu representante legal).
                 </p>
               </div>
 
               <div className="bg-black/40 border border-white/10 p-3.5 rounded-2xl">
                 <h4 className="font-bold text-sm text-[var(--accent-pink)] mb-1 flex items-center gap-1.5">
-                  <span>2.</span> Responsabilidad del Contenido y Derechos de Autor
+                  <span>2.</span> Responsabilidad del Contenido, Derechos de Autor y Canal DMCA
                 </h4>
                 <p className="text-[11px] text-white/80 mb-2">
-                  El Desarrollador <strong>no almacena, no aloja, no distribuye ni provee ningún tipo de libro o material de lectura comercial</strong>. Es responsabilidad exclusiva del usuario garantizar que cuenta con los derechos o licencias legítimas sobre los archivos que decida cargar en su estantería. El desarrollador se deslinda de cualquier uso ilícito o infracción de propiedad intelectual por parte de terceros.
+                  El Desarrollador <strong>no aloja, no almacena en la nube ni distribuye libros o música comercial protegida por derechos de autor</strong>. Las obras de ejemplo integradas son contenido original del proyecto o clásicos del siglo XIX en dominio público. Es responsabilidad exclusiva del usuario contar con los derechos o licencias legítimas sobre los archivos e imágenes personalizadas que cargue en su dispositivo.
                 </p>
-                <div className="bg-pink-950/40 border border-pink-500/30 p-2.5 rounded-xl text-[10px] text-pink-200">
-                  <strong>🖼️ Verificación de Derechos de Imágenes:</strong> Todas las ilustraciones de estantería y stickers del sistema son de diseño propio o estándar Unicode libre. Los fondos predeterminados provienen de Unsplash bajo licencia libre.
+                <div className="bg-pink-950/40 border border-pink-500/30 p-2.5 rounded-xl text-[10px] text-pink-200 space-y-1">
+                  <p>
+                    <strong>🖼️ Recursos visuales y audio:</strong> Los sonidos ambientales de lluvia y ronroneo se sintetizan en el navegador; las decoraciones integradas pertenecen al proyecto o usan estándar Unicode libre, y los fondos predeterminados provienen de Unsplash.
+                  </p>
+                  <p>
+                    <strong>🔎 Portadas y sinopsis:</strong> Cuando solicitas buscar la ficha de un libro, la app consulta APIs públicas (Google Books, Apple Books y Open Library) enviando solo título/autor. Las portadas mostradas siguen siendo propiedad intelectual de sus respectivas editoriales o autores y se guardan solo en tu navegador.
+                  </p>
+                  <p>
+                    <strong>📩 Reportes de Propiedad Intelectual (DMCA):</strong> Si eres titular de derechos y consideras que algún recurso de la aplicación requiere retiro o atribución, escríbenos a{' '}
+                    <a href="mailto:nekolover.online@nekolover.online" className="underline font-mono text-amber-300">
+                      nekolover.online@nekolover.online
+                    </a>{' '}
+                    para revisarlo y retirarlo de inmediato.
+                  </p>
                 </div>
               </div>
 
               <div className="bg-black/40 border border-white/10 p-3.5 rounded-2xl">
                 <h4 className="font-bold text-sm text-[var(--accent-pink)] mb-1 flex items-center gap-1.5">
-                  <span>3.</span> Privacidad y Almacenamiento Local
+                  <span>3.</span> Marcas de Terceros e Independencia
                 </h4>
                 <p className="text-[11px] text-white/80">
-                  Tus archivos de libros, notas, subrayados y configuraciones se guardan únicamente en el almacenamiento local de tu dispositivo (<code className="text-pink-300">IndexedDB</code>). No subimos tus documentos a ningún servidor externo. Los datos enviados por PayPal o Pago Móvil (Venezuela) se usan únicamente para validar tu suscripción VIP y brindar soporte.
+                  PayPal, WhatsApp, Banesco, Google Books, Apple Books, Open Library y Unsplash son marcas comerciales de sus respectivos propietarios. Se mencionan exclusivamente para describir métodos de pago, soporte o integraciones técnicas públicas, sin que exista patrocinio, asociación ni respaldo oficial hacia <strong>NekoLover Read</strong>.
                 </p>
               </div>
 
@@ -181,13 +196,22 @@ export const LegalModal: React.FC<LegalModalProps> = ({
                   <span>4.</span> Suscripción Premium ($2.00 USD/mes — PayPal o Pago Móvil)
                 </h4>
                 <p className="text-[11px] text-white/80 mb-2">
-                  El acceso a las funciones avanzadas (uso de más de 4 tipografías, colección completa de stickers no felinos, fondos y decoraciones avanzadas de estantería, notas ilimitadas, todos los colores de subrayado y reproductor de música de fondo) requiere una membresía mensual activa procesada mediante <strong>PayPal</strong> (recurrente) o <strong>Pago Móvil en Venezuela</strong> (pago único mensual en Bs. a tasa BCV).
+                  El acceso VIP desbloquea tipografías adicionales, colección completa de stickers, fondos e imágenes propias de estantería, decoraciones exclusivas, notas ilimitadas, todos los colores de subrayado y el reproductor de música de fondo mediante <strong>PayPal</strong> (recurrente con 3 días de prueba gratis) o <strong>Pago Móvil en Venezuela</strong> (pago único mensual en Bs. a tasa BCV).
                 </p>
                 <ul className="list-disc list-inside space-y-1 text-[11px] text-white/80 pl-1">
-                  <li>En suscripciones por PayPal, puedes cancelar el cobro recurrente en cualquier momento desde tu cuenta de PayPal.</li>
-                  <li>En pagos por Pago Móvil no existen cobros automáticos; el acceso dura 30 días tras validar tu referencia.</li>
-                  <li>Al finalizar o cancelar, conservas las funciones Premium hasta que venza el ciclo de 30 días activo.</li>
-                  <li>No se realizan reembolsos por periodos ya facturados o códigos ya activados (ver Política de Reembolso).</li>
+                  <li>
+                    <strong>Importante sobre PayPal:</strong> El botón «Cancelar VIP» dentro de la app solo desactiva la sesión en este dispositivo. Para detener renovaciones automáticas debes cancelar directamente en tu cuenta de{' '}
+                    <a
+                      href="https://www.paypal.com/myaccount/autopay/"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-amber-300 underline hover:text-white"
+                    >
+                      PayPal (Pagos automáticos)
+                    </a>.
+                  </li>
+                  <li>En Pago Móvil no existen cobros automáticos; el acceso dura 30 días tras validar tu referencia.</li>
+                  <li>La app se ofrece «tal cual» con soporte directo para incidencias técnicas de activación; no garantizamos compatibilidad con archivos dañados o protegidos con DRM externo.</li>
                 </ul>
               </div>
             </div>
@@ -201,19 +225,21 @@ export const LegalModal: React.FC<LegalModalProps> = ({
                   Principio de Minimización de Datos (Privacy by Design)
                 </h4>
                 <p className="text-[11px] text-white/80">
-                  En cumplimiento con el RGPD (Reglamento General de Protección de Datos de la UE) y normativas internacionales de privacidad, <strong>NekoLover Read solicita única y exclusivamente los datos imprescindibles</strong> para prestar el servicio:
+                  De acuerdo con los principios del RGPD y buenas prácticas internacionales de privacidad, <strong>NekoLover Read recopila únicamente los datos estrictamente necesarios</strong> según las funciones o métodos de pago que decidas utilizar:
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2.5">
                   <div className="p-2.5 rounded-xl bg-black/60 border border-emerald-500/30">
-                    <span className="text-emerald-300 font-bold block text-[11px]">✅ Lo que recopilamos:</span>
-                    <span className="text-[10px] text-white/70 block mt-1">
-                      Si pagas con <strong>PayPal</strong>, no solicitamos datos personales en la app. Si optas por <strong>Pago Móvil (Venezuela)</strong>, únicamente guardamos tu reporte de pago (banco emisor, teléfono emisor, número de referencia, monto en Bs. y correo/WhatsApp de contacto) para validar la transferencia y enviarte tu código VIP.
+                    <span className="text-emerald-300 font-bold block text-[11px]">✅ Datos mínimos que tratamos:</span>
+                    <span className="text-[10px] text-white/75 block mt-1 leading-relaxed">
+                      • <strong>PayPal:</strong> El pago ocurre en PayPal; opcionalmente puedes ingresar un correo para enviarte tu código VIP vía Zoho Mail.<br />
+                      • <strong>Pago Móvil (Venezuela):</strong> Guardamos tu reporte (banco emisor, teléfono emisor, número de referencia, monto en Bs. y correo/WhatsApp) para validar tu pago y enviarte el código.<br />
+                      • <strong>Consentimiento técnico:</strong> Identificador aleatorio de dispositivo, versión legal, fecha/hora y agente de navegador.
                     </span>
                   </div>
                   <div className="p-2.5 rounded-xl bg-black/60 border border-red-500/30">
-                    <span className="text-red-300 font-bold block text-[11px]">❌ Lo que NUNCA recopilamos:</span>
-                    <span className="text-[10px] text-white/70 block mt-1">
-                      No leemos tus libros, no recopilamos ubicación geográfica, historial externo de navegación, teléfonos personales ni datos bancarios. Tampoco vendemos ni cedemos datos a terceros.
+                    <span className="text-red-300 font-bold block text-[11px]">❌ Lo que NUNCA recopilamos ni vendemos:</span>
+                    <span className="text-[10px] text-white/75 block mt-1 leading-relaxed">
+                      No subimos ni leemos tus libros, notas o audios; no recopilamos ubicación GPS, contactos, contraseñas bancarias, números de tarjetas ni historial externo de navegación. Tampoco vendemos ni cedemos tus datos a terceros con fines publicitarios.
                     </span>
                   </div>
                 </div>
@@ -221,19 +247,25 @@ export const LegalModal: React.FC<LegalModalProps> = ({
 
               <div className="bg-black/40 border border-white/10 p-3.5 rounded-2xl">
                 <h4 className="font-bold text-sm text-[var(--accent-pink)] mb-1">
-                  Almacenamiento Local de tus Lecturas
+                  Almacenamiento Local y Consultas Externas
                 </h4>
                 <p className="text-[11px] text-white/80 leading-relaxed">
-                  Todos tus libros (PDF/EPUB/TXT), portadas, sinopsis, pistas musicales, notas, subrayados y stickers se extraen y permanecen localmente dentro de <code className="text-pink-300">IndexedDB</code> y <code className="text-pink-300">LocalStorage</code> en tu dispositivo. La conexión a Supabase se utiliza únicamente para verificar tu código VIP, registrar reportes de Pago Móvil y guardar tu registro técnico de consentimiento.
+                  Todos tus libros (PDF/EPUB/TXT), portadas, pistas musicales, notas, subrayados y personalización permanecen exclusivamente en el almacenamiento local (<code className="text-pink-300">IndexedDB</code> y <code className="text-pink-300">localStorage</code>) de tu dispositivo. La conexión con Supabase se utiliza únicamente para verificar códigos VIP, registrar reportes de Pago Móvil y guardar el registro de consentimiento. Para mostrar el monto referencial en bolívares, el panel de Pago Móvil consulta la tasa oficial BCV en <code className="text-pink-300">ve.dolarapi.com</code> sin enviar datos personales.
                 </p>
               </div>
 
               <div className="bg-black/40 border border-white/10 p-3.5 rounded-2xl">
                 <h4 className="font-bold text-sm text-[var(--accent-pink)] mb-1">
-                  Tus Derechos de Control y Supresión
+                  Conservación, Derechos de Acceso y Supresión (ARCO / RGPD)
                 </h4>
-                <p className="text-[11px] text-white/80">
-                  Puedes borrar todos tus datos locales en cualquier instante desde el menú de Ajustes mediante el botón «Reiniciar estadísticas y datos» o desvinculando tu carpeta local. Si deseas cancelar tu suscripción o solicitar la desvinculación de tu correo de contacto, puedes hacerlo desde PayPal o contactando con soporte.
+                <p className="text-[11px] text-white/80 leading-relaxed">
+                  Puedes eliminar todos tus datos locales de lectura en cualquier momento desde <strong>Ajustes → Reiniciar estadísticas y datos</strong> o borrando los datos del navegador. Los reportes de Pago Móvil y consentimientos se conservan únicamente durante el tiempo necesario para validar tu suscripción, brindar soporte y atender posibles auditorías o contracargos. Puedes solicitar acceso, corrección o eliminación de tus datos de contacto/reporte escribiendo a{' '}
+                  <a
+                    href="mailto:nekolover.online@nekolover.online"
+                    className="text-amber-300 underline font-mono font-bold hover:text-white"
+                  >
+                    nekolover.online@nekolover.online
+                  </a>.
                 </p>
               </div>
             </div>
@@ -244,10 +276,10 @@ export const LegalModal: React.FC<LegalModalProps> = ({
             <div className="space-y-4">
               <div className="bg-black/40 border border-white/10 p-3.5 rounded-2xl">
                 <h4 className="font-bold text-sm text-[var(--accent-pink)] mb-1 flex items-center gap-1.5">
-                  <span>1.</span> Uso de Almacenamiento Local, IndexedDB y Caché Offline (PWA)
+                  <span>1.</span> Almacenamiento Local, IndexedDB y Caché Offline (PWA)
                 </h4>
                 <p className="text-[11px] text-white/80 mb-2 leading-relaxed">
-                  Esta aplicación no utiliza cookies publicitarias ni rastreadores de terceros. Utiliza tecnologías locales del navegador (<code className="text-pink-300 bg-black/60 px-1 py-0.5 rounded">localStorage</code>, <code className="text-pink-300 bg-black/60 px-1 py-0.5 rounded">IndexedDB</code> y caché PWA de Service Worker) con el único fin técnico de:
+                  Esta aplicación no utiliza cookies publicitarias ni rastreadores de anuncios. Utiliza almacenamiento local del navegador (<code className="text-pink-300 bg-black/60 px-1 py-0.5 rounded">localStorage</code>, <code className="text-pink-300 bg-black/60 px-1 py-0.5 rounded">IndexedDB</code> y caché PWA de Service Worker) con el único fin técnico de:
                 </p>
                 <ul className="list-disc list-inside space-y-1 text-[11px] text-white/80 pl-1">
                   <li>Recordar tu membresía VIP (<code className="text-amber-300">nl_vip_subscription</code>) y tu consentimiento legal (<code className="text-emerald-300">consentimiento_privacidad</code>).</li>
@@ -262,17 +294,20 @@ export const LegalModal: React.FC<LegalModalProps> = ({
 
               <div className="bg-black/40 border border-white/10 p-3.5 rounded-2xl">
                 <h4 className="font-bold text-sm text-[var(--accent-pink)] mb-1 flex items-center gap-1.5">
-                  <span>2.</span> Cookies y Servicios de Terceros (PayPal y Supabase)
+                  <span>2.</span> Servicios y APIs de Terceros Utilizados
                 </h4>
                 <p className="text-[11px] text-white/80 mb-2">
-                  Cuando el usuario interactúa con los servicios de pago o validación externos:
+                  Solo cuando usas pagos, búsqueda de portadas o tasa BCV, tu navegador realiza solicitudes directas a estos servicios bajo sus propias políticas:
                 </p>
                 <div className="space-y-2 text-[11px] text-white/80">
                   <div className="p-2.5 rounded-xl bg-black/50 border border-white/5">
-                    <strong className="text-amber-300">🅿️ PayPal:</strong> Al hacer clic en el enlace de suscripción, el usuario interactúa con la plataforma web oficial de PayPal. PayPal utiliza sus propias cookies estrictamente necesarias para procesar el pago de forma segura, mitigar fraudes y autenticar la cuenta del comprador. Estas cookies se rigen bajo la Política de Privacidad de PayPal.
+                    <strong className="text-amber-300">🅿️ PayPal:</strong> Al abrir el checkout oficial de PayPal, esta plataforma emplea sus propias cookies estrictamente necesarias para procesar tu suscripción, prevenir fraudes y autenticar tu cuenta.
                   </div>
                   <div className="p-2.5 rounded-xl bg-black/50 border border-white/5">
-                    <strong className="text-emerald-300">⚡ Supabase y WhatsApp (Validación de Pagos):</strong> Supabase almacena de forma privada el registro técnico de consentimiento, verifica los códigos de activación y recibe los reportes de Pago Móvil enviados por el usuario (sin acceso público de lectura). Si el usuario pulsa el botón opcional de WhatsApp, enviará su comprobante directamente al soporte oficial para agilizar la entrega del código.
+                    <strong className="text-emerald-300">⚡ Supabase, Zoho Mail y WhatsApp:</strong> Supabase almacena de forma privada la verificación de códigos VIP, reportes de Pago Móvil y registro de consentimiento; Zoho Mail se usa únicamente para enviarte tu código VIP por correo; y el botón de WhatsApp abre un chat directo opcional con soporte si decides enviar tu comprobante por esa vía.
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-black/50 border border-white/5">
+                    <strong className="text-pink-300">📚 Google Books / Apple Books / Open Library / Unsplash / DolarAPI / Google Fonts:</strong> Se consultan únicamente para obtener portadas/sinopsis solicitadas por ti, fondos predeterminados, fuentes tipográficas y tasa BCV referencial.
                   </div>
                 </div>
               </div>
@@ -290,13 +325,13 @@ export const LegalModal: React.FC<LegalModalProps> = ({
                   </h4>
                 </div>
 
-                {/* 1. Política de No Reembolso (Bienes Digitales) */}
+                {/* 1. Política de Bienes Digitales */}
                 <div className="p-3.5 rounded-xl bg-amber-950/30 border border-amber-400/30 space-y-1.5">
                   <h5 className="font-bold text-xs text-amber-300 flex items-center gap-1.5">
-                    <span>1.</span> Política de No Reembolso (Bienes Digitales)
+                    <span>1.</span> Naturaleza Digital y Regla General de Reembolsos
                   </h5>
                   <p className="text-[11px] text-white/90 leading-relaxed">
-                    Debido a la naturaleza digital e inmediata del acceso Premium (desbloqueo instantáneo de fuentes, stickers, notas y personalización de estanterías), <strong>todas las ventas y cobros de suscripción son definitivos</strong>. No se realizarán reembolsos totales ni parciales por meses de suscripción ya cobrados o transcurridos.
+                    Al tratarse de contenido y acceso digital con desbloqueo inmediato tras la activación, por regla general <strong>no se realizan reembolsos por cambio de opinión ni prorrateos</strong> por días no utilizados de un ciclo mensual ya iniciado, sin perjuicio de los derechos irrenunciables que reconozca la normativa de protección al consumidor aplicable en tu jurisdicción.
                   </p>
                 </div>
 
@@ -310,28 +345,37 @@ export const LegalModal: React.FC<LegalModalProps> = ({
                   </p>
                   <ul className="list-disc list-inside space-y-1.5 text-[11px] text-white/80 pl-1">
                     <li>
-                      <strong>PayPal (3 días de prueba gratis y renovación automática):</strong> Si cancelas desde tu cuenta de <strong>PayPal</strong> (<em>Suscripciones / Pagos con aprobación previa</em>) antes de concluir los 3 días de prueba, no se realizará ningún cargo. Si cancelas luego, conservarás el VIP hasta terminar el mes pagado.
+                      <strong>PayPal (3 días de prueba gratis y renovación automática):</strong> Si cancelas directamente en tu cuenta de{' '}
+                      <a
+                        href="https://www.paypal.com/myaccount/autopay/"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-amber-300 underline hover:text-white"
+                      >
+                        PayPal (Pagos automáticos / Suscripciones)
+                      </a>{' '}
+                      antes de concluir los 3 días de prueba, no se realizará ningún cargo. Si cancelas luego, no se cobrará el siguiente mes y conservarás el VIP hasta terminar el periodo pagado. <em>Nota: pulsar «Cancelar VIP» dentro de la app solo apaga el modo VIP en este dispositivo y no detiene los cobros en PayPal.</em>
                     </li>
                     <li>
-                      <strong>Pago Móvil Venezuela (30 días sin renovación automática):</strong> Es un pago único manual de 30 días en Bolívares a tasa BCV; no genera cobros automáticos ni requiere cancelación posterior. Una vez validada la referencia y entregado el código VIP, el servicio digital queda suministrado y no admite reembolso.
+                      <strong>Pago Móvil Venezuela (30 días sin renovación automática):</strong> Es un pago único manual de 30 días en Bolívares a tasa BCV; no genera cobros automáticos ni requiere cancelación posterior.
                     </li>
                   </ul>
                 </div>
 
-                {/* 3. Excepciones de Soporte */}
+                {/* 3. Excepciones Garantizadas y Soporte */}
                 <div className="p-3.5 rounded-xl bg-blue-950/30 border border-blue-400/30 space-y-1.5">
                   <h5 className="font-bold text-xs text-blue-300 flex items-center gap-1.5">
-                    <span>3.</span> Excepciones de Soporte
+                    <span>3.</span> Garantía ante Fallos Técnicos o Cobros Duplicados
                   </h5>
                   <p className="text-[11px] text-white/90 leading-relaxed">
-                    Si realizaste un pago por PayPal o Pago Móvil y aún no recibes tu código de activación, contáctanos a través de{' '}
+                    Si realizaste un pago por PayPal o Pago Móvil y ocurrió un <strong>error técnico de entrega, pago no acreditado o cobro duplicado involuntario</strong>, contáctanos dentro de los 14 días siguientes a{' '}
                     <a 
-                      href="mailto:nekolover.online@nekolover.Online" 
+                      href="mailto:nekolover.online@nekolover.online" 
                       className="text-amber-300 underline font-mono font-bold hover:text-white"
                     >
-                      nekolover.online@nekolover.Online
+                      nekolover.online@nekolover.online
                     </a>{' '}
-                    o por WhatsApp (+58 412-8432704) adjuntando tu comprobante o número de referencia para validar y entregar tu acceso manualmente.
+                    o por WhatsApp (+58 412-8432704) adjuntando tu comprobante o número de referencia. Verificaremos la transacción para activar tu acceso manualmente o reembolsar el cobro duplicado o no suministrado.
                   </p>
                 </div>
               </div>
@@ -358,7 +402,7 @@ export const LegalModal: React.FC<LegalModalProps> = ({
                     Aún no se ha registrado un consentimiento explícito en este dispositivo.
                   </p>
                   <p className="text-[10px] text-white/50">
-                    Aparecerá aquí cuando aceptes el cartel de cookies o las casillas del checkout de PayPal.
+                    Aparecerá aquí cuando aceptes el cartel de cookies o las casillas del checkout VIP.
                   </p>
                 </div>
               ) : (
@@ -390,7 +434,7 @@ export const LegalModal: React.FC<LegalModalProps> = ({
 
                       {log.email && (
                         <div className="text-[10px] text-[var(--accent-pink)]">
-                          Correo asociado PayPal: <span className="font-mono text-white">{log.email}</span>
+                          Correo asociado: <span className="font-mono text-white">{log.email}</span>
                         </div>
                       )}
 
@@ -408,7 +452,7 @@ export const LegalModal: React.FC<LegalModalProps> = ({
         {/* Footer */}
         <div className="p-3 sm:p-4 bg-black/60 border-t border-white/10 flex items-center justify-between gap-2 text-xs">
           <span className="text-[10px] text-[var(--text-muted)]">
-            🔒 Documentos legales en conformidad con RGPD, ePrivacy y PayPal.
+            🔒 Transparencia RGPD, ePrivacy, derechos de autor y consumo digital.
           </span>
           <button
             onClick={onClose}

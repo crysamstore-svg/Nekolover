@@ -92,7 +92,8 @@ export const VipClubPage: React.FC<VipClubPageProps> = ({
       consentType: 'vip_checkout_paypal',
       termsAccepted: true,
       privacyAccepted: true,
-      refundPolicyAccepted: true
+      refundPolicyAccepted: true,
+      email: payPalDeliveryEmail.trim() || undefined
     });
 
     setApprovedPayPalSubId(subscriptionId);
@@ -189,22 +190,35 @@ export const VipClubPage: React.FC<VipClubPageProps> = ({
               📜 Ver Auditoría Legal
             </button>
             {confirmingCancel ? (
-              <div className="flex items-center gap-1.5 bg-red-950/70 border border-red-500/50 rounded-xl px-2.5 py-1">
-                <span className="text-[11px] text-red-200 font-semibold">¿Confirmar?</span>
-                <button
-                  type="button"
-                  onClick={handleCancelSubscription}
-                  className="px-2.5 py-1 rounded-lg bg-red-500 hover:bg-red-400 text-white text-xs font-bold transition cursor-pointer"
-                >
-                  Sí, cancelar VIP
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmingCancel(false)}
-                  className="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs transition cursor-pointer"
-                >
-                  No
-                </button>
+              <div className="flex flex-col gap-1.5 bg-red-950/70 border border-red-500/50 rounded-xl px-3 py-2 max-w-xs">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="text-[11px] text-red-200 font-semibold">¿Desactivar VIP aquí?</span>
+                  <button
+                    type="button"
+                    onClick={handleCancelSubscription}
+                    className="px-2.5 py-1 rounded-lg bg-red-500 hover:bg-red-400 text-white text-xs font-bold transition cursor-pointer"
+                  >
+                    Sí, desactivar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmingCancel(false)}
+                    className="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs transition cursor-pointer"
+                  >
+                    No
+                  </button>
+                </div>
+                <p className="text-[10px] text-amber-200/90 leading-snug">
+                  Esto solo quita el VIP de este dispositivo. Para detener cobros automáticos de PayPal, cancela en{' '}
+                  <a
+                    href="https://www.paypal.com/myaccount/autopay/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="underline font-bold text-amber-300 hover:text-white"
+                  >
+                    PayPal Autopay ↗
+                  </a>.
+                </p>
               </div>
             ) : (
               <button
@@ -212,7 +226,7 @@ export const VipClubPage: React.FC<VipClubPageProps> = ({
                 onClick={() => setConfirmingCancel(true)}
                 className="px-3 py-1.5 rounded-xl bg-red-950/40 border border-red-500/30 hover:border-red-400 text-red-300 text-xs font-medium transition cursor-pointer"
               >
-                Cancelar VIP (Volver a Gratis)
+                Desactivar VIP en este dispositivo
               </button>
             )}
           </div>
@@ -451,7 +465,7 @@ export const VipClubPage: React.FC<VipClubPageProps> = ({
                         >
                           Política de Reembolso
                         </button>
-                        . Entiendo que las ventas de bienes digitales son definitivas y cancelables en PayPal en cualquier momento.
+                        . Entiendo que al ser acceso digital inmediato no aplican devoluciones por cambio de opinión (salvo error técnico o cobro duplicado) y puedo cancelar la renovación en PayPal en cualquier momento.
                       </span>
                     </label>
 
@@ -481,17 +495,20 @@ export const VipClubPage: React.FC<VipClubPageProps> = ({
                   {paymentMethodTab === 'paypal' ? (
                     <div className="pt-1">
                       <PayPalSubscriptionButton 
+                        consentAccepted={acceptTermsAndRefund && acceptPrivacy}
+                        onConsentRequired={() => {
+                          setErrorMessage('Debes marcar ambas casillas de consentimiento legal arriba antes de continuar con PayPal.');
+                        }}
                         onSuccess={handlePayPalApprove}
                         onError={() => setErrorMessage('La ventana emergente de PayPal fue bloqueada por el navegador. Pulsa el botón azul «Iniciar 3 días gratis con PayPal» arriba para completar la suscripción.')}
                         onCheckoutClick={() => {
-                          if (acceptTermsAndRefund || acceptPrivacy) {
-                            vipManager.saveConsentLog({
-                              consentType: 'vip_checkout_paypal',
-                              termsAccepted: acceptTermsAndRefund,
-                              privacyAccepted: acceptPrivacy,
-                              refundPolicyAccepted: acceptTermsAndRefund
-                            });
-                          }
+                          vipManager.saveConsentLog({
+                            consentType: 'vip_checkout_paypal',
+                            termsAccepted: acceptTermsAndRefund,
+                            privacyAccepted: acceptPrivacy,
+                            refundPolicyAccepted: acceptTermsAndRefund,
+                            email: payPalDeliveryEmail.trim() || undefined
+                          });
                         }}
                       />
                     </div>
@@ -535,10 +552,10 @@ export const VipClubPage: React.FC<VipClubPageProps> = ({
                   <p className="text-[11px] text-white/80 leading-relaxed">
                     Por políticas de seguridad, el acceso a la membresía VIP se activa única y exclusivamente cuando ingresas tu código de activación. Tras suscribirte por PayPal, tu código de acceso te llegará a tu correo (o puedes ingresar tu ID de suscripción de PayPal). Si necesitas soporte manual, contáctanos en{' '}
                     <a
-                      href="mailto:nekolover.online@nekolover.Online"
+                      href="mailto:nekolover.online@nekolover.online"
                       className="text-amber-300 underline font-mono font-bold hover:text-white"
                     >
-                      nekolover.online@nekolover.Online
+                      nekolover.online@nekolover.online
                     </a>.
                   </p>
 
@@ -620,45 +637,55 @@ export const VipClubPage: React.FC<VipClubPageProps> = ({
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 text-xs">
-          {/* 1. Política de No Reembolso */}
+          {/* 1. Política de Bienes Digitales */}
           <div className="p-4 rounded-2xl bg-amber-950/20 border border-amber-400/30 space-y-1.5">
             <h4 className="font-bold text-amber-300 flex items-center gap-1.5">
-              <span>1.</span> Política de No Reembolso (Bienes Digitales)
+              <span>1.</span> Naturaleza Digital y Reembolsos
             </h4>
             <p className="text-[11px] text-white/80 leading-relaxed">
-              Debido a la naturaleza digital e inmediata del acceso Premium (desbloqueo instantáneo de fuentes, stickers, notas y personalización de estanterías), <strong>todas las ventas y cobros de suscripción son definitivos</strong>. No se realizarán reembolsos totales ni parciales por meses de suscripción ya cobrados o transcurridos.
+              Debido al desbloqueo digital inmediato del acceso Premium, por regla general <strong>no se realizan reembolsos por cambio de opinión ni prorrateos</strong> por periodos ya iniciados, respetando siempre los derechos irrenunciables del consumidor aplicables por ley.
             </p>
           </div>
 
           {/* 2. Cancelación de la Suscripción */}
           <div className="p-4 rounded-2xl bg-black/40 border border-white/10 space-y-1.5">
             <h4 className="font-bold text-amber-300 flex items-center gap-1.5">
-              <span>2.</span> Cancelación de la Suscripción
+              <span>2.</span> Cancelación (PayPal y Pago Móvil)
             </h4>
             <p className="text-[11px] text-white/80 leading-relaxed mb-1">
-              Incluye <strong>3 días de prueba gratis</strong>. El usuario tiene el control total sobre su suscripción y puede cancelarla en cualquier momento para evitar futuros cobros automáticos:
+              Puedes controlar tu membresía en todo momento:
             </p>
             <ul className="list-disc list-inside space-y-1 text-[10px] text-white/70 pl-0.5">
-              <li><strong>Prueba de 3 días:</strong> Si cancelas desde PayPal antes de que terminen los 3 días de prueba, no se realizará ningún cobro.</li>
-              <li><strong>Procedimiento:</strong> Directamente en tu propia cuenta de <strong>PayPal</strong> (en <em>Pagos con aprobación previa</em> o <em>Suscripciones</em>).</li>
-              <li><strong>Efecto:</strong> Mantendrás las funciones VIP hasta que finalice el periodo actual, volviendo al modo gratis al término.</li>
+              <li>
+                <strong>PayPal (3 días gratis):</strong> Cancela directamente en{' '}
+                <a
+                  href="https://www.paypal.com/myaccount/autopay/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-amber-300 underline hover:text-white"
+                >
+                  PayPal Autopay ↗
+                </a>{' '}
+                antes de los 3 días para no recibir cargos, o después para detener la siguiente renovación.
+              </li>
+              <li><strong>Pago Móvil (30 días):</strong> Pago manual único en Bs. (tasa BCV), sin cobros automáticos ni renovación forzada.</li>
             </ul>
           </div>
 
           {/* 3. Excepciones de Soporte */}
           <div className="p-4 rounded-2xl bg-blue-950/20 border border-blue-400/30 space-y-1.5">
             <h4 className="font-bold text-blue-300 flex items-center gap-1.5">
-              <span>3.</span> Excepciones de Soporte
+              <span>3.</span> Fallos Técnicos o Cobros Duplicados
             </h4>
             <p className="text-[11px] text-white/80 leading-relaxed">
-              Si experimentas un problema técnico donde PayPal procesó el cobro pero el sistema de automatización no entregó el código de activación por correo electrónico, deberás contactar al soporte a través de{' '}
+              Si pagaste por PayPal o Pago Móvil y ocurrió un <strong>fallo de entrega del código o cobro duplicado</strong>, escríbenos en un plazo de 14 días a{' '}
               <a
-                href="mailto:nekolover.online@nekolover.Online"
+                href="mailto:nekolover.online@nekolover.online"
                 className="text-amber-300 underline font-mono font-bold hover:text-white"
               >
-                nekolover.online@nekolover.Online
+                nekolover.online@nekolover.online
               </a>{' '}
-              adjuntando tu comprobante de pago de PayPal para registrar e ingresar tu código de acceso manualmente.
+              o por WhatsApp (+58 412-8432704) con tu comprobante para activar manualmente tu acceso o reembolsar el cargo duplicado/no entregado.
             </p>
           </div>
         </div>

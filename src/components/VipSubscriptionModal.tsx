@@ -105,7 +105,8 @@ export const VipSubscriptionModal: React.FC<VipSubscriptionModalProps> = ({
       consentType: 'vip_checkout_paypal',
       termsAccepted: true,
       privacyAccepted: true,
-      refundPolicyAccepted: true
+      refundPolicyAccepted: true,
+      email: payPalDeliveryEmail.trim() || undefined
     });
 
     setApprovedPayPalSubId(subscriptionId);
@@ -311,17 +312,28 @@ export const VipSubscriptionModal: React.FC<VipSubscriptionModalProps> = ({
                 </p>
                 <div className="pt-2 flex flex-col items-center gap-2">
                   {confirmingCancel ? (
-                    <div className="flex flex-col items-center gap-2 bg-red-950/50 border border-red-500/40 rounded-xl p-2.5 w-full">
+                    <div className="flex flex-col items-center gap-2 bg-red-950/50 border border-red-500/40 rounded-xl p-3 w-full text-center">
                       <span className="text-[11px] text-red-200 font-semibold">
-                        ¿Confirmas volver al Plan Gratuito ahora?
+                        ¿Desactivar el acceso VIP en este dispositivo?
                       </span>
+                      <p className="text-[10px] text-amber-200/90 leading-relaxed">
+                        Esto solo vuelve este dispositivo al Plan Gratuito. Si pagas con suscripción recurrente de <strong>PayPal</strong>, cancela también los pagos automáticos en tu cuenta para evitar futuros cobros:{' '}
+                        <a
+                          href="https://www.paypal.com/myaccount/autopay/"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="underline font-bold text-amber-300 hover:text-white"
+                        >
+                          Gestionar en PayPal ↗
+                        </a>
+                      </p>
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
                           onClick={handleCancelSubscription}
                           className="px-3 py-1 rounded-lg bg-red-500 hover:bg-red-400 text-white text-xs font-bold transition cursor-pointer"
                         >
-                          Sí, cancelar VIP
+                          Sí, desactivar aquí
                         </button>
                         <button
                           type="button"
@@ -599,7 +611,7 @@ export const VipSubscriptionModal: React.FC<VipSubscriptionModalProps> = ({
                       >
                         Política de Reembolso
                       </button>
-                      . Entiendo y consiento que al tratarse de contenido digital con suministro inmediato no se admiten devoluciones por periodos ya facturados, pudiendo cancelar en cualquier momento desde mi cuenta de PayPal.
+                      . Entiendo que al tratarse de contenido digital con activación inmediata no se admiten devoluciones por cambio de opinión (salvo error técnico no resuelto o cobro duplicado) y puedo cancelar la renovación en cualquier momento desde mi cuenta de PayPal.
                     </span>
                   </label>
 
@@ -639,17 +651,20 @@ export const VipSubscriptionModal: React.FC<VipSubscriptionModalProps> = ({
                 {paymentMethodTab === 'paypal' ? (
                   <div className="pt-1">
                     <PayPalSubscriptionButton 
+                      consentAccepted={acceptTermsAndRefund && acceptPrivacy}
+                      onConsentRequired={() => {
+                        setValidationError('Debes marcar ambas casillas legales arriba antes de continuar con PayPal.');
+                      }}
                       onSuccess={handlePayPalApprove}
                       onError={() => setValidationError('La ventana emergente de PayPal fue bloqueada por el navegador. Pulsa el botón azul «Iniciar 3 días gratis con PayPal» arriba para completar la suscripción.')}
                       onCheckoutClick={() => {
-                        if (acceptTermsAndRefund || acceptPrivacy) {
-                          vipManager.saveConsentLog({
-                            consentType: 'vip_checkout_paypal',
-                            termsAccepted: acceptTermsAndRefund,
-                            privacyAccepted: acceptPrivacy,
-                            refundPolicyAccepted: acceptTermsAndRefund
-                          });
-                        }
+                        vipManager.saveConsentLog({
+                          consentType: 'vip_checkout_paypal',
+                          termsAccepted: acceptTermsAndRefund,
+                          privacyAccepted: acceptPrivacy,
+                          refundPolicyAccepted: acceptTermsAndRefund,
+                          email: payPalDeliveryEmail.trim() || undefined
+                        });
                       }}
                     />
                   </div>
@@ -699,10 +714,10 @@ export const VipSubscriptionModal: React.FC<VipSubscriptionModalProps> = ({
                   <p className="text-[10px] text-white/80 leading-relaxed">
                     De conformidad con nuestras políticas de seguridad, el acceso VIP únicamente se activará cuando insertes tu código de activación. Al suscribirte por PayPal, tu código es entregado a tu correo o puedes usar tu ID de transacción. Si necesitas asistencia, escribe a{' '}
                     <a
-                      href="mailto:nekolover.online@nekolover.Online"
+                      href="mailto:nekolover.online@nekolover.online"
                       className="text-amber-300 underline font-mono font-bold hover:text-white"
                     >
-                      nekolover.online@nekolover.Online
+                      nekolover.online@nekolover.online
                     </a>.
                   </p>
 

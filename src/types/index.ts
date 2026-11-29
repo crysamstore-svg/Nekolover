@@ -115,7 +115,15 @@ export interface ReaderModeOption {
   accent: string;
 }
 
-export type ThemeId = 'kawaii-dark' | 'vanilla-fresa' | 'nocturno' | 'brujita-lavanda' | 'carmesi-vampiro';
+export type ThemeId =
+  | 'kawaii-dark'
+  | 'vanilla-fresa'
+  | 'vanilla-fresa-claro'
+  | 'azul-cielo-claro'
+  | 'lila-claro'
+  | 'nocturno'
+  | 'brujita-lavanda'
+  | 'carmesi-vampiro';
 
 export interface ThemeOption {
   id: ThemeId;
@@ -125,6 +133,7 @@ export interface ThemeOption {
   primary: string;
   card: string;
   accent: string;
+  isLight?: boolean;
 }
 
 export interface FontOption {

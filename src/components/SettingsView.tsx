@@ -704,14 +704,26 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         : 'border-[var(--border-color)] bg-black/40 hover:border-white/20'
                     }`}
                   >
-                    <div className="flex items-center space-x-2.5">
-                      <span className="text-xl">{theme.icon}</span>
-                      <div>
-                        <div className="text-xs font-bold text-white">{theme.name}</div>
-                        <div className="text-[10px] text-[var(--text-muted)]">{theme.subtitle}</div>
+                    <div className="flex items-center space-x-2.5 min-w-0">
+                      <span className="text-xl shrink-0">{theme.icon}</span>
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold text-white truncate">{theme.name}</div>
+                        <div className="text-[10px] text-[var(--text-muted)] truncate">{theme.subtitle}</div>
                       </div>
                     </div>
-                    {isSelected && <Check className="w-4 h-4 text-[var(--accent-pink)]" />}
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span
+                        className="w-3.5 h-3.5 rounded-full border border-white/30 shadow-sm"
+                        style={{ backgroundColor: theme.card }}
+                        title="Color de fondo"
+                      />
+                      <span
+                        className="w-3.5 h-3.5 rounded-full border border-white/30 shadow-sm"
+                        style={{ backgroundColor: theme.primary }}
+                        title="Color principal"
+                      />
+                      {isSelected && <Check className="w-4 h-4 text-[var(--accent-pink)] ml-0.5" />}
+                    </div>
                   </button>
                 );
               })}
@@ -1043,7 +1055,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <Scale className="w-5 h-5 text-amber-400" />
                   <span>Centro Legal, Privacidad y Transparencia</span>
                   <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-300 font-mono">
-                    Versión 1.0.0
+                    Versión 1.1.0
                   </span>
                 </h3>
                 <p className="text-xs text-[var(--text-muted)] mt-1">
@@ -1086,7 +1098,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <span>2. Privacidad</span>
                 </div>
                 <div className="text-[10px] text-[var(--text-muted)] mt-1">
-                  Sin recopilación de datos personales
+                  Minimización estricta de datos
                 </div>
               </button>
 
@@ -1143,42 +1155,42 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <div className="p-3 rounded-xl bg-black/50 border border-white/10">
                   <span className="font-bold text-purple-300">3. Política de Cookies y Almacenamiento Local:</span>
                   <p className="text-[11px] text-white/80 mt-0.5">
-                    Se informa con total transparencia del uso de <code className="text-pink-300">localStorage</code> para registrar el estado de suscripción (<code className="text-pink-300">usuario_premium</code>) y preferencias, con banner de consentimiento explícito.
+                    Se informa con total transparencia del uso de <code className="text-pink-300">localStorage</code> (<code className="text-pink-300">nl_vip_subscription</code>, <code className="text-pink-300">consentimiento_privacidad</code>) e <code className="text-pink-300">IndexedDB</code> para guardar tus libros y preferencias sin conexión, con banner de consentimiento explícito.
                   </p>
                 </div>
 
                 <div className="p-3 rounded-xl bg-black/50 border border-white/10">
                   <span className="font-bold text-amber-300">4. Formulario con 2 Casillas Separadas:</span>
                   <p className="text-[11px] text-white/80 mt-0.5">
-                    El checkout VIP (PayPal y Pago Móvil) exige de forma obligatoria e independiente una casilla para Términos + Reembolso y otra casilla separada para Privacidad.
+                    El checkout VIP (PayPal y Pago Móvil) exige de forma obligatoria e independiente marcar una casilla para Términos + Reembolso y otra casilla separada para Privacidad antes de proceder al pago.
                   </p>
                 </div>
 
                 <div className="p-3 rounded-xl bg-black/50 border border-white/10">
                   <span className="font-bold text-blue-300">5. Registro de Consentimiento (Audit Trail):</span>
                   <p className="text-[11px] text-white/80 mt-0.5">
-                    Se guarda registro técnico con fecha, hora exacta, versión legal (1.0.0) y casillas aceptadas, accesible para inspección por parte del usuario.
+                    Se guarda registro técnico con fecha, hora exacta, versión legal (1.1.0) y casillas aceptadas, accesible para inspección por parte del usuario.
                   </p>
                 </div>
 
                 <div className="p-3 rounded-xl bg-black/50 border border-white/10">
                   <span className="font-bold text-rose-300">6. Política de Cancelación y Reembolso:</span>
                   <p className="text-[11px] text-white/80 mt-0.5">
-                    <strong>PayPal</strong> incluye 3 días de prueba gratis cancelables sin cobro. <strong>Pago Móvil</strong> funciona como pago único de 30 días sin renovación automática. Las ventas de bienes digitales entregados son definitivas; ante incidencias de activación, soporte directo en <a href="mailto:nekolover.online@nekolover.Online" className="text-amber-300 underline font-mono">nekolover.online@nekolover.Online</a> o WhatsApp.
+                    <strong>PayPal</strong> incluye 3 días de prueba gratis cancelables desde <a href="https://www.paypal.com/myaccount/autopay/" target="_blank" rel="noopener noreferrer" className="text-amber-300 underline">PayPal Autopay ↗</a>. <strong>Pago Móvil</strong> funciona como pago único de 30 días sin renovación automática. Ante fallos técnicos o cobros duplicados, soporte directo en <a href="mailto:nekolover.online@nekolover.online" className="text-amber-300 underline font-mono">nekolover.online@nekolover.online</a> o WhatsApp.
                   </p>
                 </div>
 
                 <div className="p-3 rounded-xl bg-black/50 border border-white/10">
-                  <span className="font-bold text-cyan-300">8. Verificación de Derechos de Imágenes:</span>
+                  <span className="font-bold text-cyan-300">8. Propiedad Intelectual, APIs y Canal DMCA:</span>
                   <p className="text-[11px] text-white/80 mt-0.5">
-                    Los stickers e iconos son estándar Unicode y SVG propios. Los fondos de estantería predeterminados proceden de Unsplash con licencia comercial libre. Las fotos subidas desde el dispositivo son responsabilidad del usuario.
+                    Las decoraciones y audios integrados son propios, sintetizados o estándar Unicode; los fondos predeterminados son de Unsplash. Las portadas buscadas bajo petición provienen de Google Books, Apple Books y Open Library. Reclamos de derechos de autor (DMCA): <a href="mailto:nekolover.online@nekolover.online" className="text-amber-300 underline font-mono">nekolover.online@nekolover.online</a>.
                   </p>
                 </div>
 
                 <div className="p-3 rounded-xl bg-black/50 border border-white/10">
-                  <span className="font-bold text-lime-300">9. Revisión de Leyes Locales e Internacionales:</span>
+                  <span className="font-bold text-lime-300">9. Revisión de Leyes Locales, Edad Mínima y Marcas:</span>
                   <p className="text-[11px] text-white/80 mt-0.5">
-                    Cumplimiento con el RGPD (UE 2016/679), Directiva de Privacidad Electrónica (ePrivacy / LSSI-CE) y normativas de derechos de los consumidores en servicios digitales.
+                    Cumplimiento con el RGPD (UE 2016/679), Directiva ePrivacy, derechos irrenunciables del consumidor, requisito de mayoría de edad (o autorización parental) para pagos, e independencia frente a marcas de terceros (PayPal, WhatsApp, Banesco, etc.).
                   </p>
                 </div>
               </div>

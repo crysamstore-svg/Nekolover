@@ -42,6 +42,93 @@
   --reader-text: #2a1521;
 }
 
+[data-theme="vanilla-fresa-claro"] {
+  --bg-color: #fff9f2;
+  --card-bg: #fff1f5;
+  --card-hover: #ffe4ec;
+  --border-color: #f3c1d1;
+  --accent-pink: #f06595;
+  --accent-purple: #d85c8a;
+  --accent-secondary: #ff85b3;
+  --text-main: #4a2230;
+  --text-muted: #7e4b5d;
+  --shelf-color: #fce4ec;
+  --shelf-border: #f06595;
+  --reader-bg: #fff9f4;
+  --reader-text: #3f1d29;
+  --light-body-bg:
+    radial-gradient(circle at top right, rgba(255, 194, 214, 0.34), transparent 55%),
+    radial-gradient(circle at bottom left, rgba(255, 236, 198, 0.48), transparent 55%),
+    #fff9f2;
+  --light-title-glow: 0 1px 10px rgba(240, 101, 149, 0.28);
+  --light-tint: rgba(240, 101, 149, 0.11);
+  --light-tint-hover: rgba(240, 101, 149, 0.18);
+  --light-border-tint: rgba(240, 101, 149, 0.28);
+  --light-soft-badge: rgba(255, 228, 238, 0.92);
+  --light-soft-danger: rgba(255, 228, 232, 0.85);
+  --light-modal-backdrop: rgba(74, 34, 48, 0.42);
+  --light-option-bg: #fff6f8;
+  color-scheme: light;
+}
+
+[data-theme="azul-cielo-claro"] {
+  --bg-color: #f2f8ff;
+  --card-bg: #e8f3ff;
+  --card-hover: #dbeafe;
+  --border-color: #b7d7fb;
+  --accent-pink: #5ea3f8;
+  --accent-purple: #7bc2ff;
+  --accent-secondary: #93c5fd;
+  --text-main: #152c4a;
+  --text-muted: #40638c;
+  --shelf-color: #dcecff;
+  --shelf-border: #5ea3f8;
+  --reader-bg: #f6faff;
+  --reader-text: #152c4a;
+  --light-body-bg:
+    radial-gradient(circle at top right, rgba(147, 197, 253, 0.36), transparent 55%),
+    radial-gradient(circle at bottom left, rgba(186, 230, 253, 0.46), transparent 55%),
+    #f2f8ff;
+  --light-title-glow: 0 1px 10px rgba(59, 130, 246, 0.28);
+  --light-tint: rgba(59, 130, 246, 0.11);
+  --light-tint-hover: rgba(59, 130, 246, 0.18);
+  --light-border-tint: rgba(59, 130, 246, 0.26);
+  --light-soft-badge: rgba(219, 234, 254, 0.92);
+  --light-soft-danger: rgba(254, 226, 232, 0.85);
+  --light-modal-backdrop: rgba(21, 44, 74, 0.40);
+  --light-option-bg: #f3f9ff;
+  color-scheme: light;
+}
+
+[data-theme="lila-claro"] {
+  --bg-color: #f9f5ff;
+  --card-bg: #f2e9ff;
+  --card-hover: #e8d9ff;
+  --border-color: #d6befc;
+  --accent-pink: #ab82f6;
+  --accent-purple: #c5a6ff;
+  --accent-secondary: #d5beff;
+  --text-main: #2e1d4a;
+  --text-muted: #5d4682;
+  --shelf-color: #ede2ff;
+  --shelf-border: #ab82f6;
+  --reader-bg: #faf7ff;
+  --reader-text: #2e1d4a;
+  --light-body-bg:
+    radial-gradient(circle at top right, rgba(216, 180, 254, 0.36), transparent 55%),
+    radial-gradient(circle at bottom left, rgba(233, 213, 255, 0.48), transparent 55%),
+    #f9f5ff;
+  --light-title-glow: 0 1px 10px rgba(139, 92, 246, 0.28);
+  --light-tint: rgba(139, 92, 246, 0.12);
+  --light-tint-hover: rgba(139, 92, 246, 0.19);
+  --light-border-tint: rgba(139, 92, 246, 0.28);
+  --light-soft-badge: rgba(237, 226, 255, 0.92);
+  --light-soft-danger: rgba(255, 228, 235, 0.85);
+  --light-modal-backdrop: rgba(46, 29, 74, 0.40);
+  --light-option-bg: #faf7ff;
+  color-scheme: light;
+}
+
 [data-theme="nocturno"] {
   --bg-color: #05070d;
   --card-bg: #0b0f19;
@@ -1267,5 +1354,84 @@ body {
   );
   box-shadow: 1px 0 1.5px rgba(69, 26, 3, 0.65);
 }
+
+/* ==========================================================================
+   Light Pastel Themes (Vainilla con Fresa, Azul Cielo, Lila Pastel Clarito)
+   ========================================================================== */
+:is([data-theme="vanilla-fresa-claro"], [data-theme="azul-cielo-claro"], [data-theme="lila-claro"]):not([data-night-mode="true"]) body {
+  background: var(--light-body-bg) !important;
+  color: var(--text-main) !important;
+}
+
+:is([data-theme="vanilla-fresa-claro"], [data-theme="azul-cielo-claro"], [data-theme="lila-claro"]):not([data-night-mode="true"]) .dark-reborn-title {
+  text-shadow: var(--light-title-glow);
+}
+
+/* Crisp dark ink text on light pastel surfaces (keep book covers, dark buttons & reader pages intact) */
+:is([data-theme="vanilla-fresa-claro"], [data-theme="azul-cielo-claro"], [data-theme="lila-claro"]):not([data-night-mode="true"]) :where(.text-white, .text-white\/95, .text-white\/90, .text-white\/85, .text-white\/80, .text-gray-200, .text-gray-300):not(.bookcase-cabinet *):not(.book-cover-artwork *):not(#page-container *):not([data-theme-preview="true"] *):not(.bg-rose-600):not(.bg-red-500):not(.bg-red-600):not(.bg-purple-600):not(.bg-emerald-600):not([class*="from-pink-500"]):not([class*="from-red-600"]):not([class*="bg-purple-600"]) {
+  color: var(--text-main) !important;
+}
+
+:is([data-theme="vanilla-fresa-claro"], [data-theme="azul-cielo-claro"], [data-theme="lila-claro"]):not([data-night-mode="true"]) :where(.text-white\/75, .text-white\/70, .text-white\/60, .text-white\/50, .text-white\/45, .text-gray-400):not(.bookcase-cabinet *):not(.book-cover-artwork *):not(#page-container *):not([data-theme-preview="true"] *) {
+  color: var(--text-muted) !important;
+}
+
+:is([data-theme="vanilla-fresa-claro"], [data-theme="azul-cielo-claro"], [data-theme="lila-claro"]):not([data-night-mode="true"]) :where(.hover\:text-white:hover):not(.bookcase-cabinet *):not(.book-cover-artwork *):not(.bg-rose-600):not(.bg-red-500):not(.bg-red-600):not(.bg-purple-600):not([class*="from-pink-500"]):not([class*="from-red-600"]) {
+  color: var(--text-main) !important;
+}
+
+/* Deepen bright dark-mode-tuned accent text so it reads comfortably on light backgrounds */
+:is([data-theme="vanilla-fresa-claro"], [data-theme="azul-cielo-claro"], [data-theme="lila-claro"]):not([data-night-mode="true"]) :where(.text-purple-200, .text-purple-300):not(.bookcase-cabinet *) {
+  color: #6d28d9 !important;
+}
+:is([data-theme="vanilla-fresa-claro"], [data-theme="azul-cielo-claro"], [data-theme="lila-claro"]):not([data-night-mode="true"]) :where(.text-rose-200, .text-rose-300, .text-pink-300):not(.bookcase-cabinet *) {
+  color: #be185d !important;
+}
+:is([data-theme="vanilla-fresa-claro"], [data-theme="azul-cielo-claro"], [data-theme="lila-claro"]):not([data-night-mode="true"]) :where(.text-amber-300):not(.bookcase-cabinet *) {
+  color: #b45309 !important;
+}
+:is([data-theme="vanilla-fresa-claro"], [data-theme="azul-cielo-claro"], [data-theme="lila-claro"]):not([data-night-mode="true"]) :where(.text-emerald-300, .text-emerald-400):not(.bookcase-cabinet *) {
+  color: #047857 !important;
+}
+:is([data-theme="vanilla-fresa-claro"], [data-theme="azul-cielo-claro"], [data-theme="lila-claro"]):not([data-night-mode="true"]) :where(.text-indigo-300):not(.bookcase-cabinet *) {
+  color: #4338ca !important;
+}
+
+/* Soft bright card & input surfaces instead of dark translucent black boxes */
+:is([data-theme="vanilla-fresa-claro"], [data-theme="azul-cielo-claro"], [data-theme="lila-claro"]):not([data-night-mode="true"]) :where(.bg-black\/30, .bg-black\/35, .bg-black\/40, .bg-black\/45, .bg-black\/50, .bg-black\/60, .bg-black\/75, .bg-black\/80):not(.fixed):not(.bookcase-cabinet *):not(.book-cover-artwork *):not(#page-container *):not([data-theme-preview="true"]) {
+  background-color: rgba(255, 255, 255, 0.84) !important;
+}
+
+:is([data-theme="vanilla-fresa-claro"], [data-theme="azul-cielo-claro"], [data-theme="lila-claro"]):not([data-night-mode="true"]) :where(.bg-white\/5, .bg-white\/10, .bg-white\/15, .bg-white\/20):not(.bookcase-cabinet *):not(.book-cover-artwork *) {
+  background-color: var(--light-tint) !important;
+}
+
+:is([data-theme="vanilla-fresa-claro"], [data-theme="azul-cielo-claro"], [data-theme="lila-claro"]):not([data-night-mode="true"]) :where(.hover\:bg-white\/10:hover, .hover\:bg-white\/15:hover, .hover\:bg-white\/20:hover):not(.bookcase-cabinet *):not(.book-cover-artwork *) {
+  background-color: var(--light-tint-hover) !important;
+}
+
+:is([data-theme="vanilla-fresa-claro"], [data-theme="azul-cielo-claro"], [data-theme="lila-claro"]):not([data-night-mode="true"]) :where(.border-white\/5, .border-white\/10, .border-white\/15, .border-white\/20, .border-white\/25):not(.bookcase-cabinet *):not(.book-cover-artwork *):not([data-theme-preview="true"] *) {
+  border-color: var(--light-border-tint) !important;
+}
+
+:is([data-theme="vanilla-fresa-claro"], [data-theme="azul-cielo-claro"], [data-theme="lila-claro"]):not([data-night-mode="true"]) .bg-purple-950\/40,
+:is([data-theme="vanilla-fresa-claro"], [data-theme="azul-cielo-claro"], [data-theme="lila-claro"]):not([data-night-mode="true"]) .bg-purple-950\/60 {
+  background-color: var(--light-soft-badge) !important;
+}
+
+:is([data-theme="vanilla-fresa-claro"], [data-theme="azul-cielo-claro"], [data-theme="lila-claro"]):not([data-night-mode="true"]) .bg-red-950\/20 {
+  background-color: var(--light-soft-danger) !important;
+}
+
+/* Soft pastel modal overlay instead of heavy black backdrop */
+:is([data-theme="vanilla-fresa-claro"], [data-theme="azul-cielo-claro"], [data-theme="lila-claro"]):not([data-night-mode="true"]) .fixed.inset-0:where(.bg-black\/85, .bg-black\/80, .bg-black\/75) {
+  background-color: var(--light-modal-backdrop) !important;
+}
+
+:is([data-theme="vanilla-fresa-claro"], [data-theme="azul-cielo-claro"], [data-theme="lila-claro"]):not([data-night-mode="true"]) select option {
+  background-color: var(--light-option-bg) !important;
+  color: var(--text-main) !important;
+}
+
 
 

@@ -46,14 +46,17 @@ export const ThemeModal: React.FC<ThemeModalProps> = ({
             return (
               <button
                 key={t.id}
+                data-theme-preview="true"
                 onClick={() => {
                   onSelectTheme(t.id);
                   onClose();
                 }}
                 className={`w-full p-3 rounded-2xl border-2 flex items-center justify-between text-left transition transform hover:scale-[1.02] shadow-md ${
                   isSelected
-                    ? 'border-[var(--accent-pink)] bg-black/50 shadow-[0_0_15px_rgba(255,121,198,0.2)]'
-                    : 'border-[var(--border-color)] bg-black/30 hover:border-[var(--accent-pink)]/60'
+                    ? 'border-[var(--accent-pink)] shadow-[0_0_15px_rgba(255,121,198,0.2)]'
+                    : t.isLight
+                    ? 'border-slate-300/90 hover:border-slate-400'
+                    : 'border-[var(--border-color)] hover:border-[var(--accent-pink)]/60'
                 }`}
                 style={{ backgroundColor: t.card }}
               >
@@ -63,7 +66,10 @@ export const ThemeModal: React.FC<ThemeModalProps> = ({
                     <p className="font-bold text-xs sm:text-sm" style={{ color: t.primary }}>
                       {t.name}
                     </p>
-                    <p className="text-[10px] text-[var(--text-muted)]">
+                    <p
+                      className="text-[10px]"
+                      style={{ color: t.isLight ? '#475569' : 'rgba(255,255,255,0.82)' }}
+                    >
                       {t.subtitle}
                     </p>
                   </div>

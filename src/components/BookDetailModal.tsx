@@ -361,7 +361,7 @@ export const BookDetailModal: React.FC<BookDetailModalProps> = ({
               onClick={() => onEnterReader(book)}
               aria-label={`Entrar al libro ${book.title} para leer`}
               title="Tocar la portada para entrar al libro"
-              className="group relative block w-full aspect-[2/3] rounded-r-xl rounded-l-sm overflow-hidden shadow-[0_16px_40px_rgba(0,0,0,0.8)] border border-white/15 hover:border-[var(--accent-pink)]/80 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-pink)] transition-all duration-200 active:scale-[0.98] cursor-pointer text-left"
+              className="book-cover-artwork group relative block w-full aspect-[2/3] rounded-r-xl rounded-l-sm overflow-hidden shadow-[0_16px_40px_rgba(0,0,0,0.8)] border border-white/15 hover:border-[var(--accent-pink)]/80 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-pink)] transition-all duration-200 active:scale-[0.98] cursor-pointer text-left"
             >
               {safeCover ? (
                 <img

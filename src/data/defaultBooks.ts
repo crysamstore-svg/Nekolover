@@ -50,12 +50,42 @@ export const THEME_OPTIONS: ThemeOption[] = [
   },
   {
     id: 'vanilla-fresa',
-    name: 'Vainilla Fresa',
-    subtitle: 'Crema Pastel & Fresa Dulce Gótico',
+    name: 'Vainilla Fresa (Oscuro)',
+    subtitle: 'Cacao Oscuro & Fresa Gótica',
     icon: '🍓',
     primary: '#ff85a2',
     card: '#2d1a25',
     accent: '#fce1e4'
+  },
+  {
+    id: 'vanilla-fresa-claro',
+    name: 'Vainilla con Fresa (Clarito)',
+    subtitle: 'Crema Vainilla Suave & Fresa Pastel Luminoso',
+    icon: '🍨',
+    primary: '#e64980',
+    card: '#fff2f6',
+    accent: '#ffd6e4',
+    isLight: true
+  },
+  {
+    id: 'azul-cielo-claro',
+    name: 'Azul Cielo (Clarito)',
+    subtitle: 'Brisa Celeste Suave & Nubes Pastel',
+    icon: '🩵',
+    primary: '#2563eb',
+    card: '#ebf4ff',
+    accent: '#bae6fd',
+    isLight: true
+  },
+  {
+    id: 'lila-claro',
+    name: 'Lila Pastel (Clarito)',
+    subtitle: 'Lavanda Luminosa & Orquídea Suave',
+    icon: '🪻',
+    primary: '#7c3aed',
+    card: '#f4ecff',
+    accent: '#e9d5ff',
+    isLight: true
   },
   {
     id: 'nocturno',

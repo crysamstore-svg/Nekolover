@@ -301,7 +301,7 @@ class VipManager {
     if (!this.approvedPayPalIds.has(cleanCode)) {
       return {
         success: false,
-        message: 'Código de activación no verificado en Supabase. Revisa tu código o contacta a soporte en nekolover.online@nekolover.Online.'
+        message: 'Código de activación no verificado en Supabase. Revisa tu código o contacta a soporte en nekolover.online@nekolover.online.'
       };
     }
 
@@ -381,7 +381,7 @@ class VipManager {
       timestamp: now.getTime(),
       formattedDate: now.toLocaleString(),
       isoDate: now.toISOString(),
-      legalVersion: '1.0.0',
+      legalVersion: '1.1.0',
       userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : 'Unknown',
       ...record
     };
