@@ -60,6 +60,18 @@ import {
   DarkGothicBottomApron,
 } from './BookcaseThemeOrnaments';
 import {
+  DarkGothicFlatOverlay,
+  DarkGothicOrnamentIcon,
+  DarkGothicSpineOverlay,
+  getDarkGothicBookFinish,
+} from './DarkGothicBookParts';
+import {
+  FantasyGoldFlatOverlay,
+  FantasyGoldOrnamentIcon,
+  FantasyGoldSpineOverlay,
+  getFantasyGoldBookFinish,
+} from './FantasyGoldBookParts';
+import {
   DEFAULT_SHELF_DECOR,
   DARK_BOOKEND_ROTATION,
   SHELF_DECOR_CATALOG,
@@ -76,6 +88,8 @@ interface BookshelfProps {
   collections?: BookCollection[];
   onCreateCollection?: (name: string, emoji: string) => BookCollection | void;
   onDeleteCollection?: (collectionId: string) => void;
+  onToggleBookCollection?: (bookId: string, collectionId: string) => void;
+  onAssignBookToCollection?: (bookId: string, collectionId: string) => void;
   onOpenBook: (book: Book) => void;
   onToggleFavorite: (id: string, e: React.MouseEvent) => void;
   onDeleteBook: (id: string, e?: React.MouseEvent) => void;
@@ -116,6 +130,8 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
   collections = [],
   onCreateCollection,
   onDeleteCollection,
+  onToggleBookCollection,
+  onAssignBookToCollection,
   onOpenBook,
   onToggleFavorite,
   onDeleteBook,
@@ -221,6 +237,9 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
   };
   const [draggedSlotId, setDraggedSlotId] = useState<string | null>(null);
   const [dragOverSlotId, setDragOverSlotId] = useState<string | null>(null);
+  const [dragOverShelfRow, setDragOverShelfRow] = useState<number | null>(null);
+  const [dragOverCollectionId, setDragOverCollectionId] = useState<string | null>(null);
+  const [isSagaPickerOpen, setIsSagaPickerOpen] = useState(false);
   const longPressTimerRef = useRef<any>(null);
   const suppressClickRef = useRef<boolean>(false);
 
@@ -281,6 +300,15 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
   const shelfStyle: ShelfStyle = validShelfStyles.includes(rawShelfStyle) ? rawShelfStyle : 'kawaii-bat';
   const rawViewMode = propViewMode ?? internalViewMode;
   const viewMode: ShelfViewMode = validViewModes.includes(rawViewMode) ? rawViewMode : 'mixed';
+  const isDarkBookStyle =
+    shelfStyle === 'dark-gothic' ||
+    (shelfStyle !== 'fantasy-gold' && effectiveDecorConfig.theme === 'dark');
+  const isFantasyBookStyle =
+    shelfStyle === 'fantasy-gold' ||
+    (shelfStyle !== 'dark-gothic' && effectiveDecorConfig.theme === 'fantasy');
+  const isBoundSpineOnlyStyle = isDarkBookStyle || isFantasyBookStyle;
+  const effectiveViewMode: ShelfViewMode =
+    isBoundSpineOnlyStyle && viewMode === 'covers' ? 'mixed' : viewMode;
 
   const handleSetShelfStyle = (nextStyle: ShelfStyle) => {
     if (onShelfStyleChange) {
@@ -323,32 +351,39 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
   }, [shelfStyle]);
 
   const handleSetViewMode = (mode: ShelfViewMode) => {
-    setInternalViewMode(mode);
-    onViewModeChange?.(mode);
-    localStorage.setItem('nl_shelf_view_mode', mode);
+    const safeMode: ShelfViewMode = isBoundSpineOnlyStyle && mode === 'covers' ? 'mixed' : mode;
+    setInternalViewMode(safeMode);
+    onViewModeChange?.(safeMode);
+    localStorage.setItem('nl_shelf_view_mode', safeMode);
   };
 
   const getBookPose = (bookId: string, fallbackIdx = 0): BookShelfOrientation => {
-    if (viewMode === 'covers') return 'cover';
-    if (viewMode === 'spines') return 'spine';
-    if (viewMode === 'stacks') return 'flat';
-    return bookOrientations[bookId] ?? (fallbackIdx % 6 >= 4 ? 'flat' : 'spine');
+    if (effectiveViewMode === 'covers') return 'cover';
+    if (effectiveViewMode === 'spines') return 'spine';
+    if (effectiveViewMode === 'stacks') return 'flat';
+    const savedPose = bookOrientations[bookId];
+    if (isBoundSpineOnlyStyle && savedPose === 'cover') {
+      return fallbackIdx % 6 >= 4 ? 'flat' : 'spine';
+    }
+    return savedPose ?? (fallbackIdx % 6 >= 4 ? 'flat' : 'spine');
   };
 
   const handleSetBooksOrientation = (bookIds: string[], targetPose: BookShelfOrientation) => {
     if (bookIds.length === 0) return;
+    const safeTargetPose: BookShelfOrientation =
+      isBoundSpineOnlyStyle && targetPose === 'cover' ? 'spine' : targetPose;
     const nextMap: Record<string, BookShelfOrientation> = { ...bookOrientations };
 
-    if (viewMode !== 'mixed') {
+    if (effectiveViewMode !== 'mixed') {
       const basePose: BookShelfOrientation =
-        viewMode === 'covers' ? 'cover' : viewMode === 'stacks' ? 'flat' : 'spine';
+        effectiveViewMode === 'covers' ? 'cover' : effectiveViewMode === 'stacks' ? 'flat' : 'spine';
       books.forEach((b) => {
         nextMap[b.id] = basePose;
       });
     }
 
     bookIds.forEach((id) => {
-      nextMap[id] = targetPose;
+      nextMap[id] = safeTargetPose;
     });
 
     setBookOrientations(nextMap);
@@ -358,7 +393,7 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
       // Ignore storage quota errors
     }
 
-    if (viewMode !== 'mixed') {
+    if (effectiveViewMode !== 'mixed') {
       handleSetViewMode('mixed');
     }
   };
@@ -369,8 +404,15 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
     e: React.MouseEvent
   ) => {
     e.stopPropagation();
-    const nextPose: BookShelfOrientation =
-      currentPose === 'spine' ? 'flat' : currentPose === 'flat' ? 'cover' : 'spine';
+    const nextPose: BookShelfOrientation = isBoundSpineOnlyStyle
+      ? currentPose === 'spine'
+        ? 'flat'
+        : 'spine'
+      : currentPose === 'spine'
+      ? 'flat'
+      : currentPose === 'flat'
+      ? 'cover'
+      : 'spine';
     handleSetBooksOrientation([bookId], nextPose);
   };
 
@@ -476,28 +518,45 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
     }
   };
 
-  // Unified Drag & Drop + Touch Slide Reorder state (Books, Decorations, Bookends)
+  // Unified Drag & Drop + Cross-Shelf Touch Drag Reorder state (Books, Decorations, Bookends, Sagas)
   const [touchActiveSlotId, setTouchActiveSlotId] = useState<string | null>(null);
   const [touchOverSlotId, setTouchOverSlotId] = useState<string | null>(null);
+  const [touchOverShelfRow, setTouchOverShelfRow] = useState<number | null>(null);
+  const [touchOverCollectionId, setTouchOverCollectionId] = useState<string | null>(null);
   const touchStartPos = useRef<{ x: number; y: number } | null>(null);
   const isTouchDragging = useRef<boolean>(false);
+  const touchDragArmedRef = useRef<boolean>(false);
+  const touchDragArmTimerRef = useRef<any>(null);
   const activeTouchElRef = useRef<HTMLElement | null>(null);
   const activeTouchBaseTransformRef = useRef<string>('');
   const touchActiveSlotIdRef = useRef<string | null>(null);
   const touchOverSlotIdRef = useRef<string | null>(null);
+  const touchOverShelfRowRef = useRef<number | null>(null);
+  const touchOverCollectionIdRef = useRef<string | null>(null);
 
   const resetTouchDragState = () => {
+    if (touchDragArmTimerRef.current) {
+      clearTimeout(touchDragArmTimerRef.current);
+      touchDragArmTimerRef.current = null;
+    }
     if (activeTouchElRef.current) {
       activeTouchElRef.current.style.transform = activeTouchBaseTransformRef.current;
+      activeTouchElRef.current.style.zIndex = '';
+      activeTouchElRef.current.style.pointerEvents = '';
       activeTouchElRef.current = null;
     }
     activeTouchBaseTransformRef.current = '';
     isTouchDragging.current = false;
+    touchDragArmedRef.current = false;
     touchStartPos.current = null;
     touchActiveSlotIdRef.current = null;
     touchOverSlotIdRef.current = null;
+    touchOverShelfRowRef.current = null;
+    touchOverCollectionIdRef.current = null;
     setTouchActiveSlotId(null);
     setTouchOverSlotId(null);
+    setTouchOverShelfRow(null);
+    setTouchOverCollectionId(null);
   };
 
   useEffect(() => {
@@ -506,12 +565,17 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
       resetTouchDragState();
       setDraggedSlotId(null);
       setDragOverSlotId(null);
+      setDragOverShelfRow(null);
+      setDragOverCollectionId(null);
     };
     window.addEventListener('blur', handleWindowBlur);
     return () => {
       window.removeEventListener('blur', handleWindowBlur);
       if (longPressTimerRef.current) {
         clearTimeout(longPressTimerRef.current);
+      }
+      if (touchDragArmTimerRef.current) {
+        clearTimeout(touchDragArmTimerRef.current);
       }
     };
   }, []);
@@ -603,9 +667,14 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
     [sortedBooks, effectivePage, pageSize]
   );
 
-  // Efecto de paralaje suave mediante transformaciones CSS al hacer scroll en la biblioteca
+  // Efecto de paralaje 3D suave al hacer scroll y al mover el cursor sobre los libros
   useEffect(() => {
     let rafId = 0;
+    let pointerRafId = 0;
+    let lastHoverBookEl: HTMLElement | null = null;
+    const reducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
     const updateParallax = () => {
       rafId = 0;
@@ -628,6 +697,78 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
       el.style.setProperty('--shelf-plank-parallax-y', `${shelfForegroundY.toFixed(2)}px`);
     };
 
+    const clearBookHoverVars = (bookEl: HTMLElement | null) => {
+      if (!bookEl) return;
+      bookEl.style.removeProperty('--book-rx');
+      bookEl.style.removeProperty('--book-ry');
+      bookEl.style.removeProperty('--book-tx');
+      bookEl.style.removeProperty('--book-ty');
+    };
+
+    const resetCursorParallax = () => {
+      const el = bookcaseRef.current;
+      if (el) {
+        el.style.setProperty('--shelf-tilt-x', '0deg');
+        el.style.setProperty('--shelf-tilt-y', '0deg');
+        el.style.setProperty('--shelf-backwall-x', '0px');
+        el.style.setProperty('--shelf-backwall-cursor-y', '0px');
+        el.style.setProperty('--shelf-books-x', '0px');
+        el.style.setProperty('--shelf-books-cursor-y', '0px');
+        el.style.setProperty('--shelf-plank-x', '0px');
+        el.style.setProperty('--shelf-plank-cursor-y', '0px');
+      }
+      clearBookHoverVars(lastHoverBookEl);
+      lastHoverBookEl = null;
+    };
+
+    const onPointerMove = (e: PointerEvent) => {
+      if (reducedMotion || e.pointerType === 'touch' || isTouchDragging.current) return;
+      const clientX = e.clientX;
+      const clientY = e.clientY;
+      const target = e.target as HTMLElement | null;
+
+      if (pointerRafId) window.cancelAnimationFrame(pointerRafId);
+      pointerRafId = window.requestAnimationFrame(() => {
+        pointerRafId = 0;
+        const el = bookcaseRef.current;
+        if (!el) return;
+
+        const rect = el.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) return;
+
+        const nx = Math.max(-1, Math.min(1, ((clientX - rect.left) / rect.width) * 2 - 1));
+        const ny = Math.max(-1, Math.min(1, ((clientY - rect.top) / rect.height) * 2 - 1));
+
+        // Subtle 3D cabinet perspective + differential depth layers
+        el.style.setProperty('--shelf-tilt-y', `${(nx * 1.4).toFixed(3)}deg`);
+        el.style.setProperty('--shelf-tilt-x', `${(-ny * 1.05).toFixed(3)}deg`);
+        el.style.setProperty('--shelf-backwall-x', `${(-nx * 14).toFixed(2)}px`);
+        el.style.setProperty('--shelf-backwall-cursor-y', `${(-ny * 10).toFixed(2)}px`);
+        el.style.setProperty('--shelf-plank-x', `${(nx * 3.5).toFixed(2)}px`);
+        el.style.setProperty('--shelf-plank-cursor-y', `${(ny * 2.5).toFixed(2)}px`);
+        el.style.setProperty('--shelf-books-x', `${(nx * 7.5).toFixed(2)}px`);
+        el.style.setProperty('--shelf-books-cursor-y', `${(ny * 4.5).toFixed(2)}px`);
+
+        // Per-book subtle 3D parallax tilt directly under the cursor
+        const bookEl = target?.closest('[data-slot-id^="book:"]') as HTMLElement | null;
+        if (lastHoverBookEl && lastHoverBookEl !== bookEl) {
+          clearBookHoverVars(lastHoverBookEl);
+        }
+        lastHoverBookEl = bookEl;
+        if (bookEl) {
+          const bRect = bookEl.getBoundingClientRect();
+          if (bRect.width > 0 && bRect.height > 0) {
+            const bx = Math.max(-1, Math.min(1, ((clientX - bRect.left) / bRect.width) * 2 - 1));
+            const by = Math.max(-1, Math.min(1, ((clientY - bRect.top) / bRect.height) * 2 - 1));
+            bookEl.style.setProperty('--book-ry', `${(bx * 7.5).toFixed(2)}deg`);
+            bookEl.style.setProperty('--book-rx', `${(-by * 6.5).toFixed(2)}deg`);
+            bookEl.style.setProperty('--book-tx', `${(bx * 3.5).toFixed(2)}px`);
+            bookEl.style.setProperty('--book-ty', `${(by * 2.5).toFixed(2)}px`);
+          }
+        }
+      });
+    };
+
     const onScrollOrResize = () => {
       if (!rafId) {
         rafId = window.requestAnimationFrame(updateParallax);
@@ -635,15 +776,22 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
     };
 
     updateParallax();
+    const cabinetEl = bookcaseRef.current;
     window.addEventListener('scroll', onScrollOrResize, { passive: true });
     window.addEventListener('resize', onScrollOrResize, { passive: true });
+    cabinetEl?.addEventListener('pointermove', onPointerMove, { passive: true });
+    cabinetEl?.addEventListener('pointerleave', resetCursorParallax, { passive: true });
 
     return () => {
       window.removeEventListener('scroll', onScrollOrResize);
       window.removeEventListener('resize', onScrollOrResize);
+      cabinetEl?.removeEventListener('pointermove', onPointerMove);
+      cabinetEl?.removeEventListener('pointerleave', resetCursorParallax);
       if (rafId) window.cancelAnimationFrame(rafId);
+      if (pointerRafId) window.cancelAnimationFrame(pointerRafId);
+      resetCursorParallax();
     };
-  }, [sortedBooks.length, viewMode, effectivePage]);
+  }, [sortedBooks.length, effectiveViewMode, effectivePage]);
 
   // Stats
   const totalBooks = books.length;
@@ -694,16 +842,16 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
       map.set(b.id, getBookPose(b.id, idx));
     });
     return map;
-  }, [paginatedBooks, viewMode, bookOrientations]);
+  }, [paginatedBooks, effectiveViewMode, isBoundSpineOnlyStyle, bookOrientations]);
 
   // Build balanced default shelf slot stream (books + decors + bookends)
   const defaultSlots: ShelfSlotItem[] = useMemo(() => {
     const decorPerRow =
-      viewMode === 'covers'
+      effectiveViewMode === 'covers'
         ? viewportWidth >= 1024 && activeDecorProps.length >= 4
           ? 2
           : 1
-        : viewMode === 'spines' || viewMode === 'mixed'
+        : effectiveViewMode === 'spines' || effectiveViewMode === 'mixed'
         ? viewportWidth >= 768 && activeDecorProps.length >= 4
           ? 2
           : 1
@@ -712,7 +860,7 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
         : 1;
 
     const defaultBookChunkSize = (() => {
-      if (viewMode === 'covers') {
+      if (effectiveViewMode === 'covers') {
         const cols = activeBookend
           ? viewportWidth < 640
             ? 3
@@ -731,7 +879,7 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
         if (!hasDecorOnShelves) return cols;
         return Math.max(2, cols - decorPerRow);
       }
-      if (viewMode === 'spines' || viewMode === 'mixed') {
+      if (effectiveViewMode === 'spines' || effectiveViewMode === 'mixed') {
         const cols = activeBookend
           ? viewportWidth < 420
             ? 4
@@ -780,7 +928,7 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
           propId: firstProp,
         };
 
-        if (viewMode === 'stacks') {
+        if (effectiveViewMode === 'stacks') {
           rowItems.push(firstSlot);
         } else {
           const firstPosOptions = [
@@ -793,7 +941,7 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
           rowItems.splice(pos1, 0, firstSlot);
         }
 
-        if (decorPerRow > 1 && (viewMode !== 'stacks' || activeDecorProps.length > 1)) {
+        if (decorPerRow > 1 && (effectiveViewMode !== 'stacks' || activeDecorProps.length > 1)) {
           const secondProp =
             activeDecorProps[(shelfIdx * decorPerRow + 1) % activeDecorProps.length];
           const occ2 = decorOccCounter[secondProp] || 0;
@@ -804,7 +952,7 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
             propId: secondProp,
           };
 
-          if (viewMode === 'stacks') {
+          if (effectiveViewMode === 'stacks') {
             rowItems.push(secondSlot);
           } else {
             const pos2 = shelfIdx % 2 === 0 ? rowItems.length : Math.min(rowItems.length, 1);
@@ -838,7 +986,7 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
     }
 
     return result;
-  }, [paginatedBooks, viewMode, viewportWidth, activeDecorProps, hasDecorOnShelves, activeBookend]);
+  }, [paginatedBooks, effectiveViewMode, viewportWidth, activeDecorProps, hasDecorOnShelves, activeBookend]);
 
   // Apply user's persisted custom arrangement across books, decorations & bookends
   const orderedSlots: ShelfSlotItem[] = useMemo(() => {
@@ -881,7 +1029,7 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
   const shelfRows: ShelfSlotItem[][] = useMemo(() => {
     if (orderedSlots.length === 0) return [];
 
-    if (viewMode === 'mixed') {
+    if (effectiveViewMode === 'mixed') {
       const maxWeight =
         viewportWidth < 420
           ? 6.4
@@ -943,7 +1091,7 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
       return rows;
     }
 
-    if (viewMode === 'covers') {
+    if (effectiveViewMode === 'covers') {
       const maxWeight =
         viewportWidth < 640
           ? 4.25
@@ -974,7 +1122,7 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
       return rows;
     }
 
-    if (viewMode === 'spines') {
+    if (effectiveViewMode === 'spines') {
       const maxWeight =
         viewportWidth < 420
           ? 5.45
@@ -1047,7 +1195,7 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
     }
     if (currentRow.length > 0) rows.push(currentRow);
     return rows;
-  }, [orderedSlots, viewMode, viewportWidth, activeBookend, bookPoseMap]);
+  }, [orderedSlots, effectiveViewMode, viewportWidth, activeBookend, bookPoseMap]);
 
   // Unified slot move & drag/touch handlers (works identically for books, decorations & bookends)
   const handleSlotMove = (sourceSlotId: string, targetSlotId: string) => {
@@ -1113,9 +1261,13 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
 
   const handleSlotDragOver = (e: React.DragEvent, slotId: string) => {
     e.preventDefault();
+    e.stopPropagation();
     e.dataTransfer.dropEffect = 'move';
     if (dragOverSlotId !== slotId) {
       setDragOverSlotId(slotId);
+    }
+    if (dragOverShelfRow !== null) {
+      setDragOverShelfRow(null);
     }
   };
 
@@ -1128,16 +1280,77 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
 
   const handleSlotDrop = (e: React.DragEvent, targetSlotId: string) => {
     e.preventDefault();
+    e.stopPropagation();
     setDragOverSlotId(null);
+    setDragOverShelfRow(null);
+    setDragOverCollectionId(null);
     const sourceSlotId = e.dataTransfer.getData('text/plain') || draggedSlotId;
     setDraggedSlotId(null);
     if (!sourceSlotId || sourceSlotId === targetSlotId) return;
     handleSlotMove(sourceSlotId, targetSlotId);
   };
 
+  const handleMoveSlotToShelfRow = (sourceSlotId: string, targetShelfIndex: number) => {
+    const targetRow = shelfRows[targetShelfIndex];
+    if (!targetRow || targetRow.length === 0) return;
+
+    const currentIds = orderedSlots.map((s) => s.slotId);
+    const sourceIdx = currentIds.indexOf(sourceSlotId);
+    if (sourceIdx === -1) return;
+
+    const rowSlotIds = targetRow.map((s) => s.slotId).filter((id) => id !== sourceSlotId);
+    if (rowSlotIds.length === 0) return;
+
+    const preferredTargetId =
+      rowSlotIds.findLast?.((id) => !id.startsWith('bookend:')) ||
+      rowSlotIds[rowSlotIds.length - 1];
+
+    if (!preferredTargetId || preferredTargetId === sourceSlotId) return;
+    handleSlotMove(sourceSlotId, preferredTargetId);
+  };
+
+  const handleShelfRowDragOver = (e: React.DragEvent, shelfIndex: number) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    if (dragOverShelfRow !== shelfIndex) {
+      setDragOverShelfRow(shelfIndex);
+    }
+  };
+
+  const handleShelfRowDragLeave = (e: React.DragEvent, shelfIndex: number) => {
+    if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+    if (dragOverShelfRow === shelfIndex) {
+      setDragOverShelfRow(null);
+    }
+  };
+
+  const handleShelfRowDrop = (e: React.DragEvent, shelfIndex: number) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDragOverSlotId(null);
+    setDragOverShelfRow(null);
+    setDragOverCollectionId(null);
+    const sourceSlotId = e.dataTransfer.getData('text/plain') || draggedSlotId;
+    setDraggedSlotId(null);
+    if (!sourceSlotId) return;
+    handleMoveSlotToShelfRow(sourceSlotId, shelfIndex);
+  };
+
+  const handleDropSlotOnCollection = (sourceSlotId: string, collectionId: string) => {
+    if (!sourceSlotId.startsWith('book:')) return;
+    const bookId = sourceSlotId.slice('book:'.length);
+    if (onAssignBookToCollection) {
+      onAssignBookToCollection(bookId, collectionId);
+    } else if (onToggleBookCollection) {
+      onToggleBookCollection(bookId, collectionId);
+    }
+  };
+
   const handleSlotDragEnd = () => {
     setDraggedSlotId(null);
     setDragOverSlotId(null);
+    setDragOverShelfRow(null);
+    setDragOverCollectionId(null);
   };
 
   const handleSlotTouchStart = (
@@ -1154,11 +1367,22 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
     const targetEl = e.currentTarget as HTMLElement;
     if (activeTouchElRef.current && activeTouchElRef.current !== targetEl) {
       activeTouchElRef.current.style.transform = activeTouchBaseTransformRef.current;
+      activeTouchElRef.current.style.zIndex = '';
+      activeTouchElRef.current.style.pointerEvents = '';
     }
     activeTouchElRef.current = targetEl;
     activeTouchBaseTransformRef.current = targetEl.style.transform || '';
     touchStartPos.current = { x: touch.clientX, y: touch.clientY };
     isTouchDragging.current = false;
+    touchDragArmedRef.current = false;
+
+    if (touchDragArmTimerRef.current) {
+      clearTimeout(touchDragArmTimerRef.current);
+    }
+    touchDragArmTimerRef.current = setTimeout(() => {
+      touchDragArmedRef.current = true;
+    }, 180);
+
     if (pressKind === 'book' && bookId) {
       handlePressStart(bookId, 'book');
     } else if (pressKind === 'decor') {
@@ -1179,13 +1403,24 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
         longPressTimerRef.current = null;
       }
 
-      if (Math.abs(dy) >= Math.abs(dx) * 1.1) {
+      const canDragAnyDirection = touchDragArmedRef.current;
+      const isHorizontalSlide = Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy) * 1.15;
+
+      if (!canDragAnyDirection && !isHorizontalSlide && Math.abs(dy) >= Math.abs(dx)) {
+        if (touchDragArmTimerRef.current) {
+          clearTimeout(touchDragArmTimerRef.current);
+          touchDragArmTimerRef.current = null;
+        }
         touchStartPos.current = null;
         activeTouchElRef.current = null;
         return;
       }
 
-      if (Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+      if (canDragAnyDirection || isHorizontalSlide) {
+        if (touchDragArmTimerRef.current) {
+          clearTimeout(touchDragArmTimerRef.current);
+          touchDragArmTimerRef.current = null;
+        }
         isTouchDragging.current = true;
         touchActiveSlotIdRef.current = slotId;
         setTouchActiveSlotId(slotId);
@@ -1199,11 +1434,44 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
         e.preventDefault();
       }
 
+      // Smooth viewport auto-scroll when dragging across upper/lower shelves
+      if (touch.clientY < 84) {
+        window.scrollBy({ top: -10, behavior: 'auto' });
+      } else if (touch.clientY > window.innerHeight - 84) {
+        window.scrollBy({ top: 10, behavior: 'auto' });
+      }
+
       if (activeTouchElRef.current) {
-        activeTouchElRef.current.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+        activeTouchElRef.current.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(1.06)`;
+        activeTouchElRef.current.style.zIndex = '60';
+        activeTouchElRef.current.style.pointerEvents = 'none';
       }
 
       const elem = document.elementFromPoint(touch.clientX, touch.clientY);
+      const collectionTarget = elem?.closest('[data-collection-drop-id]');
+      const colId = collectionTarget?.getAttribute('data-collection-drop-id') || null;
+
+      if (colId && slotId.startsWith('book:')) {
+        if (touchOverCollectionIdRef.current !== colId) {
+          touchOverCollectionIdRef.current = colId;
+          setTouchOverCollectionId(colId);
+        }
+        if (touchOverSlotIdRef.current !== null) {
+          touchOverSlotIdRef.current = null;
+          setTouchOverSlotId(null);
+        }
+        if (touchOverShelfRowRef.current !== null) {
+          touchOverShelfRowRef.current = null;
+          setTouchOverShelfRow(null);
+        }
+        return;
+      }
+
+      if (touchOverCollectionIdRef.current !== null) {
+        touchOverCollectionIdRef.current = null;
+        setTouchOverCollectionId(null);
+      }
+
       const targetSlot = elem?.closest('[data-slot-id]');
       const targetId = targetSlot?.getAttribute('data-slot-id') || null;
       const nextOver = targetId && targetId !== slotId ? targetId : null;
@@ -1211,6 +1479,19 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
       if (touchOverSlotIdRef.current !== nextOver) {
         touchOverSlotIdRef.current = nextOver;
         setTouchOverSlotId(nextOver);
+      }
+
+      if (!nextOver) {
+        const shelfTarget = elem?.closest('[data-shelf-drop-row]');
+        const shelfIdxRaw = shelfTarget?.getAttribute('data-shelf-drop-row');
+        const nextRow = shelfIdxRaw !== null && shelfIdxRaw !== undefined ? Number(shelfIdxRaw) : null;
+        if (touchOverShelfRowRef.current !== nextRow) {
+          touchOverShelfRowRef.current = nextRow;
+          setTouchOverShelfRow(nextRow);
+        }
+      } else if (touchOverShelfRowRef.current !== null) {
+        touchOverShelfRowRef.current = null;
+        setTouchOverShelfRow(null);
       }
     }
   };
@@ -1221,6 +1502,8 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
     const wasDragging = isTouchDragging.current;
     const activeId = touchActiveSlotIdRef.current;
     const overId = touchOverSlotIdRef.current;
+    const overRow = touchOverShelfRowRef.current;
+    const overCol = touchOverCollectionIdRef.current;
 
     if (wasDragging) {
       suppressClickRef.current = true;
@@ -1231,8 +1514,14 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
 
     resetTouchDragState();
 
-    if (wasDragging && activeId && overId && activeId !== overId) {
-      handleSlotMove(activeId, overId);
+    if (wasDragging && activeId) {
+      if (overCol) {
+        handleDropSlotOnCollection(activeId, overCol);
+      } else if (overId && activeId !== overId) {
+        handleSlotMove(activeId, overId);
+      } else if (overRow !== null) {
+        handleMoveSlotToShelfRow(activeId, overRow);
+      }
     }
   };
 
@@ -1340,19 +1629,21 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
             <span>Acostar</span>
           </button>
 
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              handleSetBooksOrientation(markedForDeleteIds, 'cover');
-              setMarkedForDeleteIds([]);
-            }}
-            className="min-h-[34px] px-2.5 py-1 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/20 font-bold text-xs transition active:scale-95 flex items-center gap-1 cursor-pointer"
-            title="Mostrar portada frontal"
-          >
-            <LayoutGrid className="w-3.5 h-3.5 text-sky-300" />
-            <span>Portada</span>
-          </button>
+          {!isBoundSpineOnlyStyle && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                handleSetBooksOrientation(markedForDeleteIds, 'cover');
+                setMarkedForDeleteIds([]);
+              }}
+              className="min-h-[34px] px-2.5 py-1 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/20 font-bold text-xs transition active:scale-95 flex items-center gap-1 cursor-pointer"
+              title="Mostrar portada frontal"
+            >
+              <LayoutGrid className="w-3.5 h-3.5 text-sky-300" />
+              <span>Portada</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -1785,143 +2076,198 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
         </div>
 
         {/* Collapsible Panel: Sagas / Colecciones + Vista de Estantería + Ordenar + Capacidad */}
-        {isFiltersOpen && (
-          <div className="flex flex-col gap-2.5 pt-2.5 border-t border-white/10 modal-animate">
-            {/* Colecciones y Sagas */}
-            {(collections.length > 0 || onCreateCollection) && (
-              <div className="flex flex-col gap-2">
-                <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-0.5">
-                  <span className="text-[11px] font-semibold text-[var(--accent-purple)] flex items-center gap-1 shrink-0 mr-1">
-                    <FolderHeart className="w-3.5 h-3.5" />
-                    <span>Sagas:</span>
-                  </span>
+        {/* Row 3: Always-Visible Sagas & Collections Drop Bar (cuando existen Sagas, se está creando una, o se arrastra un libro) */}
+        {(collections.length > 0 || isCreatingCollection) && (
+          <div className="flex flex-col gap-2 pt-2 border-t border-white/10">
+            <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-0.5">
+              <span className="text-[11px] font-semibold text-[var(--accent-purple)] flex items-center gap-1 shrink-0 mr-1">
+                <FolderHeart className="w-3.5 h-3.5" />
+                <span>Sagas:</span>
+              </span>
 
-                  <button
-                    type="button"
-                    onClick={() => { setActiveCollectionId('all'); setCurrentPage(1); }}
-                    className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition shrink-0 cursor-pointer ${
-                      activeCollectionId === 'all'
-                        ? 'bg-[var(--accent-purple)] text-black font-bold shadow-sm'
-                        : 'bg-black/35 text-[var(--text-muted)] hover:text-white'
+              <button
+                type="button"
+                onClick={() => { setActiveCollectionId('all'); setCurrentPage(1); }}
+                className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition shrink-0 cursor-pointer ${
+                  activeCollectionId === 'all'
+                    ? 'bg-[var(--accent-purple)] text-black font-bold shadow-sm'
+                    : 'bg-black/35 text-[var(--text-muted)] hover:text-white'
+                }`}
+              >
+                Todas
+              </button>
+
+              {collections.map((col) => {
+                const count = books.filter((b) => (b.collectionIds || []).includes(col.id)).length;
+                const isSelected = activeCollectionId === col.id;
+                const isDropOverSaga = dragOverCollectionId === col.id || touchOverCollectionId === col.id;
+                return (
+                  <div
+                    key={col.id}
+                    data-collection-drop-id={col.id}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      e.dataTransfer.dropEffect = 'move';
+                      if (dragOverCollectionId !== col.id) {
+                        setDragOverCollectionId(col.id);
+                      }
+                    }}
+                    onDragLeave={(e) => {
+                      if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+                      if (dragOverCollectionId === col.id) {
+                        setDragOverCollectionId(null);
+                      }
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      const sourceSlotId = e.dataTransfer.getData('text/plain') || draggedSlotId;
+                      setDragOverCollectionId(null);
+                      setDragOverSlotId(null);
+                      setDragOverShelfRow(null);
+                      setDraggedSlotId(null);
+                      if (sourceSlotId) {
+                        handleDropSlotOnCollection(sourceSlotId, col.id);
+                      }
+                    }}
+                    className={`inline-flex items-center rounded-full border transition shrink-0 ${
+                      isDropOverSaga
+                        ? 'bg-[var(--accent-pink)] text-black border-white font-bold scale-105 shadow-[0_0_16px_rgba(255,105,180,0.6)]'
+                        : isSelected
+                        ? 'bg-[var(--accent-purple)] text-black border-[var(--accent-purple)] font-bold shadow-sm'
+                        : 'bg-black/35 text-white/85 border-white/15 hover:text-white'
                     }`}
                   >
-                    Todas
-                  </button>
-
-                  {collections.map((col) => {
-                    const count = books.filter((b) => (b.collectionIds || []).includes(col.id)).length;
-                    const isSelected = activeCollectionId === col.id;
-                    return (
-                      <div
-                        key={col.id}
-                        className={`inline-flex items-center rounded-full border transition shrink-0 ${
-                          isSelected
-                            ? 'bg-[var(--accent-purple)] text-black border-[var(--accent-purple)] font-bold shadow-sm'
-                            : 'bg-black/35 text-[var(--text-muted)] border-white/10 hover:text-white'
-                        }`}
-                      >
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setActiveCollectionId(isSelected ? 'all' : col.id);
-                            setCurrentPage(1);
-                          }}
-                          className="px-2.5 py-1 text-[11px] flex items-center gap-1 cursor-pointer"
-                        >
-                          <span>{col.emoji}</span>
-                          <span>{col.name}</span>
-                          <span className="text-[10px] opacity-75">({count})</span>
-                        </button>
-                        {onDeleteCollection && (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              if (activeCollectionId === col.id) setActiveCollectionId('all');
-                              onDeleteCollection(col.id);
-                            }}
-                            className={`pr-2 pl-0.5 py-1 text-[10px] hover:text-red-400 cursor-pointer ${
-                              isSelected ? 'text-black/70' : 'text-white/40'
-                            }`}
-                            title={`Eliminar colección "${col.name}"`}
-                            aria-label={`Eliminar colección ${col.name}`}
-                          >
-                            ✕
-                          </button>
-                        )}
-                      </div>
-                    );
-                  })}
-
-                  {onCreateCollection && (
-                    <button
-                      type="button"
-                      onClick={() => setIsCreatingCollection((p) => !p)}
-                      className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-black/40 border border-dashed border-[var(--accent-purple)]/50 text-[var(--accent-purple)] hover:bg-[var(--accent-purple)]/15 transition flex items-center gap-1 shrink-0 cursor-pointer"
-                    >
-                      <Plus className="w-3 h-3" />
-                      <span>Nueva Saga</span>
-                    </button>
-                  )}
-                </div>
-
-                {isCreatingCollection && onCreateCollection && (
-                  <div className="flex flex-wrap items-center gap-2 bg-black/45 border border-[var(--accent-purple)]/35 rounded-xl p-2">
-                    <div className="flex items-center gap-1">
-                      {['📚', '🖤', '🦇', '🔮', '🥀', '⚔️', '🌙'].map((em) => (
-                        <button
-                          key={em}
-                          type="button"
-                          onClick={() => setNewCollectionEmoji(em)}
-                          className={`w-7 h-7 rounded-lg text-sm flex items-center justify-center cursor-pointer transition ${
-                            newCollectionEmoji === em
-                              ? 'bg-[var(--accent-purple)]/30 border border-[var(--accent-purple)]'
-                              : 'hover:bg-white/10'
-                          }`}
-                        >
-                          {em}
-                        </button>
-                      ))}
-                    </div>
-                    <input
-                      type="text"
-                      value={newCollectionName}
-                      onChange={(e) => setNewCollectionName(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          const clean = newCollectionName.trim();
-                          if (!clean) return;
-                          onCreateCollection(clean, newCollectionEmoji);
-                          setNewCollectionName('');
-                          setIsCreatingCollection(false);
-                        }
-                      }}
-                      placeholder="Nombre de la colección o saga..."
-                      className="flex-1 min-w-[160px] h-8 px-2.5 rounded-lg bg-black/60 border border-[var(--border-color)] text-xs text-white focus:outline-none focus:border-[var(--accent-pink)]"
-                    />
                     <button
                       type="button"
                       onClick={() => {
-                        const clean = newCollectionName.trim();
-                        if (!clean) return;
-                        onCreateCollection(clean, newCollectionEmoji);
-                        setNewCollectionName('');
-                        setIsCreatingCollection(false);
+                        setActiveCollectionId(isSelected ? 'all' : col.id);
+                        setCurrentPage(1);
                       }}
-                      className="h-8 px-3 rounded-lg bg-[var(--accent-pink)] text-black text-xs font-bold cursor-pointer"
+                      className="px-2.5 py-1 text-[11px] flex items-center gap-1 cursor-pointer"
                     >
-                      Crear
+                      <span>{col.emoji}</span>
+                      <span>{col.name}</span>
+                      <span className="text-[10px] opacity-80">({count})</span>
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => setIsCreatingCollection(false)}
-                      className="h-8 px-2 text-xs text-[var(--text-muted)] hover:text-white cursor-pointer"
-                    >
-                      Cancelar
-                    </button>
+                    {onDeleteCollection && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (activeCollectionId === col.id) setActiveCollectionId('all');
+                          onDeleteCollection(col.id);
+                        }}
+                        className={`pr-2 pl-0.5 py-1 text-[10px] hover:text-red-400 cursor-pointer ${
+                          isSelected || isDropOverSaga ? 'text-black/70' : 'text-white/45'
+                        }`}
+                        title={`Eliminar colección "${col.name}"`}
+                        aria-label={`Eliminar colección ${col.name}`}
+                      >
+                        ✕
+                      </button>
+                    )}
                   </div>
-                )}
+                );
+              })}
+
+              {onCreateCollection && (
+                <button
+                  type="button"
+                  onClick={() => setIsCreatingCollection((p) => !p)}
+                  className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-black/40 border border-dashed border-[var(--accent-purple)]/50 text-[var(--accent-purple)] hover:bg-[var(--accent-purple)]/15 transition flex items-center gap-1 shrink-0 cursor-pointer"
+                >
+                  <Plus className="w-3 h-3" />
+                  <span>Nueva Saga</span>
+                </button>
+              )}
+            </div>
+
+            {isCreatingCollection && onCreateCollection && (
+              <div className="flex flex-wrap items-center gap-2 bg-black/45 border border-[var(--accent-purple)]/35 rounded-xl p-2">
+                <div className="flex items-center gap-1">
+                  {['📚', '🖤', '🦇', '🔮', '🥀', '⚔️', '🌙'].map((em) => (
+                    <button
+                      key={em}
+                      type="button"
+                      onClick={() => setNewCollectionEmoji(em)}
+                      className={`w-7 h-7 rounded-lg text-sm flex items-center justify-center cursor-pointer transition ${
+                        newCollectionEmoji === em
+                          ? 'bg-[var(--accent-purple)]/30 border border-[var(--accent-purple)]'
+                          : 'hover:bg-white/10'
+                      }`}
+                    >
+                      {em}
+                    </button>
+                  ))}
+                </div>
+                <input
+                  type="text"
+                  value={newCollectionName}
+                  onChange={(e) => setNewCollectionName(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      const clean = newCollectionName.trim();
+                      if (!clean) return;
+                      const created = onCreateCollection(clean, newCollectionEmoji);
+                      if (created && typeof created === 'object' && 'id' in created) {
+                        setActiveCollectionId(created.id);
+                        setCurrentPage(1);
+                      }
+                      setNewCollectionName('');
+                      setIsCreatingCollection(false);
+                    }
+                  }}
+                  placeholder="Nombre de la colección o saga..."
+                  className="flex-1 min-w-[160px] h-8 px-2.5 rounded-lg bg-black/60 border border-[var(--border-color)] text-xs text-white focus:outline-none focus:border-[var(--accent-pink)]"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const clean = newCollectionName.trim();
+                    if (!clean) return;
+                    const created = onCreateCollection(clean, newCollectionEmoji);
+                    if (created && typeof created === 'object' && 'id' in created) {
+                      setActiveCollectionId(created.id);
+                      setCurrentPage(1);
+                    }
+                    setNewCollectionName('');
+                    setIsCreatingCollection(false);
+                  }}
+                  className="h-8 px-3 rounded-lg bg-[var(--accent-pink)] text-black text-xs font-bold cursor-pointer"
+                >
+                  Crear
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsCreatingCollection(false)}
+                  className="h-8 px-2 text-xs text-[var(--text-muted)] hover:text-white cursor-pointer"
+                >
+                  Cancelar
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Collapsible Panel: Crear Primera Saga (si aún no hay) + Vista + Orden + Capacidad */}
+        {isFiltersOpen && (
+          <div className="flex flex-col gap-2.5 pt-2.5 border-t border-white/10 modal-animate">
+            {collections.length === 0 && !isCreatingCollection && onCreateCollection && (
+              <div className="flex items-center justify-between gap-2 pb-1">
+                <span className="text-[11px] font-semibold text-[var(--accent-purple)] flex items-center gap-1">
+                  <FolderHeart className="w-3.5 h-3.5" />
+                  <span>Estanterías de Sagas:</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setIsCreatingCollection(true)}
+                  className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-black/40 border border-dashed border-[var(--accent-purple)]/50 text-[var(--accent-purple)] hover:bg-[var(--accent-purple)]/15 transition flex items-center gap-1 shrink-0 cursor-pointer"
+                >
+                  <Plus className="w-3 h-3" />
+                  <span>Nueva Saga</span>
+                </button>
               </div>
             )}
 
@@ -1933,7 +2279,7 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                     type="button"
                     onClick={() => handleSetViewMode('mixed')}
                     className={`min-h-[34px] px-2 py-1 rounded-lg flex items-center justify-center gap-1 text-[11px] font-bold transition ${
-                      viewMode === 'mixed'
+                      effectiveViewMode === 'mixed'
                         ? 'bg-[var(--accent-pink)] text-black shadow-sm'
                         : 'text-[var(--text-muted)] hover:text-white'
                     }`}
@@ -1944,25 +2290,27 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                     <span className="hidden sm:inline">Mixto</span>
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={() => handleSetViewMode('covers')}
-                    className={`min-h-[34px] min-w-[36px] px-2 py-1 rounded-lg flex items-center justify-center transition ${
-                      viewMode === 'covers'
-                        ? 'bg-[var(--accent-pink)] text-black shadow-sm'
-                        : 'text-[var(--text-muted)] hover:text-white'
-                    }`}
-                    title="Portadas"
-                    aria-label="Vista de portadas frontales"
-                  >
-                    <LayoutGrid className="w-4 h-4" />
-                  </button>
+                  {!isBoundSpineOnlyStyle && (
+                    <button
+                      type="button"
+                      onClick={() => handleSetViewMode('covers')}
+                      className={`min-h-[34px] min-w-[36px] px-2 py-1 rounded-lg flex items-center justify-center transition ${
+                        effectiveViewMode === 'covers'
+                          ? 'bg-[var(--accent-pink)] text-black shadow-sm'
+                          : 'text-[var(--text-muted)] hover:text-white'
+                      }`}
+                      title="Portadas"
+                      aria-label="Vista de portadas frontales"
+                    >
+                      <LayoutGrid className="w-4 h-4" />
+                    </button>
+                  )}
 
                   <button
                     type="button"
                     onClick={() => handleSetViewMode('spines')}
                     className={`min-h-[34px] min-w-[36px] px-2 py-1 rounded-lg flex items-center justify-center transition ${
-                      viewMode === 'spines'
+                      effectiveViewMode === 'spines'
                         ? 'bg-[var(--accent-pink)] text-black shadow-sm'
                         : 'text-[var(--text-muted)] hover:text-white'
                     }`}
@@ -1976,7 +2324,7 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                     type="button"
                     onClick={() => handleSetViewMode('stacks')}
                     className={`min-h-[34px] min-w-[36px] px-2 py-1 rounded-lg flex items-center justify-center transition ${
-                      viewMode === 'stacks'
+                      effectiveViewMode === 'stacks'
                         ? 'bg-[var(--accent-pink)] text-black shadow-sm'
                         : 'text-[var(--text-muted)] hover:text-white'
                     }`}
@@ -2018,8 +2366,8 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
         )}
       </div>
 
-      {/* Main Bookshelf Display with Conventional Shelf Wood/Digital Texture */}
-      {sortedBooks.length === 0 ? (
+      {/* Main Bookshelf Display: only show empty uploader screen when library has 0 books */}
+      {books.length === 0 ? (
         <div className="flex-1 flex flex-col items-center justify-center py-20 text-center bg-[var(--card-bg)]/40 border border-[var(--border-color)] rounded-3xl p-6">
           <span className="text-6xl mb-4 block animate-bounce">📚</span>
           <h3 className="dark-reborn-font text-lg font-bold text-white mb-1">
@@ -2138,81 +2486,225 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                 <ShelfAtmosphereBackwall config={effectiveDecorConfig} />
 
                 {/* Top Library Shelf Header - Clean & Spacious on Mobile with Scrim Contrast */}
-                <div
-                  className={`relative z-10 py-1.5 flex items-center justify-between gap-2 border border-white/20 bg-black/50 backdrop-blur-xs rounded-xl text-xs text-white shadow-sm ${
-                    shelfStyle === 'kawaii-bat' || shelfStyle === 'fantasy-gold' || shelfStyle === 'dark-gothic'
-                      ? 'mx-1 sm:mx-2 px-3 sm:px-4'
-                      : 'px-2.5 sm:px-3'
-                  }`}
-                >
-                  <span className="font-bold flex items-center gap-2 text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)] min-w-0">
-                    <span>📚</span>
-                    <span className="truncate">MI ESTANTERÍA</span>
-                    {markedForDeleteIds.length > 0 && (
-                      <span className="text-[10px] bg-rose-600 text-white px-2 py-0.5 rounded-full font-bold animate-pulse shrink-0">
-                        {markedForDeleteIds.length} marcado{markedForDeleteIds.length === 1 ? '' : 's'}
+                {(() => {
+                  const activeCol =
+                    activeCollectionId !== 'all'
+                      ? collections.find((c) => c.id === activeCollectionId) || null
+                      : null;
+                  const isAnyDragging = Boolean(draggedSlotId || touchActiveSlotId);
+                  return (
+                    <div
+                      className={`relative z-10 py-1.5 flex items-center justify-between gap-2 border border-white/20 bg-black/50 backdrop-blur-xs rounded-xl text-xs text-white shadow-sm ${
+                        shelfStyle === 'kawaii-bat' || shelfStyle === 'fantasy-gold' || shelfStyle === 'dark-gothic'
+                          ? 'mx-1 sm:mx-2 px-3 sm:px-4'
+                          : 'px-2.5 sm:px-3'
+                      }`}
+                    >
+                      <span className="font-bold flex items-center gap-2 text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)] min-w-0">
+                        <span>{activeCol ? activeCol.emoji : '📚'}</span>
+                        <span className="truncate uppercase">
+                          {isAnyDragging
+                            ? 'Suelta en otro estante o saga'
+                            : activeCol
+                            ? activeCol.name
+                            : 'MI ESTANTERÍA'}
+                        </span>
+                        {markedForDeleteIds.length > 0 && (
+                          <span className="text-[10px] bg-rose-600 text-white px-2 py-0.5 rounded-full font-bold animate-pulse shrink-0">
+                            {markedForDeleteIds.length} marcado{markedForDeleteIds.length === 1 ? '' : 's'}
+                          </span>
+                        )}
                       </span>
-                    )}
-                  </span>
 
-                  <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleSetViewMode(
-                          viewMode === 'mixed'
-                            ? 'covers'
-                            : viewMode === 'covers'
-                            ? 'spines'
-                            : viewMode === 'spines'
-                            ? 'stacks'
-                            : 'mixed'
-                        )
-                      }
-                      title="Cambiar organización de libros (Mixto: Lomo + Acostado / Portadas / Lomos / Acostados)"
-                      className="h-8 px-2 rounded-lg bg-black/55 border border-white/25 hover:border-white text-[11px] font-semibold text-white flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
-                    >
-                      <RotateCw className="w-3 h-3 text-[var(--accent-pink)]" />
-                      <span>
-                        {viewMode === 'mixed'
-                          ? 'Mixto'
-                          : viewMode === 'covers'
-                          ? 'Portadas'
-                          : viewMode === 'spines'
-                          ? 'Lomos'
-                          : 'Acostados'}
-                      </span>
-                    </button>
-                    <select
-                      value={shelfStyle}
-                      onChange={(e) => handleSetShelfStyle(e.target.value as ShelfStyle)}
-                      aria-label="Cambiar acabado de estantería"
-                      title="Cambiar estilo de mueble de estantería"
-                      className="h-8 max-w-[126px] sm:max-w-none px-2 rounded-lg bg-black/55 border border-white/25 hover:border-white text-[11px] font-semibold text-white focus:outline-none focus:border-white cursor-pointer truncate"
-                    >
-                      <option value="kawaii-bat" className="bg-[#1a1726] text-white">🦇 Murci-Gato</option>
-                      <option value="fantasy-gold" className="bg-[#1a1726] text-white">✨ Fantasía Dorado</option>
-                      <option value="dark-gothic" className="bg-[#1a1726] text-white">🥀 Dark Gótico</option>
-                      <option value="wood-oak" className="bg-[#1a1726] text-white">🪵 Roble Natural</option>
-                      <option value="digital-neon" className="bg-[#1a1726] text-white">⚡ Cristal Neón</option>
-                    </select>
-                    <span className="hidden sm:inline text-[11px] font-mono font-semibold text-white tabular-nums whitespace-nowrap shrink-0">
-                      {totalBooks} {totalBooks === 1 ? 'TOMO' : 'TOMOS'}
-                    </span>
+                      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                        {activeCol && onToggleBookCollection && (
+                          <button
+                            type="button"
+                            onClick={() => setIsSagaPickerOpen(true)}
+                            className="h-8 px-2.5 rounded-lg bg-[var(--accent-purple)] text-black font-bold text-[11px] flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 hover:opacity-90 transition"
+                            title={`Añadir o quitar libros de ${activeCol.name}`}
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>Libros</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (isBoundSpineOnlyStyle) {
+                              handleSetViewMode(
+                                effectiveViewMode === 'mixed'
+                                  ? 'spines'
+                                  : effectiveViewMode === 'spines'
+                                  ? 'stacks'
+                                  : 'mixed'
+                              );
+                            } else {
+                              handleSetViewMode(
+                                effectiveViewMode === 'mixed'
+                                  ? 'covers'
+                                  : effectiveViewMode === 'covers'
+                                  ? 'spines'
+                                  : effectiveViewMode === 'spines'
+                                  ? 'stacks'
+                                  : 'mixed'
+                              );
+                            }
+                          }}
+                          title={
+                            isBoundSpineOnlyStyle
+                              ? 'Cambiar organización de libros (Mixto: Lomo + Acostado / Lomos / Acostados)'
+                              : 'Cambiar organización de libros (Mixto: Lomo + Acostado / Portadas / Lomos / Acostados)'
+                          }
+                          className="h-8 px-2 rounded-lg bg-black/55 border border-white/25 hover:border-white text-[11px] font-semibold text-white flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
+                        >
+                          <RotateCw className="w-3 h-3 text-[var(--accent-pink)]" />
+                          <span>
+                            {effectiveViewMode === 'mixed'
+                              ? 'Mixto'
+                              : effectiveViewMode === 'covers'
+                              ? 'Portadas'
+                              : effectiveViewMode === 'spines'
+                              ? 'Lomos'
+                              : 'Acostados'}
+                          </span>
+                        </button>
+                        <select
+                          value={shelfStyle}
+                          onChange={(e) => handleSetShelfStyle(e.target.value as ShelfStyle)}
+                          aria-label="Cambiar acabado de estantería"
+                          title="Cambiar estilo de mueble de estantería"
+                          className="h-8 max-w-[126px] sm:max-w-none px-2 rounded-lg bg-black/55 border border-white/25 hover:border-white text-[11px] font-semibold text-white focus:outline-none focus:border-white cursor-pointer truncate"
+                        >
+                          <option value="kawaii-bat" className="bg-[#1a1726] text-white">🦇 Murci-Gato</option>
+                          <option value="fantasy-gold" className="bg-[#1a1726] text-white">✨ Fantasía Dorado</option>
+                          <option value="dark-gothic" className="bg-[#1a1726] text-white">🥀 Dark Gótico</option>
+                          <option value="wood-oak" className="bg-[#1a1726] text-white">🪵 Roble Natural</option>
+                          <option value="digital-neon" className="bg-[#1a1726] text-white">⚡ Cristal Neón</option>
+                        </select>
+                        <span className="hidden sm:inline text-[11px] font-mono font-semibold text-white tabular-nums whitespace-nowrap shrink-0">
+                          {sortedBooks.length} {sortedBooks.length === 1 ? 'TOMO' : 'TOMOS'}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })()}
+
+              {/* Empty Saga / Filter Showcase directly inside the Bookcase */}
+              {sortedBooks.length === 0 ? (() => {
+                const activeCol =
+                  activeCollectionId !== 'all'
+                    ? collections.find((c) => c.id === activeCollectionId) || null
+                    : null;
+                return (
+                  <div className="space-y-4 sm:space-y-5 relative z-10 mt-2">
+                    {[0, 1].map((emptyShelfIdx) => (
+                      <div key={`empty-shelf-${emptyShelfIdx}`} className="conventional-shelf-row">
+                        <div className="bookcase-books-layer">
+                          <div className="min-h-[168px] sm:min-h-[184px] flex items-end justify-center gap-4 px-3 sm:px-6 pt-3 pb-1">
+                            {emptyShelfIdx === 0 ? (
+                              <div className="flex flex-col items-center justify-center text-center gap-2.5 bg-black/55 backdrop-blur-sm border border-white/20 rounded-2xl px-4 py-4 mb-2 max-w-md shadow-xl">
+                                <span className="text-3xl leading-none">
+                                  {activeCol ? activeCol.emoji : '🔍'}
+                                </span>
+                                <p className="text-xs sm:text-sm font-bold text-white">
+                                  {activeCol
+                                    ? `Estantería "${activeCol.name}" lista`
+                                    : 'Sin tomos en este filtro'}
+                                </p>
+                                <p className="text-[11px] text-white/80 leading-relaxed">
+                                  {activeCol
+                                    ? 'Este estante de saga aún no tiene libros. Añade tus favoritos desde la biblioteca o arrastra libros sobre la pestaña de esta saga.'
+                                    : 'Prueba con otro filtro o limpia la búsqueda para volver a ver toda tu biblioteca.'}
+                                </p>
+                                <div className="flex flex-wrap items-center justify-center gap-2 pt-0.5">
+                                  {activeCol && onToggleBookCollection && (
+                                    <button
+                                      type="button"
+                                      onClick={() => setIsSagaPickerOpen(true)}
+                                      className="px-3.5 py-2 rounded-xl bg-[var(--accent-pink)] text-black text-xs font-bold flex items-center gap-1.5 shadow-md hover:opacity-90 transition cursor-pointer"
+                                    >
+                                      <Plus className="w-3.5 h-3.5" />
+                                      <span>Añadir libros a {activeCol.name}</span>
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setActiveCollectionId('all');
+                                      setActiveCategory('all');
+                                      setSearchQuery('');
+                                    }}
+                                    className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold transition cursor-pointer"
+                                  >
+                                    Ver toda la biblioteca
+                                  </button>
+                                </div>
+                              </div>
+                            ) : (
+                              hasDecorOnShelves &&
+                              activeDecorProps.slice(0, 3).map((propId, dIdx) => (
+                                <ShelfDecoration
+                                  key={`empty-decor-${dIdx}`}
+                                  type={propId}
+                                  compact={effectiveViewMode !== 'covers'}
+                                />
+                              ))
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="bookcase-plank-wrap" aria-hidden="true">
+                          <div className="bookcase-plank-top" />
+                          <div className="bookcase-plank-front">
+                            <span className="w-1.5 h-1.5 rounded-full bg-white/55" />
+                            <span className="text-[8px] font-mono tracking-widest uppercase text-white/85">
+                              {shelfStyle === 'kawaii-bat'
+                                ? '🌙 ✦ 🌙'
+                                : shelfStyle === 'fantasy-gold'
+                                ? '✦ 💎 ✦'
+                                : shelfStyle === 'dark-gothic'
+                                ? '🥀 🖤 🥀'
+                                : shelfStyle === 'digital-neon'
+                                ? '━━━━━'
+                                : ''}
+                            </span>
+                            <span className="w-1.5 h-1.5 rounded-full bg-white/55" />
+                          </div>
+                          <div className="bookcase-plank-brackets">
+                            <div className="bookcase-plank-shadow" />
+                            <div className="bookcase-bracket-left" />
+                            <div className="bookcase-bracket-right" />
+                          </div>
+                        </div>
+                      </div>
+                    ))}
                   </div>
-                </div>
-
-              {/* Shelves rows */}
+                );
+              })() : (
+              /* Shelves rows */
               <div
                 onContextMenu={(e) => {
                   if (isTouchDragging.current) e.preventDefault();
                 }}
                 className="space-y-4 sm:space-y-5 relative z-10 mt-2"
               >
-                {shelfRows.map((rowSlots, shelfIndex) => (
+                {shelfRows.map((rowSlots, shelfIndex) => {
+                  const isRowDropTarget =
+                    (dragOverShelfRow === shelfIndex || touchOverShelfRow === shelfIndex) &&
+                    Boolean(draggedSlotId || touchActiveSlotId);
+                  return (
               <div
                 key={shelfIndex}
-                className="conventional-shelf-row"
+                data-shelf-drop-row={shelfIndex}
+                onDragOver={(e) => handleShelfRowDragOver(e, shelfIndex)}
+                onDragLeave={(e) => handleShelfRowDragLeave(e, shelfIndex)}
+                onDrop={(e) => handleShelfRowDrop(e, shelfIndex)}
+                className={`conventional-shelf-row transition-all ${
+                  isRowDropTarget
+                    ? 'ring-2 ring-[var(--accent-pink)]/80 bg-[var(--accent-pink)]/10 rounded-xl'
+                    : ''
+                }`}
                 style={
                   isDepthTransitioning
                     ? { animationDelay: `${Math.min(shelfIndex * 55, 280)}ms` }
@@ -2221,7 +2713,7 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
               >
                 <div className="bookcase-books-layer">
                 {/* MODE 0: MIXED FREE VIEW (Lomos de pie, pilas de libros acostados, portadas y decoraciones juntos en cada balda) */}
-                {viewMode === 'mixed' && (() => {
+                {effectiveViewMode === 'mixed' && (() => {
                   type MixedSegment =
                     | { kind: 'pile'; key: string; books: Book[] }
                     | { kind: 'book'; slot: Extract<ShelfSlotItem, { kind: 'book' }>; pose: 'spine' | 'cover' }
@@ -2258,7 +2750,7 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
 
                   return (
                     <div className="flex items-end justify-center gap-1.5 sm:gap-2.5 px-1 sm:px-3 pt-2 pb-0 overflow-visible min-h-[172px] sm:min-h-[188px]">
-                      {segments.map((seg) => {
+                      {segments.map((seg, segIdx) => {
                         if (seg.kind === 'slot') {
                           const slot = seg.slot;
                           const isTouchingCurrent = touchActiveSlotId === slot.slotId;
@@ -2375,6 +2867,14 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                                 const isDraggingCurrent = draggedSlotId === slotId || isTouchingCurrent;
                                 const isDropTarget = (dragOverSlotId === slotId || touchOverSlotId === slotId) && !isDraggingCurrent;
                                 const stackOffsetPx = stackIdx === 1 ? 2 : stackIdx === 2 ? -2 : stackIdx === 3 ? 1 : 0;
+                                const darkFinish = isDarkBookStyle
+                                  ? getDarkGothicBookFinish(book.id, stackIdx + segIdx)
+                                  : null;
+                                const fantasyFinish =
+                                  !darkFinish && isFantasyBookStyle
+                                    ? getFantasyGoldBookFinish(book.id, stackIdx + segIdx)
+                                    : null;
+                                const styledFinish = darkFinish || fantasyFinish;
 
                                 return (
                                   <div
@@ -2403,13 +2903,18 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                                       }
                                     }}
                                     style={{
-                                      background: resolveCoverGradient(book.coverGradient),
+                                      background: styledFinish ? styledFinish.flatBackground : resolveCoverGradient(book.coverGradient),
+                                      borderColor: styledFinish ? styledFinish.spineEdgeBorder : undefined,
                                       touchAction: 'pan-y',
                                       transform: stackOffsetPx !== 0 ? `translateX(${stackOffsetPx}px)` : undefined,
                                       zIndex: isTouchingCurrent ? 60 : stackIdx + 1,
                                       pointerEvents: isTouchingCurrent ? 'none' : 'auto'
                                     }}
-                                    className={`relative group cursor-grab active:cursor-grabbing px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-md border border-white/15 border-b-2 border-b-black/50 transition-all duration-200 flex items-center justify-between gap-1.5 shadow-[0_2px_5px_rgba(0,0,0,0.65)] select-none min-h-[28px] sm:min-h-[32px] ${
+                                    className={`relative group cursor-grab active:cursor-grabbing ${
+                                      styledFinish
+                                        ? 'px-5 py-1.5 sm:px-6 sm:py-2 rounded-[5px] border border-b-2 min-h-[32px] sm:min-h-[36px]'
+                                        : 'px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-md border border-white/15 border-b-2 border-b-black/50 min-h-[28px] sm:min-h-[32px]'
+                                    } transition-all duration-200 flex items-center justify-between gap-1.5 shadow-[0_3px_8px_rgba(0,0,0,0.75)] select-none ${
                                       isTouchingCurrent
                                         ? 'scale-105 shadow-[0_14px_30px_rgba(255,121,198,0.7)] ring-2 ring-[var(--accent-pink)] transition-none'
                                         : ''
@@ -2424,7 +2929,13 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                                     }`}
                                     title={`${book.title} — ${book.author} (Mantén presionado para cambiar posición / opciones, o desliza para mover)`}
                                   >
-                                    <div className="absolute right-0.5 top-1 bottom-1 w-[2px] rounded-full bg-amber-100/20 pointer-events-none" />
+                                    {darkFinish ? (
+                                      <DarkGothicFlatOverlay isCrimson={darkFinish.isCrimson} />
+                                    ) : fantasyFinish ? (
+                                      <FantasyGoldFlatOverlay isLightParchment={fantasyFinish.isLightParchment} />
+                                    ) : (
+                                      <div className="absolute right-0.5 top-1 bottom-1 w-[2px] rounded-full bg-amber-100/20 pointer-events-none" />
+                                    )}
 
                                     {!isTouchingCurrent && (
                                       <button
@@ -2433,7 +2944,7 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                                         onTouchStart={(e) => e.stopPropagation()}
                                         onClick={(e) => handleCycleBookOrientation(book.id, 'flat', e)}
                                         className="opacity-0 group-hover:opacity-100 focus:opacity-100 absolute -top-2 -right-1.5 z-50 w-5 h-5 rounded-full bg-black/90 hover:bg-[var(--accent-pink)] text-white hover:text-black border border-white/35 flex items-center justify-center shadow transition cursor-pointer"
-                                        title="Cambiar a Portada / Lomo"
+                                        title={isBoundSpineOnlyStyle ? 'Poner este libro de pie (lomo)' : 'Cambiar a Portada / Lomo'}
                                         aria-label="Cambiar orientación del libro"
                                       >
                                         <RotateCw className="w-2.5 h-2.5" />
@@ -2463,13 +2974,41 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                                       </button>
                                     )}
 
-                                    <div className="flex items-center gap-1.5 overflow-hidden min-w-0">
-                                      <span className="text-xs sm:text-sm shrink-0 leading-none">{normalizeBookEmoji(book.emoji)}</span>
-                                      <h4 className="text-[10px] sm:text-[11px] font-bold text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] truncate leading-tight">
+                                    <div className="relative z-10 flex items-center gap-1.5 overflow-hidden min-w-0">
+                                      {darkFinish ? (
+                                        <DarkGothicOrnamentIcon motif={darkFinish.motif} className="w-3.5 h-3.5 shrink-0" />
+                                      ) : fantasyFinish ? (
+                                        <FantasyGoldOrnamentIcon motif={fantasyFinish.motif} className="w-3.5 h-3.5 shrink-0" />
+                                      ) : (
+                                        <span className="text-xs sm:text-sm shrink-0 leading-none">{normalizeBookEmoji(book.emoji)}</span>
+                                      )}
+                                      <h4
+                                        className={`text-[10px] sm:text-[11px] truncate leading-tight ${
+                                          styledFinish ? 'font-serif font-semibold tracking-wide' : 'font-bold text-white'
+                                        }`}
+                                        style={
+                                          darkFinish
+                                            ? { color: '#f6e3ba', textShadow: '0 1px 2px rgba(0,0,0,0.95)' }
+                                            : fantasyFinish
+                                            ? { color: fantasyFinish.titleColor, textShadow: fantasyFinish.titleShadow }
+                                            : { textShadow: '0 1px 2px rgba(0,0,0,0.9)' }
+                                        }
+                                      >
                                         {book.title}
                                       </h4>
                                     </div>
-                                    <span className="text-[9px] font-mono font-bold text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] shrink-0 pr-1">
+                                    <span
+                                      className={`relative z-10 text-[9px] font-mono font-bold shrink-0 ${
+                                        styledFinish ? '' : 'text-white pr-1'
+                                      }`}
+                                      style={
+                                        darkFinish
+                                          ? { color: '#e3c07b', textShadow: '0 1px 2px rgba(0,0,0,0.95)' }
+                                          : fantasyFinish
+                                          ? { color: fantasyFinish.percentColor, textShadow: fantasyFinish.titleShadow }
+                                          : { textShadow: '0 1px 2px rgba(0,0,0,0.9)' }
+                                      }
+                                    >
                                       {book.progressPercent || 0}%
                                     </span>
                                   </div>
@@ -2598,6 +3137,14 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                         // Standing spine in mixed mode
                         const spineWidth = viewportWidth < 420 ? '36px' : '38px';
                         const spineHeight = viewportWidth < 640 ? '164px' : '175px';
+                        const darkFinish = isDarkBookStyle
+                          ? getDarkGothicBookFinish(book.id, segIdx)
+                          : null;
+                        const fantasyFinish =
+                          !darkFinish && isFantasyBookStyle
+                            ? getFantasyGoldBookFinish(book.id, segIdx)
+                            : null;
+                        const styledFinish = darkFinish || fantasyFinish;
 
                         return (
                           <div
@@ -2626,15 +3173,20 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                               }
                             }}
                             style={{
-                              background: resolveCoverGradient(book.coverGradient),
+                              background: styledFinish ? styledFinish.spineBackground : resolveCoverGradient(book.coverGradient),
+                              borderColor: styledFinish ? styledFinish.spineEdgeBorder : undefined,
                               width: spineWidth,
                               height: spineHeight,
-                              boxShadow: '3px 0 10px rgba(0,0,0,0.5)',
+                              boxShadow: styledFinish
+                                ? '4px 2px 12px rgba(0,0,0,0.72)'
+                                : '3px 0 10px rgba(0,0,0,0.5)',
                               touchAction: 'pan-y',
                               zIndex: isTouchingCurrent ? 60 : undefined,
                               pointerEvents: isTouchingCurrent ? 'none' : 'auto'
                             }}
-                            className={`relative group cursor-grab active:cursor-grabbing flex flex-col justify-between p-1.5 rounded-t-md transition-all duration-200 border-x border-t border-white/15 select-none self-end ${
+                            className={`relative group cursor-grab active:cursor-grabbing flex flex-col justify-between ${
+                              styledFinish ? 'px-1 py-1.5 rounded-t-[5px]' : 'p-1.5 rounded-t-md'
+                            } transition-all duration-200 border-x border-t border-white/15 select-none self-end ${
                               isTouchingCurrent
                                 ? 'scale-105 shadow-[0_20px_45px_rgba(255,121,198,0.7)] ring-2 ring-[var(--accent-pink)] transition-none'
                                 : ''
@@ -2647,6 +3199,9 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                             }`}
                             title={`${book.title} — ${book.author} (Mantén presionado para acostar / opciones, o desliza para mover)`}
                           >
+                            {darkFinish && <DarkGothicSpineOverlay isCrimson={darkFinish.isCrimson} />}
+                            {fantasyFinish && <FantasyGoldSpineOverlay isLightParchment={fantasyFinish.isLightParchment} />}
+
                             {!isTouchingCurrent && (
                               <button
                                 type="button"
@@ -2654,7 +3209,7 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                                 onTouchStart={(e) => e.stopPropagation()}
                                 onClick={(e) => handleCycleBookOrientation(book.id, 'spine', e)}
                                 className="opacity-0 group-hover:opacity-100 focus:opacity-100 absolute -top-2 -right-1.5 z-50 w-5 h-5 rounded-full bg-black/90 hover:bg-[var(--accent-pink)] text-white hover:text-black border border-white/35 flex items-center justify-center shadow transition cursor-pointer"
-                                title="Acostar libro o mostrar portada"
+                                title={isBoundSpineOnlyStyle ? 'Acostar este libro' : 'Acostar libro o mostrar portada'}
                                 aria-label="Cambiar orientación del libro"
                               >
                                 <RotateCw className="w-2.5 h-2.5" />
@@ -2683,17 +3238,49 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                                 ✕
                               </button>
                             )}
-                            <span className="text-sm block text-center">{normalizeBookEmoji(book.emoji)}</span>
+                            {darkFinish ? (
+                              <div className="relative z-10 mt-[10px] flex justify-center shrink-0">
+                                <DarkGothicOrnamentIcon motif={darkFinish.motif} className="w-4 h-4" />
+                              </div>
+                            ) : fantasyFinish ? (
+                              <div className="relative z-10 mt-[10px] flex justify-center shrink-0">
+                                <FantasyGoldOrnamentIcon motif={fantasyFinish.motif} className="w-4 h-4" />
+                              </div>
+                            ) : (
+                              <span className="text-sm block text-center">{normalizeBookEmoji(book.emoji)}</span>
+                            )}
                             <span
-                              className="font-cute font-bold text-[11px] text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] tracking-wider whitespace-nowrap overflow-hidden text-ellipsis block text-center"
+                              className={`relative z-10 ${
+                                styledFinish
+                                  ? 'font-serif font-semibold text-[10.5px] tracking-[0.07em] my-1'
+                                  : 'font-cute font-bold text-[11px] text-white tracking-wider'
+                              } whitespace-nowrap overflow-hidden text-ellipsis block text-center`}
                               style={{
                                 writingMode: 'vertical-rl',
-                                transform: 'rotate(180deg)'
+                                transform: 'rotate(180deg)',
+                                color: darkFinish
+                                  ? '#f6e3ba'
+                                  : fantasyFinish
+                                  ? fantasyFinish.titleColor
+                                  : undefined,
+                                textShadow: fantasyFinish ? fantasyFinish.titleShadow : '0 1px 2px rgba(0,0,0,0.95)'
                               }}
                             >
                               {book.title}
                             </span>
-                            <span className="text-[9px] font-mono font-bold text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] block text-center">
+                            <span
+                              className={`relative z-10 text-[9px] font-mono font-bold block text-center ${
+                                styledFinish ? '' : 'text-white'
+                              }`}
+                              style={{
+                                color: darkFinish
+                                  ? '#e3c07b'
+                                  : fantasyFinish
+                                  ? fantasyFinish.percentColor
+                                  : undefined,
+                                textShadow: fantasyFinish ? fantasyFinish.titleShadow : '0 1px 2px rgba(0,0,0,0.95)'
+                              }}
+                            >
                               {percent}%
                             </span>
                           </div>
@@ -2704,7 +3291,7 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                 })()}
 
                 {/* MODE 1: COVERS VIEW (Portadas, decoraciones y sujetalibros movibles descansando sobre la repisa) */}
-                {viewMode === 'covers' && (
+                {effectiveViewMode === 'covers' && (
                   <div className="flex items-end justify-center gap-1.5 sm:gap-2.5 lg:gap-3.5 px-1 sm:px-2 pb-0">
                     {rowSlots.map((slot) => {
                       const isTouchingCurrent = touchActiveSlotId === slot.slotId;
@@ -3069,9 +3656,9 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                 )}
 
                 {/* MODE 2: SPINES VIEW (Lomos verticales, decoraciones y sujetalibros movibles) */}
-                {viewMode === 'spines' && (
+                {effectiveViewMode === 'spines' && (
                   <div className="flex items-end justify-center gap-1.5 sm:gap-2 px-1 sm:px-3 pt-2 pb-0 overflow-visible min-h-[172px] sm:min-h-[188px]">
-                    {rowSlots.map((slot) => {
+                    {rowSlots.map((slot, slotIdx) => {
                       const isTouchingCurrent = touchActiveSlotId === slot.slotId;
                       const isDraggingCurrent = draggedSlotId === slot.slotId || isTouchingCurrent;
                       const isDropTarget = (dragOverSlotId === slot.slotId || touchOverSlotId === slot.slotId) && !isDraggingCurrent;
@@ -3178,6 +3765,14 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                       const isMarked = isBookMarked(book.id);
                       const spineWidth = viewportWidth < 420 ? '36px' : viewportWidth < 640 ? '38px' : '38px';
                       const spineHeight = viewportWidth < 640 ? '164px' : '175px';
+                      const darkFinish = isDarkBookStyle
+                        ? getDarkGothicBookFinish(book.id, slotIdx)
+                        : null;
+                      const fantasyFinish =
+                        !darkFinish && isFantasyBookStyle
+                          ? getFantasyGoldBookFinish(book.id, slotIdx)
+                          : null;
+                      const styledFinish = darkFinish || fantasyFinish;
 
                       return (
                         <div
@@ -3206,15 +3801,20 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                             }
                           }}
                           style={{
-                            background: resolveCoverGradient(book.coverGradient),
+                            background: styledFinish ? styledFinish.spineBackground : resolveCoverGradient(book.coverGradient),
+                            borderColor: styledFinish ? styledFinish.spineEdgeBorder : undefined,
                             width: spineWidth,
                             height: spineHeight,
-                            boxShadow: '3px 0 10px rgba(0,0,0,0.5)',
+                            boxShadow: styledFinish
+                              ? '4px 2px 12px rgba(0,0,0,0.72)'
+                              : '3px 0 10px rgba(0,0,0,0.5)',
                             touchAction: 'pan-y',
                             zIndex: isTouchingCurrent ? 60 : undefined,
                             pointerEvents: isTouchingCurrent ? 'none' : 'auto'
                           }}
-                          className={`relative group cursor-grab active:cursor-grabbing flex flex-col justify-between p-1.5 rounded-t-md transition-all duration-200 border-x border-t border-white/10 select-none ${
+                          className={`relative group cursor-grab active:cursor-grabbing flex flex-col justify-between ${
+                            styledFinish ? 'px-1 py-1.5 rounded-t-[5px]' : 'p-1.5 rounded-t-md'
+                          } transition-all duration-200 border-x border-t border-white/10 select-none ${
                             isTouchingCurrent 
                               ? 'scale-105 shadow-[0_20px_45px_rgba(255,121,198,0.7)] ring-2 ring-[var(--accent-pink)] transition-none' 
                               : ''
@@ -3229,6 +3829,9 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                           }`}
                           title={`${book.title} - ${book.author} (${isMarked ? 'Marcado para eliminar' : 'Mantén presionado para marcar y eliminar, o desliza para mover'})`}
                         >
+                          {darkFinish && <DarkGothicSpineOverlay isCrimson={darkFinish.isCrimson} />}
+                          {fantasyFinish && <FantasyGoldSpineOverlay isLightParchment={fantasyFinish.isLightParchment} />}
+
                           {!isTouchingCurrent && (
                             <button
                               type="button"
@@ -3266,17 +3869,49 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                               ✕
                             </button>
                           )}
-                          <span className="text-sm block text-center">{normalizeBookEmoji(book.emoji)}</span>
+                          {darkFinish ? (
+                            <div className="relative z-10 mt-[10px] flex justify-center shrink-0">
+                              <DarkGothicOrnamentIcon motif={darkFinish.motif} className="w-4 h-4" />
+                            </div>
+                          ) : fantasyFinish ? (
+                            <div className="relative z-10 mt-[10px] flex justify-center shrink-0">
+                              <FantasyGoldOrnamentIcon motif={fantasyFinish.motif} className="w-4 h-4" />
+                            </div>
+                          ) : (
+                            <span className="text-sm block text-center">{normalizeBookEmoji(book.emoji)}</span>
+                          )}
                           <span
-                            className="font-cute font-bold text-[11px] text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] tracking-wider whitespace-nowrap overflow-hidden text-ellipsis block text-center"
+                            className={`relative z-10 ${
+                              styledFinish
+                                ? 'font-serif font-semibold text-[10.5px] tracking-[0.07em] my-1'
+                                : 'font-cute font-bold text-[11px] text-white tracking-wider'
+                            } whitespace-nowrap overflow-hidden text-ellipsis block text-center`}
                             style={{
                               writingMode: 'vertical-rl',
-                              transform: 'rotate(180deg)'
+                              transform: 'rotate(180deg)',
+                              color: darkFinish
+                                ? '#f6e3ba'
+                                : fantasyFinish
+                                ? fantasyFinish.titleColor
+                                : undefined,
+                              textShadow: fantasyFinish ? fantasyFinish.titleShadow : '0 1px 2px rgba(0,0,0,0.95)'
                             }}
                           >
                             {book.title}
                           </span>
-                          <span className="text-[9px] font-mono font-bold text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] block text-center">
+                          <span
+                            className={`relative z-10 text-[9px] font-mono font-bold block text-center ${
+                              styledFinish ? '' : 'text-white'
+                            }`}
+                            style={{
+                              color: darkFinish
+                                ? '#e3c07b'
+                                : fantasyFinish
+                                ? fantasyFinish.percentColor
+                                : undefined,
+                              textShadow: fantasyFinish ? fantasyFinish.titleShadow : '0 1px 2px rgba(0,0,0,0.95)'
+                            }}
+                          >
                             {book.progressPercent || 0}%
                           </span>
                         </div>
@@ -3286,7 +3921,7 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                 )}
 
                 {/* MODE 3: STACKS VIEW (Pilas de libros acostados + decoraciones y sujetalibros movibles) */}
-                {viewMode === 'stacks' && (() => {
+                {effectiveViewMode === 'stacks' && (() => {
                   type StackSegment =
                     | { kind: 'pile'; key: string; books: Book[] }
                     | { kind: 'slot'; slot: Exclude<ShelfSlotItem, { kind: 'book' }> };
@@ -3315,7 +3950,7 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
 
                   return (
                     <div className="flex flex-wrap sm:flex-nowrap items-end justify-center gap-2 sm:gap-3 px-1 sm:px-3 pt-2 pb-0">
-                      {segments.map((seg) => {
+                      {segments.map((seg, segIdx) => {
                         if (seg.kind === 'slot') {
                           const slot = seg.slot;
                           const isTouchingCurrent = touchActiveSlotId === slot.slotId;
@@ -3431,6 +4066,14 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                               const isDraggingCurrent = draggedSlotId === slotId || isTouchingCurrent;
                               const isDropTarget = (dragOverSlotId === slotId || touchOverSlotId === slotId) && !isDraggingCurrent;
                               const stackOffsetPx = stackIdx === 1 ? 2 : stackIdx === 2 ? -2 : stackIdx === 3 ? 1 : 0;
+                              const darkFinish = isDarkBookStyle
+                                ? getDarkGothicBookFinish(book.id, stackIdx + segIdx)
+                                : null;
+                              const fantasyFinish =
+                                !darkFinish && isFantasyBookStyle
+                                  ? getFantasyGoldBookFinish(book.id, stackIdx + segIdx)
+                                  : null;
+                              const styledFinish = darkFinish || fantasyFinish;
 
                               return (
                                 <div
@@ -3459,13 +4102,18 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                                     }
                                   }}
                                   style={{
-                                    background: resolveCoverGradient(book.coverGradient),
+                                    background: styledFinish ? styledFinish.flatBackground : resolveCoverGradient(book.coverGradient),
+                                    borderColor: styledFinish ? styledFinish.spineEdgeBorder : undefined,
                                     touchAction: 'pan-y',
                                     transform: stackOffsetPx !== 0 ? `translateX(${stackOffsetPx}px)` : undefined,
                                     zIndex: isTouchingCurrent ? 60 : stackIdx + 1,
                                     pointerEvents: isTouchingCurrent ? 'none' : 'auto'
                                   }}
-                                  className={`relative group cursor-grab active:cursor-grabbing px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-md border border-white/15 border-b-2 border-b-black/50 transition-all duration-200 flex items-center justify-between gap-1.5 shadow-[0_2px_5px_rgba(0,0,0,0.65)] select-none min-h-[28px] sm:min-h-[32px] ${
+                                  className={`relative group cursor-grab active:cursor-grabbing ${
+                                    styledFinish
+                                      ? 'px-5 py-1.5 sm:px-6 sm:py-2 rounded-[5px] border border-b-2 min-h-[32px] sm:min-h-[36px]'
+                                      : 'px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-md border border-white/15 border-b-2 border-b-black/50 min-h-[28px] sm:min-h-[32px]'
+                                  } transition-all duration-200 flex items-center justify-between gap-1.5 shadow-[0_3px_8px_rgba(0,0,0,0.75)] select-none ${
                                     isTouchingCurrent
                                       ? 'scale-105 shadow-[0_14px_30px_rgba(255,121,198,0.7)] ring-2 ring-[var(--accent-pink)] transition-none'
                                       : ''
@@ -3480,7 +4128,13 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                                   }`}
                                   title={`${book.title} — ${book.author} (${isMarked ? 'Marcado para eliminar' : 'Mantén presionado para opciones o desliza para mover'})`}
                                 >
-                                  <div className="absolute right-0.5 top-1 bottom-1 w-[2px] rounded-full bg-amber-100/20 pointer-events-none" />
+                                  {darkFinish ? (
+                                    <DarkGothicFlatOverlay isCrimson={darkFinish.isCrimson} />
+                                  ) : fantasyFinish ? (
+                                    <FantasyGoldFlatOverlay isLightParchment={fantasyFinish.isLightParchment} />
+                                  ) : (
+                                    <div className="absolute right-0.5 top-1 bottom-1 w-[2px] rounded-full bg-amber-100/20 pointer-events-none" />
+                                  )}
 
                                   {!isTouchingCurrent && (
                                     <button
@@ -3489,7 +4143,7 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                                       onTouchStart={(e) => e.stopPropagation()}
                                       onClick={(e) => handleCycleBookOrientation(book.id, 'flat', e)}
                                       className="opacity-0 group-hover:opacity-100 focus:opacity-100 absolute -top-2 -right-1.5 z-50 w-5 h-5 rounded-full bg-black/90 hover:bg-[var(--accent-pink)] text-white hover:text-black border border-white/35 flex items-center justify-center shadow transition cursor-pointer"
-                                      title="Poner este libro de pie (lomo / portada)"
+                                      title={isBoundSpineOnlyStyle ? 'Poner este libro de pie (lomo)' : 'Poner este libro de pie (lomo / portada)'}
                                       aria-label="Cambiar orientación del libro"
                                     >
                                       <RotateCw className="w-2.5 h-2.5" />
@@ -3519,13 +4173,41 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                                     </button>
                                   )}
 
-                                  <div className="flex items-center gap-1.5 overflow-hidden min-w-0">
-                                    <span className="text-xs sm:text-sm shrink-0 leading-none">{normalizeBookEmoji(book.emoji)}</span>
-                                    <h4 className="text-[10px] sm:text-[11px] font-bold text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] truncate leading-tight">
+                                  <div className="relative z-10 flex items-center gap-1.5 overflow-hidden min-w-0">
+                                    {darkFinish ? (
+                                      <DarkGothicOrnamentIcon motif={darkFinish.motif} className="w-3.5 h-3.5 shrink-0" />
+                                    ) : fantasyFinish ? (
+                                      <FantasyGoldOrnamentIcon motif={fantasyFinish.motif} className="w-3.5 h-3.5 shrink-0" />
+                                    ) : (
+                                      <span className="text-xs sm:text-sm shrink-0 leading-none">{normalizeBookEmoji(book.emoji)}</span>
+                                    )}
+                                    <h4
+                                      className={`text-[10px] sm:text-[11px] truncate leading-tight ${
+                                        styledFinish ? 'font-serif font-semibold tracking-wide' : 'font-bold text-white'
+                                      }`}
+                                      style={
+                                        darkFinish
+                                          ? { color: '#f6e3ba', textShadow: '0 1px 2px rgba(0,0,0,0.95)' }
+                                          : fantasyFinish
+                                          ? { color: fantasyFinish.titleColor, textShadow: fantasyFinish.titleShadow }
+                                          : { textShadow: '0 1px 2px rgba(0,0,0,0.9)' }
+                                      }
+                                    >
                                       {book.title}
                                     </h4>
                                   </div>
-                                  <span className="text-[9px] font-mono font-bold text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] shrink-0 pr-1">
+                                  <span
+                                    className={`relative z-10 text-[9px] font-mono font-bold shrink-0 ${
+                                      styledFinish ? '' : 'text-white pr-1'
+                                    }`}
+                                    style={
+                                      darkFinish
+                                        ? { color: '#e3c07b', textShadow: '0 1px 2px rgba(0,0,0,0.95)' }
+                                        : fantasyFinish
+                                        ? { color: fantasyFinish.percentColor, textShadow: fantasyFinish.titleShadow }
+                                        : { textShadow: '0 1px 2px rgba(0,0,0,0.9)' }
+                                    }
+                                  >
                                     {book.progressPercent || 0}%
                                   </span>
                                 </div>
@@ -3572,11 +4254,13 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                   </div>
                 </div>
               </div>
-            ))}
+                  );
+                })}
           </div>
+              )}
 
           {/* Pagination Controls for Large Libraries (Supports up to 2000 books smoothly) */}
-          {totalPages > 1 && (
+          {sortedBooks.length > 0 && totalPages > 1 && (
             <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 pt-5 mt-3 border-t border-white/15 text-xs">
               <div className="text-[11px] text-white/95 font-mono">
                 Mostrando {((effectivePage - 1) * pageSize) + 1} - {Math.min(effectivePage * pageSize, sortedBooks.length)} de {sortedBooks.length} tomos
@@ -3638,6 +4322,95 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
           {shelfStyle === 'dark-gothic' && <DarkGothicBottomApron />}
         </div>
       )}
+
+      {/* Modal para elegir libros de la biblioteca y guardarlos en la Saga seleccionada */}
+      {isSagaPickerOpen && activeCollectionId !== 'all' && onToggleBookCollection && (() => {
+        const targetCol = collections.find((c) => c.id === activeCollectionId);
+        if (!targetCol) return null;
+        return (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm modal-animate"
+            onClick={() => setIsSagaPickerOpen(false)}
+          >
+            <div
+              className="w-full max-w-lg max-h-[82vh] flex flex-col bg-[var(--card-bg)] border border-[var(--border-color)] rounded-2xl shadow-2xl overflow-hidden"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="px-4 py-3 border-b border-white/10 flex items-center justify-between gap-2 bg-black/35">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="text-lg">{targetCol.emoji}</span>
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-bold text-white truncate">
+                      Libros en "{targetCol.name}"
+                    </h3>
+                    <p className="text-[11px] text-[var(--text-muted)]">
+                      Toca cualquier libro para añadirlo o quitarlo de esta estantería
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsSagaPickerOpen(false)}
+                  className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer"
+                  aria-label="Cerrar selector de saga"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="p-3 overflow-y-auto space-y-1.5 flex-1">
+                {books.map((b) => {
+                  const inSaga = (b.collectionIds || []).includes(targetCol.id);
+                  const thumb = sanitizeImageUrl(b.coverImage);
+                  return (
+                    <button
+                      key={b.id}
+                      type="button"
+                      onClick={() => onToggleBookCollection(b.id, targetCol.id)}
+                      className={`w-full p-2.5 rounded-xl border text-left flex items-center gap-3 transition cursor-pointer ${
+                        inSaga
+                          ? 'bg-[var(--accent-purple)]/20 border-[var(--accent-purple)] text-white'
+                          : 'bg-black/35 border-white/10 text-white/85 hover:bg-white/10'
+                      }`}
+                    >
+                      <div className="w-9 h-12 rounded-md overflow-hidden bg-black/50 border border-white/15 shrink-0 flex items-center justify-center">
+                        {thumb ? (
+                          <img src={thumb} alt="" className="w-full h-full object-cover" />
+                        ) : (
+                          <span className="text-base">{normalizeBookEmoji(b.emoji)}</span>
+                        )}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-xs font-bold truncate">{b.title}</p>
+                        <p className="text-[11px] text-[var(--text-muted)] truncate">{b.author}</p>
+                      </div>
+                      <span
+                        className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
+                          inSaga
+                            ? 'bg-[var(--accent-pink)] text-black'
+                            : 'bg-white/10 text-white/50'
+                        }`}
+                      >
+                        {inSaga ? <Check className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="px-4 py-3 border-t border-white/10 bg-black/35 flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setIsSagaPickerOpen(false)}
+                  className="px-4 py-2 rounded-xl bg-[var(--accent-pink)] text-black text-xs font-bold cursor-pointer"
+                >
+                  Listo
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
     </div>
   );

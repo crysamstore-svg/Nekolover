@@ -32,7 +32,12 @@ import {
 } from './utils/db';
 import { soundscape } from './utils/audio';
 import { loadReadingStats, saveReadingStats, logReadingSession, resetReadingStatsToZero } from './utils/stats';
-import { compressCoverImage, extractMetadataFromBookFile, extractTxtDescription } from './utils/bookMetadata';
+import {
+  autoEnrichBookFromNetwork,
+  compressCoverImage,
+  extractMetadataFromBookFile,
+  extractTxtDescription
+} from './utils/bookMetadata';
 import { OfflineIndicator } from './components/PWAInstallButton';
 import { safeJsonParse, sanitizeImageUrl } from './utils/sanitizeHtml';
 
@@ -747,7 +752,7 @@ export default function App() {
       showToast(`🐾 ¡Sincronización completada! ${newBooksToAdd.length} libro(s) colocados automáticamente en tu estantería.`);
     }
 
-    // Extract cover & synopsis locally from newly uploaded PDFs/EPUBs (100% offline from the book itself)
+    // Extract cover & synopsis locally first, then enrich missing cover/synopsis from Internet if online
     const booksToExtract = newBooksToAdd
       .filter((b) => b.type !== 'demo' && (!b.coverImage || !b.description))
       .slice(0, 15);
@@ -757,11 +762,22 @@ export default function App() {
         for (const item of booksToExtract) {
           try {
             const { updated, extracted } = await extractMetadataFromBookFile(item);
-            if (extracted || updated.coverImage || updated.description) {
-              setBooks((prev) => prev.map((b) => (b.id === updated.id ? { ...b, ...updated } : b)));
+            let finalBook = updated;
+            if (
+              (!finalBook.coverImage || !finalBook.description) &&
+              typeof navigator !== 'undefined' &&
+              navigator.onLine !== false
+            ) {
+              const webRes = await autoEnrichBookFromNetwork(finalBook);
+              if (webRes.matched) {
+                finalBook = webRes.updated;
+              }
+            }
+            if (extracted || finalBook.coverImage || finalBook.description) {
+              setBooks((prev) => prev.map((b) => (b.id === finalBook.id ? { ...b, ...finalBook } : b)));
             }
           } catch {
-            // Ignore local extraction errors for single files
+            // Ignore local/network extraction errors for single files
           }
         }
       })();
@@ -1036,12 +1052,88 @@ export default function App() {
     }
   };
 
-  // Internal Storage Directory Sync (Supports 2000 books automatic scanning)
+  const isRunningInIframe = () => {
+    try {
+      return typeof window !== 'undefined' && window.self !== window.top;
+    } catch {
+      return true;
+    }
+  };
+
+  // Recursively extract files from dropped folders / files (works even inside iframes!)
+  const extractFilesFromDataTransfer = async (dataTransfer: DataTransfer): Promise<File[]> => {
+    const collected: File[] = [];
+    const seen = new Set<string>();
+    const pushUnique = (f: File) => {
+      const k = `${f.name}|${f.size}|${f.lastModified}`;
+      if (!seen.has(k)) {
+        seen.add(k);
+        collected.push(f);
+      }
+    };
+
+    const readEntryRecursive = async (entry: any, depth = 0): Promise<void> => {
+      if (!entry || depth > 12) return;
+      if (entry.isFile) {
+        await new Promise<void>((resolve) => {
+          entry.file(
+            (file: File) => {
+              pushUnique(file);
+              resolve();
+            },
+            () => resolve()
+          );
+        });
+      } else if (entry.isDirectory) {
+        const reader = entry.createReader();
+        const readAllBatch = async (): Promise<any[]> => {
+          const all: any[] = [];
+          while (true) {
+            const batch: any[] = await new Promise((resolve) => {
+              reader.readEntries(
+                (entries: any[]) => resolve(entries || []),
+                () => resolve([])
+              );
+            });
+            if (!batch || batch.length === 0) break;
+            all.push(...batch);
+          }
+          return all;
+        };
+        const entries = await readAllBatch();
+        for (const child of entries) {
+          await readEntryRecursive(child, depth + 1);
+        }
+      }
+    };
+
+    const items = Array.from(dataTransfer.items || []);
+    let usedEntryScanner = false;
+    for (const item of items) {
+      if (item.kind !== 'file') continue;
+      const entry = (item as any).webkitGetAsEntry?.();
+      if (entry) {
+        usedEntryScanner = true;
+        await readEntryRecursive(entry, 0);
+      }
+    }
+
+    if (!usedEntryScanner || collected.length === 0) {
+      for (const f of Array.from(dataTransfer.files || [])) {
+        pushUnique(f);
+      }
+    }
+
+    return collected;
+  };
+
+  // Internal Storage Directory Sync (Supports 2000 books automatic scanning on desktop, iframe & Android PWA)
   const handleSyncInternalStorage = async () => {
     const isAndroidDevice =
       typeof navigator !== 'undefined' && /android/i.test(navigator.userAgent);
+    const inIframe = isRunningInIframe();
 
-    if ('showDirectoryPicker' in window) {
+    if ('showDirectoryPicker' in window && !inIframe) {
       if (linkedFolderHandle) {
         setIsLinkedFolderModalOpen(true);
         return;
@@ -1050,27 +1142,44 @@ export default function App() {
       return;
     }
 
-    if (isAndroidDevice) {
-      // Android 11+ disables "USAR ESTA CARPETA" in Download/Documents root; guide user clearly
+    if (inIframe) {
       setFolderFallbackPrompt(
-        'En Android los navegadores bloquean la sincronización automática en segundo plano. Para no subir uno por uno: elige tu subcarpeta (ej. Descargas → Libros) con "Elegir Carpeta" — solo importará los libros nuevos — o selecciona varios libros de golpe.'
+        'En esta vista integrada el navegador restringe el acceso automático de carpetas. Puedes elegir tu carpeta, seleccionar varios libros de golpe o arrastrar y soltar tu carpeta aquí.'
+      );
+      return;
+    }
+
+    if (isAndroidDevice) {
+      setFolderFallbackPrompt(
+        'En Android e instalada como app, el sistema permite seleccionar varios libros a la vez: entra en tu carpeta, mantén pulsado un archivo y toca "Seleccionar todo".'
       );
       return;
     }
 
     const input = document.getElementById('folder-sync-input') as HTMLInputElement;
-    input?.click();
+    if (input) {
+      input.click();
+    } else {
+      setFolderFallbackPrompt(
+        'Selecciona tu carpeta de libros, elige varios archivos a la vez o arrastra la carpeta aquí.'
+      );
+    }
   };
 
   const handleFolderSyncChange = (fileList: FileList) => {
     const filesArray = Array.from(fileList);
+    if (filesArray.length === 0) {
+      showToast('No se recibieron archivos de esa carpeta. Prueba "Seleccionar Varios Libros" o arrastra la carpeta.');
+      return;
+    }
     void processBatchBooks(filesArray);
   };
 
   const handleReorderBooks = (newBooks: Book[]) => {
-    setBooks(newBooks);
-    saveBooksToDB(newBooks);
-    showToast('✨ Estantería reorganizada.');
+    const ordered = newBooks.map((b, idx) => ({ ...b, shelfOrder: idx }));
+    setBooks(ordered);
+    void saveBooksToDB(ordered);
+    showToast('✨ Orden guardado en la base de datos.');
   };
 
   // Open Book Biography / Detail Preview before entering Reader
@@ -1233,6 +1342,30 @@ export default function App() {
       })
     );
   }, []);
+
+  const handleAssignBookToCollection = useCallback(
+    (bookId: string, collectionId: string) => {
+      const targetBook = latestBooksRef.current.find((b) => b.id === bookId);
+      const targetCol = collections.find((c) => c.id === collectionId);
+      if (!targetBook || !targetCol) return;
+
+      const currentIds = targetBook.collectionIds || [];
+      if (currentIds.includes(collectionId)) {
+        showToast(`${targetCol.emoji} "${targetBook.title}" ya está en ${targetCol.name}.`);
+        return;
+      }
+
+      const nextList = latestBooksRef.current.map((b) =>
+        b.id === bookId
+          ? { ...b, collectionIds: [...(b.collectionIds || []), collectionId] }
+          : b
+      );
+      setBooks(nextList);
+      void saveBooksToDB(nextList);
+      showToast(`${targetCol.emoji} "${targetBook.title}" añadido a ${targetCol.name}.`);
+    },
+    [collections, showToast]
+  );
 
   // Export & Import JSON Backup (Copia de seguridad completa)
   const handleExportBackup = useCallback(() => {
@@ -1510,21 +1643,37 @@ export default function App() {
     );
 
   return (
-    <div className="min-h-[100dvh] flex flex-col overflow-x-hidden bg-[var(--bg-color)] text-[var(--text-main)] transition-colors duration-300">
-      {/* Hidden file input for single/multi upload */}
+    <div
+      className="min-h-[100dvh] flex flex-col overflow-x-hidden bg-[var(--bg-color)] text-[var(--text-main)] transition-colors duration-300"
+      onDragOver={(e) => {
+        if (e.dataTransfer?.types && Array.from(e.dataTransfer.types).includes('Files')) {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = 'copy';
+        }
+      }}
+      onDrop={async (e) => {
+        if (!e.dataTransfer?.types || !Array.from(e.dataTransfer.types).includes('Files')) return;
+        e.preventDefault();
+        const files = await extractFilesFromDataTransfer(e.dataTransfer);
+        if (files.length > 0) {
+          setFolderFallbackPrompt(null);
+          void processBatchBooks(files);
+        }
+      }}
+    >
+      {/* Offscreen visually-hidden file input (unrestricted accept so Android never greys out .epub files) */}
       <input
         id="global-file-input"
         type="file"
-        accept=".epub,.pdf,.txt,.md,application/epub+zip,application/pdf,text/plain,text/markdown"
         multiple
-        className="hidden"
+        className="sr-only"
         onChange={(e) => {
           if (e.target.files) handleFileUpload(e.target.files);
           e.target.value = '';
         }}
       />
 
-      {/* Hidden folder input for directory sync (Android / iOS / Safari fallback) */}
+      {/* Offscreen visually-hidden folder input for directory sync (desktop / iframe / compatible browsers) */}
       <input
         id="folder-sync-input"
         type="file"
@@ -1533,7 +1682,7 @@ export default function App() {
         // @ts-ignore
         directory=""
         multiple
-        className="hidden"
+        className="sr-only"
         onChange={(e) => {
           if (e.target.files) handleFolderSyncChange(e.target.files);
           e.target.value = '';
@@ -1601,14 +1750,14 @@ export default function App() {
         </div>
       )}
 
-      {/* Protected Folder / Android Multi-File Fallback Modal */}
+      {/* Protected Folder / Installed App & Iframe Multi-File / Folder Drop Fallback Modal */}
       {folderFallbackPrompt && (
         <div className="fixed inset-0 bg-black/85 backdrop-blur-md z-50 flex items-center justify-center p-4">
           <div className="bg-[#1a1726] border-2 border-purple-500/50 rounded-3xl p-6 max-w-md w-full shadow-2xl space-y-4 relative">
             <button
               type="button"
               onClick={() => setFolderFallbackPrompt(null)}
-              className="absolute top-3.5 right-3.5 p-1.5 rounded-xl text-[var(--text-muted)] hover:text-white hover:bg-white/10 transition"
+              className="absolute top-3.5 right-3.5 p-1.5 rounded-xl text-[var(--text-muted)] hover:text-white hover:bg-white/10 transition cursor-pointer"
               aria-label="Cerrar"
             >
               <X className="w-4 h-4" />
@@ -1627,31 +1776,52 @@ export default function App() {
             </div>
 
             <div className="space-y-2.5 pt-1">
-              <button
-                type="button"
+              <label
+                htmlFor="global-file-input"
                 onClick={() => {
-                  setFolderFallbackPrompt(null);
-                  const input = document.getElementById('global-file-input') as HTMLInputElement;
-                  input?.click();
+                  window.setTimeout(() => setFolderFallbackPrompt(null), 150);
                 }}
                 className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-400 hover:to-purple-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-lg transition cursor-pointer"
               >
                 <UploadCloud className="w-4 h-4" />
                 <span>Seleccionar Varios Libros (.epub, .pdf, .txt)</span>
-              </button>
+              </label>
 
-              <button
-                type="button"
+              <label
+                htmlFor="folder-sync-input"
                 onClick={() => {
-                  setFolderFallbackPrompt(null);
-                  const input = document.getElementById('folder-sync-input') as HTMLInputElement;
-                  input?.click();
+                  window.setTimeout(() => setFolderFallbackPrompt(null), 150);
                 }}
                 className="w-full py-2.5 px-4 rounded-xl bg-black/50 border border-purple-400/40 hover:border-purple-400 text-purple-200 font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer"
               >
                 <FolderSync className="w-4 h-4" />
                 <span>Elegir Carpeta (Solo importa los nuevos)</span>
-              </button>
+              </label>
+
+              <div
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  e.dataTransfer.dropEffect = 'copy';
+                }}
+                onDrop={async (e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  const files = await extractFilesFromDataTransfer(e.dataTransfer);
+                  setFolderFallbackPrompt(null);
+                  if (files.length > 0) {
+                    void processBatchBooks(files);
+                  } else {
+                    showToast('No se detectaron libros en esa carpeta.');
+                  }
+                }}
+                className="hidden sm:flex flex-col items-center justify-center gap-1 py-4 px-3 rounded-xl border-2 border-dashed border-purple-400/40 bg-black/35 text-center text-[11px] text-purple-200/85 hover:border-[var(--accent-pink)] transition"
+              >
+                <span className="font-semibold text-white">📁 O arrastra y suelta tu carpeta aquí</span>
+                <span className="text-[10px] text-[var(--text-muted)]">
+                  Escanea subcarpetas automáticamente sin duplicar libros
+                </span>
+              </div>
             </div>
           </div>
         </div>
@@ -1747,6 +1917,8 @@ export default function App() {
             collections={collections}
             onCreateCollection={handleCreateCollection}
             onDeleteCollection={handleDeleteCollection}
+            onToggleBookCollection={handleToggleBookCollection}
+            onAssignBookToCollection={handleAssignBookToCollection}
             onOpenBook={handleOpenBook}
             onToggleFavorite={handleToggleFavorite}
             onDeleteBook={handleDeleteBook}

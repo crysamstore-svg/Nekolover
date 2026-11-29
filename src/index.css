@@ -307,6 +307,9 @@ body {
   overflow: hidden;
   display: flex;
   flex-direction: column;
+  transform-style: preserve-3d;
+  transform: perspective(1400px) rotateX(var(--shelf-tilt-x, 0deg)) rotateY(var(--shelf-tilt-y, 0deg));
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
   box-shadow:
     0 24px 50px rgba(0, 0, 0, 0.85),
     0 4px 14px rgba(0, 0, 0, 0.6);
@@ -373,11 +376,17 @@ body {
 /* Parallax Backwall Layer inside the bookcase interior */
 .bookcase-backwall-layer {
   position: absolute;
-  inset: -36px 0;
+  inset: -36px -18px;
   pointer-events: none;
   z-index: 0;
   will-change: transform;
-  transform: translate3d(0, var(--shelf-parallax-y, 0px), 0) scale(1.03);
+  transform: translate3d(
+      var(--shelf-backwall-x, 0px),
+      calc(var(--shelf-parallax-y, 0px) + var(--shelf-backwall-cursor-y, 0px)),
+      0
+    )
+    scale(1.05);
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* Bottom Bookcase Plinth / Base */
@@ -422,7 +431,13 @@ body {
   position: relative;
   z-index: 14;
   margin-bottom: -5px;
-  transform: translate3d(0, var(--shelf-books-parallax-y, 0px), 0);
+  will-change: transform;
+  transform: translate3d(
+    var(--shelf-books-x, 0px),
+    calc(var(--shelf-books-parallax-y, 0px) + var(--shelf-books-cursor-y, 0px)),
+    0
+  );
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .bookcase-plank-wrap {
@@ -430,7 +445,41 @@ body {
   z-index: 10;
   margin-left: -4px;
   margin-right: -4px;
-  transform: translate3d(0, var(--shelf-plank-parallax-y, 0px), 0);
+  will-change: transform;
+  transform: translate3d(
+    var(--shelf-plank-x, 0px),
+    calc(var(--shelf-plank-parallax-y, 0px) + var(--shelf-plank-cursor-y, 0px)),
+    0
+  );
+  transition: transform 250ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Individual Book Cursor-Driven 3D Parallax Depth */
+@media (hover: hover) and (pointer: fine) {
+  .bookcase-books-layer [data-slot-id^="book:"] {
+    transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), filter 220ms ease;
+    transform-style: preserve-3d;
+  }
+  .bookcase-books-layer [data-slot-id^="book:"]:hover {
+    transform: perspective(680px)
+      rotateX(var(--book-rx, 0deg))
+      rotateY(var(--book-ry, 0deg))
+      translate3d(var(--book-tx, 0px), calc(var(--book-ty, 0px) - 6px), 18px)
+      scale(1.035);
+    filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.72));
+    z-index: 30;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bookcase-cabinet,
+  .bookcase-backwall-layer,
+  .bookcase-books-layer,
+  .bookcase-plank-wrap,
+  .bookcase-books-layer [data-slot-id^="book:"] {
+    transform: none !important;
+    transition: none !important;
+  }
 }
 
 /* Top horizontal surface where books rest (3D perspective ledge) */
@@ -1152,3 +1201,71 @@ body {
   box-shadow: 0 0 10px rgba(255, 121, 198, 0.45);
   outline: none;
 }
+
+/* Dark Gothic Leather-Bound Book Embossed Gold Bands */
+.dark-gothic-gold-band-h {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    rgba(104, 65, 22, 0.85) 0%,
+    #e9c478 28%,
+    #fff1c9 46%,
+    #c58c3c 72%,
+    rgba(88, 52, 16, 0.9) 100%
+  );
+  box-shadow: 0 1px 1.5px rgba(0, 0, 0, 0.9);
+}
+
+.dark-gothic-gold-band-v {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: linear-gradient(
+    180deg,
+    rgba(104, 65, 22, 0.85) 0%,
+    #e9c478 28%,
+    #fff1c9 46%,
+    #c58c3c 72%,
+    rgba(88, 52, 16, 0.9) 100%
+  );
+  box-shadow: 1px 0 1.5px rgba(0, 0, 0, 0.9);
+}
+
+/* Fantasy Gold Pastel & Jewel Book Embossed Champagne-Gold Bands */
+.fantasy-gold-band-h {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    #92400e 0%,
+    #fde047 26%,
+    #fffbeb 48%,
+    #eab308 74%,
+    #78350f 100%
+  );
+  box-shadow: 0 1px 1.5px rgba(69, 26, 3, 0.65);
+}
+
+.fantasy-gold-band-v {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: linear-gradient(
+    180deg,
+    #92400e 0%,
+    #fde047 26%,
+    #fffbeb 48%,
+    #eab308 74%,
+    #78350f 100%
+  );
+  box-shadow: 1px 0 1.5px rgba(69, 26, 3, 0.65);
+}
+
+

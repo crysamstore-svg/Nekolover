@@ -117,19 +117,23 @@ export async function deleteFileFromDB(id: string): Promise<void> {
   }
 }
 
-// High-Capacity Book Metadata Storage (Supports 2,000+ Books safely)
+const BOOKS_ORDER_KEY = 'books_custom_order_v1';
+
+// High-Capacity Book Metadata Storage (Supports 2,000+ Books safely & preserves exact shelf order)
 export async function saveBooksToDB(books: Book[]): Promise<void> {
   try {
     const db = await getDB();
     return new Promise((resolve, reject) => {
-      const tx = db.transaction(BOOKS_STORE, 'readwrite');
+      const tx = db.transaction([BOOKS_STORE, SETTINGS_STORE], 'readwrite');
       const store = tx.objectStore(BOOKS_STORE);
+      const settingsStore = tx.objectStore(SETTINGS_STORE);
 
-      // Clear existing and rewrite in single atomic transaction
+      const orderedIds = books.map((b) => b.id);
       store.clear();
-      for (const book of books) {
-        store.put(book);
-      }
+      books.forEach((book, index) => {
+        store.put({ ...book, shelfOrder: index });
+      });
+      settingsStore.put(orderedIds, BOOKS_ORDER_KEY);
 
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
@@ -143,19 +147,40 @@ export async function getBooksFromDB(): Promise<Book[] | null> {
   try {
     const db = await getDB();
     return new Promise((resolve, reject) => {
-      const tx = db.transaction(BOOKS_STORE, 'readonly');
+      const tx = db.transaction([BOOKS_STORE, SETTINGS_STORE], 'readonly');
       const store = tx.objectStore(BOOKS_STORE);
+      const settingsStore = tx.objectStore(SETTINGS_STORE);
       const request = store.getAll();
+      const orderRequest = settingsStore.get(BOOKS_ORDER_KEY);
 
-      request.onsuccess = () => {
+      tx.oncomplete = () => {
         const result = request.result;
-        if (result && Array.isArray(result) && result.length > 0) {
-          resolve(result);
-        } else {
+        if (!result || !Array.isArray(result) || result.length === 0) {
           resolve(null);
+          return;
         }
+
+        const savedOrderIds = Array.isArray(orderRequest.result)
+          ? (orderRequest.result as string[])
+          : [];
+        const orderMap = new Map<string, number>();
+        savedOrderIds.forEach((id, idx) => orderMap.set(id, idx));
+
+        const sorted = [...result].sort((a: Book, b: Book) => {
+          const idxA = orderMap.get(a.id);
+          const idxB = orderMap.get(b.id);
+          if (idxA !== undefined && idxB !== undefined) return idxA - idxB;
+          if (idxA !== undefined) return -1;
+          if (idxB !== undefined) return 1;
+          const ordA = typeof a.shelfOrder === 'number' ? a.shelfOrder : Number.MAX_SAFE_INTEGER;
+          const ordB = typeof b.shelfOrder === 'number' ? b.shelfOrder : Number.MAX_SAFE_INTEGER;
+          if (ordA !== ordB) return ordA - ordB;
+          return (b.addedAt || 0) - (a.addedAt || 0);
+        });
+
+        resolve(sorted);
       };
-      request.onerror = () => reject(request.error);
+      tx.onerror = () => reject(tx.error || request.error);
     });
   } catch (err) {
     console.warn('Error reading books from IndexedDB:', err);

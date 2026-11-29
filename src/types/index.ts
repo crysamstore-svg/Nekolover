@@ -33,6 +33,7 @@ export interface Book {
   totalPages: number;
   progressPercent: number;
   collectionIds?: string[];
+  shelfOrder?: number;
   addedAt: number;
   lastReadAt?: number;
 }
@@ -191,7 +192,7 @@ export type ShelfDecorPropId =
   | 'kawaii-rosebuds'
   | 'kawaii-pink-flower'
   | 'kawaii-pink-bow'
-  // Fantasía props (14)
+  // Fantasía props (20)
   | 'fantasy-dragon-blue'
   | 'fantasy-dragon-purple'
   | 'fantasy-dragon-orb'
@@ -206,13 +207,39 @@ export type ShelfDecorPropId =
   | 'fantasy-witch-cauldron'
   | 'fantasy-fairy-blue'
   | 'fantasy-fairy-pink'
-  // Dark Romance props (6)
+  | 'fantasy-orbs-witch'
+  | 'fantasy-potion-candle'
+  | 'fantasy-night-potions'
+  | 'fantasy-arcane-stack'
+  | 'fantasy-obsidian-tomes'
+  | 'fantasy-dried-flowers'
+  | 'fantasy-celestial-orb'
+  | 'fantasy-armillary-sphere'
+  | 'fantasy-glowing-potion'
+  | 'fantasy-gold-lantern'
+  | 'fantasy-daisy-vase'
+  | 'fantasy-galaxy-globe'
+  | 'fantasy-royal-crown'
+  // Dark Romance props (19)
   | 'dark-bloody-knife'
   | 'dark-bloody-skull'
   | 'dark-broken-heart'
   | 'dark-bloody-dagger'
   | 'dark-masked-stalker'
-  | 'dark-black-widow';
+  | 'dark-black-widow'
+  | 'dark-ghost-specter'
+  | 'dark-floral-skull'
+  | 'dark-bat-stand'
+  | 'dark-black-rose-vase'
+  | 'dark-ouija-board'
+  | 'dark-gothic-candle'
+  | 'dark-vows-stack'
+  | 'dark-raven-perch'
+  | 'dark-candle-heart'
+  | 'dark-crimson-roses-vase'
+  | 'dark-sacred-heart'
+  | 'dark-crimson-hourglass'
+  | 'dark-skull-rose-candles';
 
 export interface ShelfDecorConfig {
   theme: ShelfDecorTheme;

@@ -11,14 +11,20 @@ import {
   Bookmark as BookmarkIcon,
   Quote as QuoteIcon,
   FolderHeart,
-  Plus
+  Plus,
+  Globe,
+  Search
 } from 'lucide-react';
 import { Book, BookCollection } from '../types';
 import { resolveCoverGradient, normalizeBookEmoji } from '../utils/db';
 import { sanitizeImageUrl } from '../utils/sanitizeHtml';
 import {
+  PublicBookCandidate,
+  applyCandidateToBook,
+  cleanBookSearchParts,
   extractMetadataFromBookFile,
-  isGenericAuthor
+  isGenericAuthor,
+  searchPublicBookCatalogWithStatus
 } from '../utils/bookMetadata';
 
 interface BookDetailModalProps {
@@ -64,6 +70,16 @@ export const BookDetailModal: React.FC<BookDetailModalProps> = ({
   const [newCollectionName, setNewCollectionName] = useState('');
   const [showNewCollectionInput, setShowNewCollectionInput] = useState(false);
 
+  // Internet catalog search state (Portada y Sinopsis desde Internet)
+  const initialCleanParts = cleanBookSearchParts(book.title, book.author);
+  const defaultInternetQuery = [initialCleanParts.title, initialCleanParts.author].filter(Boolean).join(' ');
+  const [isWebSearchOpen, setIsWebSearchOpen] = useState(false);
+  const [webQuery, setWebQuery] = useState(defaultInternetQuery);
+  const [isSearchingWeb, setIsSearchingWeb] = useState(false);
+  const [webCandidates, setWebCandidates] = useState<PublicBookCandidate[]>([]);
+  const [webSearchDone, setWebSearchDone] = useState(false);
+  const [webNetworkError, setWebNetworkError] = useState(false);
+
   const autoExtractedIdRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -74,6 +90,8 @@ export const BookDetailModal: React.FC<BookDetailModalProps> = ({
     setEditYear(book.publishedYear || '');
     setEditPublisher(book.publishedYear ? book.publisher || '' : book.publisher || '');
     setEditDescription(book.description || '');
+    const parts = cleanBookSearchParts(book.title, book.author);
+    setWebQuery([parts.title, parts.author].filter(Boolean).join(' '));
   }, [book]);
 
   // Escape key closes modal
@@ -85,41 +103,58 @@ export const BookDetailModal: React.FC<BookDetailModalProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onClose]);
 
-  // Extract cover, synopsis and metadata directly from the book file when missing or previously non-local
+  // Extract cover, synopsis and metadata from local book file and/or internet when missing
   useEffect(() => {
     if (book.type === 'demo') return;
     if (book.metadataSource === 'manual') return;
     if (autoExtractedIdRef.current === book.id) return;
 
-    const needsLocalExtraction =
+    const needsExtraction =
       !book.description ||
       !book.coverImage ||
-      isGenericAuthor(book.author) ||
-      book.metadataSource === 'public_api';
+      isGenericAuthor(book.author);
 
-    if (!needsLocalExtraction) return;
+    if (!needsExtraction) return;
 
     autoExtractedIdRef.current = book.id;
     let cancelled = false;
 
-    const runLocalExtract = async () => {
+    const runExtract = async () => {
       setIsExtracting(true);
       setExtractAttemptedEmpty(false);
 
-      const { updated } = await extractMetadataFromBookFile(book, {
-        force: book.metadataSource === 'public_api'
-      });
+      const { updated } = await extractMetadataFromBookFile(book);
       if (cancelled) return;
 
-      if (!updated.description) {
+      let workingBook = updated;
+      if (
+        (!workingBook.coverImage || !workingBook.description) &&
+        typeof navigator !== 'undefined' &&
+        navigator.onLine !== false
+      ) {
+        try {
+          const { candidates } = await searchPublicBookCatalogWithStatus(
+            workingBook.title,
+            workingBook.author
+          );
+          if (!cancelled && candidates.length > 0) {
+            workingBook = applyCandidateToBook(workingBook, candidates[0], false);
+          }
+        } catch {
+          // Optional internet fallback
+        }
+      }
+
+      if (cancelled) return;
+      if (!workingBook.description) {
         setExtractAttemptedEmpty(true);
       }
 
-      onUpdateBook(updated);
+      onUpdateBook(workingBook);
       setIsExtracting(false);
     };
 
-    void runLocalExtract();
+    void runExtract();
 
     return () => {
       cancelled = true;
@@ -142,6 +177,68 @@ export const BookDetailModal: React.FC<BookDetailModalProps> = ({
         : 'Este archivo no contiene más datos incrustados.'
     );
     setIsExtracting(false);
+  };
+
+  const handleSearchInternet = async (overrideQuery?: string) => {
+    const q = (overrideQuery ?? webQuery).trim();
+    if (q.length < 2) return;
+    setIsWebSearchOpen(true);
+    setIsSearchingWeb(true);
+    setWebSearchDone(false);
+    setWebNetworkError(false);
+
+    const { candidates, networkError } = await searchPublicBookCatalogWithStatus(
+      book.title,
+      book.author,
+      q
+    );
+    setWebCandidates(candidates);
+    setWebNetworkError(networkError);
+    setWebSearchDone(true);
+    setIsSearchingWeb(false);
+  };
+
+  const handleApplyInternetCandidate = (
+    cand: PublicBookCandidate,
+    mode: 'both' | 'cover' | 'synopsis'
+  ) => {
+    let nextBook: Book;
+    let toast = '';
+
+    if (mode === 'cover') {
+      nextBook = {
+        ...book,
+        coverImage: cand.coverImage || book.coverImage,
+        metadataSource: 'public_api',
+        metadataFetchedAt: Date.now()
+      };
+      toast = cand.coverImage
+        ? '🖼️ Portada actualizada desde Internet.'
+        : 'Este resultado no tiene imagen de portada disponible.';
+    } else if (mode === 'synopsis') {
+      nextBook = {
+        ...book,
+        description: cand.description || book.description,
+        genres: cand.genres.length > 0 ? cand.genres : book.genres,
+        publisher: cand.publisher || book.publisher,
+        publishedYear: cand.publishedYear || book.publishedYear,
+        metadataSource: 'public_api',
+        metadataFetchedAt: Date.now()
+      };
+      toast = cand.description
+        ? '📝 Sinopsis actualizada desde Internet.'
+        : 'Este resultado no incluye sinopsis.';
+    } else {
+      nextBook = applyCandidateToBook(book, cand, true);
+      toast = '🌐 Portada y sinopsis actualizadas desde Internet.';
+    }
+
+    setImgError(false);
+    setExtractAttemptedEmpty(false);
+    onUpdateBook(nextBook, toast);
+    if (mode === 'both') {
+      setIsWebSearchOpen(false);
+    }
   };
 
   const handleSaveManualEdit = (e: React.FormEvent) => {
@@ -259,18 +356,24 @@ export const BookDetailModal: React.FC<BookDetailModalProps> = ({
         <div className="p-4 sm:p-7 grid grid-cols-1 md:grid-cols-[220px_1fr] gap-6 sm:gap-8 items-start">
           {/* Left Column: Cover Showcase & Progress */}
           <div className="flex flex-col items-center md:items-stretch gap-3.5 max-w-[220px] mx-auto w-full">
-            <div className="relative w-full aspect-[2/3] rounded-r-xl rounded-l-sm overflow-hidden shadow-[0_16px_40px_rgba(0,0,0,0.8)] border border-white/15">
+            <button
+              type="button"
+              onClick={() => onEnterReader(book)}
+              aria-label={`Entrar al libro ${book.title} para leer`}
+              title="Tocar la portada para entrar al libro"
+              className="group relative block w-full aspect-[2/3] rounded-r-xl rounded-l-sm overflow-hidden shadow-[0_16px_40px_rgba(0,0,0,0.8)] border border-white/15 hover:border-[var(--accent-pink)]/80 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-pink)] transition-all duration-200 active:scale-[0.98] cursor-pointer text-left"
+            >
               {safeCover ? (
                 <img
                   src={safeCover}
                   alt={`Portada de ${book.title}`}
                   referrerPolicy="no-referrer"
                   onError={() => setImgError(true)}
-                  className="w-full h-full object-cover"
+                  className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
                 />
               ) : (
                 <div
-                  className="w-full h-full flex flex-col items-center justify-center p-4 text-center"
+                  className="w-full h-full flex flex-col items-center justify-center p-4 text-center group-hover:scale-[1.03] transition-transform duration-300"
                   style={{ background: resolveCoverGradient(book.coverGradient) }}
                 >
                   <span className="text-5xl mb-3 filter drop-shadow-md">
@@ -288,7 +391,29 @@ export const BookDetailModal: React.FC<BookDetailModalProps> = ({
               {/* Subtle Book Spine Shading */}
               <div className="absolute inset-y-0 left-0 w-2 bg-gradient-to-r from-black/55 to-transparent pointer-events-none" />
               <div className="absolute inset-y-0 left-2 w-px bg-white/15 pointer-events-none" />
-            </div>
+
+              {/* Tap-cover-to-read visual hint */}
+              <span className="absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded-lg bg-black/80 backdrop-blur-sm border border-white/20 text-[11px] font-bold text-white flex items-center gap-1.5 shadow-lg group-hover:bg-[var(--accent-pink)] group-hover:text-black group-hover:border-[var(--accent-pink)] transition-colors pointer-events-none">
+                <BookOpen className="w-3 h-3" />
+                <span>{(book.currentPage || 1) > 1 ? 'Continuar' : 'Leer'}</span>
+              </span>
+            </button>
+
+            {/* Quick Internet Cover Update Button */}
+            <button
+              type="button"
+              onClick={() => void handleSearchInternet()}
+              disabled={isSearchingWeb}
+              className="w-full min-h-[38px] px-3 py-1.5 rounded-xl bg-purple-950/60 hover:bg-purple-900/70 border border-[var(--accent-purple)]/45 text-[11px] font-semibold text-white flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-60"
+              title="Buscar y actualizar portada y sinopsis desde Internet (Google Books, Apple Books, Open Library)"
+            >
+              {isSearchingWeb ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--accent-pink)]" />
+              ) : (
+                <Globe className="w-3.5 h-3.5 text-[var(--accent-pink)]" />
+              )}
+              <span>{isSearchingWeb ? 'Buscando en Internet...' : 'Actualizar portada de Internet'}</span>
+            </button>
 
             {/* Reading Progress Summary */}
             <div className="w-full pt-2 border-t border-white/10 space-y-1.5">
@@ -544,31 +669,186 @@ export const BookDetailModal: React.FC<BookDetailModalProps> = ({
                   </div>
                 )}
 
-                {/* Synopsis / Book Biography Section (Extracted from book file) */}
-                <div className="space-y-2.5 border-t border-white/10 pt-4">
-                  <div className="flex items-center justify-between gap-2">
+                {/* Synopsis / Book Biography & Internet Cover/Synopsis Search */}
+                <div className="space-y-3 border-t border-white/10 pt-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="text-xs font-semibold tracking-wide text-[var(--text-muted)]">
                       Sinopsis del libro
                     </h3>
 
-                    {book.type !== 'demo' && (
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <button
                         type="button"
-                        onClick={() => void handleReextractFromBook()}
-                        disabled={isExtracting}
-                        className="min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-medium text-[var(--accent-purple)] hover:text-white hover:bg-white/5 flex items-center gap-1.5 transition whitespace-nowrap cursor-pointer disabled:opacity-50"
-                        title="Volver a leer portada y sinopsis desde el archivo del libro"
+                        onClick={() => {
+                          if (!isWebSearchOpen) {
+                            void handleSearchInternet();
+                          } else {
+                            setIsWebSearchOpen(false);
+                          }
+                        }}
+                        disabled={isSearchingWeb}
+                        className={`min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition whitespace-nowrap cursor-pointer border ${
+                          isWebSearchOpen
+                            ? 'bg-[var(--accent-purple)] text-black border-[var(--accent-purple)]'
+                            : 'bg-purple-950/50 text-purple-200 border-[var(--accent-purple)]/40 hover:text-white hover:border-[var(--accent-pink)]'
+                        }`}
+                        title="Buscar portada y sinopsis en Internet"
                       >
-                        <RefreshCw className={`w-3.5 h-3.5 ${isExtracting ? 'animate-spin' : ''}`} />
-                        <span>{isExtracting ? 'Leyendo libro...' : 'Extraer del libro'}</span>
+                        {isSearchingWeb ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Globe className="w-3.5 h-3.5" />
+                        )}
+                        <span>{isWebSearchOpen ? 'Cerrar búsqueda web' : 'Buscar en Internet'}</span>
                       </button>
-                    )}
+
+                      {book.type !== 'demo' && (
+                        <button
+                          type="button"
+                          onClick={() => void handleReextractFromBook()}
+                          disabled={isExtracting}
+                          className="min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-medium text-[var(--text-muted)] hover:text-white hover:bg-white/5 flex items-center gap-1.5 transition whitespace-nowrap cursor-pointer disabled:opacity-50"
+                          title="Volver a leer portada y sinopsis incrustadas en el archivo"
+                        >
+                          <RefreshCw className={`w-3.5 h-3.5 ${isExtracting ? 'animate-spin' : ''}`} />
+                          <span>{isExtracting ? 'Leyendo libro...' : 'Extraer del archivo'}</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
+
+                  {/* Interactive Internet Cover & Synopsis Search Panel */}
+                  {isWebSearchOpen && (
+                    <div className="p-3 sm:p-3.5 rounded-2xl bg-black/55 border border-[var(--accent-purple)]/40 space-y-3 modal-animate">
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          void handleSearchInternet();
+                        }}
+                        className="flex items-center gap-2"
+                      >
+                        <div className="relative flex-1 min-w-0">
+                          <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--accent-pink)] pointer-events-none" />
+                          <input
+                            type="text"
+                            value={webQuery}
+                            onChange={(e) => setWebQuery(e.target.value)}
+                            placeholder="Título y autor del libro..."
+                            className="w-full h-9 pl-8 pr-3 rounded-xl bg-black/70 border border-[var(--border-color)] text-xs text-white focus:outline-none focus:border-[var(--accent-pink)]"
+                          />
+                        </div>
+                        <button
+                          type="submit"
+                          disabled={isSearchingWeb || webQuery.trim().length < 2}
+                          className="h-9 px-3.5 rounded-xl bg-[var(--accent-pink)] text-black text-xs font-bold hover:opacity-90 transition cursor-pointer disabled:opacity-50 shrink-0"
+                        >
+                          {isSearchingWeb ? 'Buscando...' : 'Buscar'}
+                        </button>
+                      </form>
+
+                      {isSearchingWeb ? (
+                        <div className="py-4 flex items-center justify-center gap-2 text-xs text-[var(--text-muted)]">
+                          <Loader2 className="w-4 h-4 animate-spin text-[var(--accent-pink)]" />
+                          <span>Buscando portadas y sinopsis en Apple Books, Google Books y Open Library...</span>
+                        </div>
+                      ) : webNetworkError && webCandidates.length === 0 ? (
+                        <p className="text-xs text-amber-300 py-2">
+                          Sin conexión o los catálogos públicos no respondieron. Intenta de nuevo en unos segundos.
+                        </p>
+                      ) : webSearchDone && webCandidates.length === 0 ? (
+                        <p className="text-xs text-[var(--text-muted)] py-2">
+                          No se encontraron resultados para "{webQuery}". Prueba quitando subtítulos o escribiendo solo el título y autor.
+                        </p>
+                      ) : (
+                        <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+                          {webCandidates.map((cand) => {
+                            const candCover = sanitizeImageUrl(cand.coverImage);
+                            const sourceLabel =
+                              cand.source === 'apple_books'
+                                ? 'Apple Books'
+                                : cand.source === 'google_books'
+                                ? 'Google Books'
+                                : 'Open Library';
+                            return (
+                              <div
+                                key={cand.id}
+                                className="flex gap-3 p-2.5 rounded-xl bg-white/5 border border-white/10 hover:border-[var(--accent-pink)]/50 transition"
+                              >
+                                <div className="w-12 h-18 rounded-lg overflow-hidden bg-black/60 border border-white/15 shrink-0 flex items-center justify-center">
+                                  {candCover ? (
+                                    <img
+                                      src={candCover}
+                                      alt={cand.title}
+                                      referrerPolicy="no-referrer"
+                                      className="w-full h-full object-cover"
+                                    />
+                                  ) : (
+                                    <span className="text-lg opacity-50">📘</span>
+                                  )}
+                                </div>
+
+                                <div className="flex-1 min-w-0 space-y-1">
+                                  <div className="flex items-start justify-between gap-2">
+                                    <div className="min-w-0">
+                                      <p className="text-xs font-bold text-white truncate">{cand.title}</p>
+                                      <p className="text-[11px] text-[var(--accent-pink)] truncate">
+                                        {cand.author}
+                                        {cand.publishedYear ? ` · ${cand.publishedYear}` : ''}
+                                      </p>
+                                    </div>
+                                    <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-black/60 text-[var(--text-muted)] border border-white/10 shrink-0">
+                                      {sourceLabel}
+                                    </span>
+                                  </div>
+
+                                  {cand.description ? (
+                                    <p className="text-[11px] text-[var(--text-muted)] line-clamp-2 leading-snug">
+                                      {cand.description}
+                                    </p>
+                                  ) : (
+                                    <p className="text-[10px] text-white/40 italic">Sin sinopsis disponible en esta edición</p>
+                                  )}
+
+                                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleApplyInternetCandidate(cand, 'both')}
+                                      className="px-2.5 py-1 rounded-lg bg-[var(--accent-pink)] text-black text-[10px] font-bold hover:opacity-90 transition cursor-pointer"
+                                    >
+                                      Aplicar portada y sinopsis
+                                    </button>
+                                    {candCover && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleApplyInternetCandidate(cand, 'cover')}
+                                        className="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[10px] font-semibold transition cursor-pointer"
+                                      >
+                                        Solo portada
+                                      </button>
+                                    )}
+                                    {cand.description && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleApplyInternetCandidate(cand, 'synopsis')}
+                                        className="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[10px] font-semibold transition cursor-pointer"
+                                      >
+                                        Solo sinopsis
+                                      </button>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                   {isExtracting && !bioText ? (
                     <div className="py-4 text-xs sm:text-sm text-[var(--text-muted)] flex items-center gap-2.5">
                       <Loader2 className="w-4 h-4 animate-spin text-[var(--accent-pink)] shrink-0" />
-                      <span>Extrayendo portada y sinopsis directamente del libro...</span>
+                      <span>Extrayendo portada y sinopsis del libro...</span>
                     </div>
                   ) : bioText ? (
                     <div className="space-y-2">
@@ -589,10 +869,19 @@ export const BookDetailModal: React.FC<BookDetailModalProps> = ({
                     <div className="py-3 space-y-3">
                       <p className="text-xs sm:text-sm text-[var(--text-muted)] leading-relaxed">
                         {extractAttemptedEmpty
-                          ? 'Este archivo no contiene sinopsis ni texto legible incrustado (por ejemplo, un PDF escaneado como imagen).'
+                          ? 'Este archivo no contiene sinopsis incrustada. Puedes buscar la sinopsis y portada directamente en Internet.'
                           : 'Este tomo todavía no tiene sinopsis extraída.'}
                       </p>
                       <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => void handleSearchInternet()}
+                          disabled={isSearchingWeb}
+                          className="min-h-[40px] px-3.5 py-2 rounded-xl bg-[var(--accent-purple)] text-black text-xs font-bold flex items-center gap-1.5 transition cursor-pointer hover:opacity-90"
+                        >
+                          <Globe className="w-3.5 h-3.5" />
+                          <span>Buscar portada y sinopsis en Internet</span>
+                        </button>
                         {book.type !== 'demo' && (
                           <button
                             type="button"
@@ -600,7 +889,7 @@ export const BookDetailModal: React.FC<BookDetailModalProps> = ({
                             className="min-h-[40px] px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 text-xs font-semibold text-white flex items-center gap-1.5 transition cursor-pointer"
                           >
                             <RefreshCw className="w-3.5 h-3.5 text-[var(--accent-purple)]" />
-                            <span>Reintentar lectura del libro</span>
+                            <span>Reintentar archivo</span>
                           </button>
                         )}
                         <button
