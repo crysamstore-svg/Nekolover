@@ -31,7 +31,7 @@ import {
   getRandomGothicGradient
 } from './utils/db';
 import { soundscape } from './utils/audio';
-import { loadReadingStats, saveReadingStats, logReadingSession, resetReadingStatsToZero } from './utils/stats';
+import { loadReadingStats, saveReadingStats, logReadingSession } from './utils/stats';
 import {
   autoEnrichBookFromNetwork,
   compressCoverImage,
@@ -2131,11 +2131,6 @@ export default function App() {
               onUpdateShelfBgConfig={handleUpdateShelfBgConfig}
               shelfDecorConfig={shelfDecorConfig}
               onUpdateShelfDecorConfig={handleUpdateShelfDecorConfig}
-              onResetStatsToZero={() => {
-                const fresh = resetReadingStatsToZero();
-                setReadingStats(fresh);
-                showToast('✨ Estadísticas reiniciadas a cero. Comenzarán con tu primera lectura.');
-              }}
               onBack={() => setCurrentView('library')}
               onOpenLegalModal={handleOpenLegalModal}
               onOpenStats={() => setCurrentView('stats')}

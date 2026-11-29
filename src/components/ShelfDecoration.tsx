@@ -302,69 +302,7 @@ export const ShelfBookendArt: React.FC<{
       );
     }
 
-    // 3. SUJETALIBROS MANOS ATADAS CON CUERDA CARMESÍ (Dark romance shadowbox)
-    case 'crimson-hands':
-      return (
-        <svg viewBox="4 6 68 114" preserveAspectRatio="xMidYMax meet" className={className} aria-hidden="true">
-          <ellipse cx="38" cy="117.5" rx="28" ry="2.2" fill="rgba(0,0,0,0.72)" />
-          {/* Black shadowbox frame */}
-          <rect x="8" y="10" width="60" height="106" rx="2" fill="#18181b" stroke="#3f3f46" strokeWidth="1.8" />
-          <rect x="14" y="16" width="48" height="94" fill="#09090b" />
-          {isRight ? (
-            <>
-              {/* Two alabaster forearms meeting in bound clasped hands */}
-              <path
-                d="M17 110 L28 60 C29 53 35 49 38 51 L39 70 L32 110 Z"
-                fill="#f1f5f9"
-                stroke="#94a3b8"
-                strokeWidth="0.9"
-              />
-              <path
-                d="M59 110 L48 60 C47 53 41 49 38 51 L37 70 L44 110 Z"
-                fill="#cbd5e1"
-                stroke="#94a3b8"
-                strokeWidth="0.9"
-              />
-              {/* Interlocked fingers / thumbs at top */}
-              <ellipse cx="35" cy="54" rx="4" ry="6" fill="#e2e8f0" stroke="#64748b" strokeWidth="0.8" />
-              <ellipse cx="41" cy="54" rx="4" ry="6" fill="#cbd5e1" stroke="#64748b" strokeWidth="0.8" />
-              <line x1="38" y1="50" x2="38" y2="61" stroke="#64748b" strokeWidth="0.9" />
-              {/* Vertical suspension crimson rope from bound hands */}
-              <line x1="38" y1="16" x2="38" y2="54" stroke="#e11d48" strokeWidth="3.2" />
-              <line x1="37" y1="16" x2="37" y2="54" stroke="#fb7185" strokeWidth="0.8" opacity="0.6" />
-              {/* Triple coiled crimson rope binding both wrists together */}
-              <rect x="23" y="68" width="30" height="4.2" rx="2" fill="#e11d48" stroke="#881337" strokeWidth="0.9" />
-              <rect x="22" y="72" width="32" height="4.2" rx="2" fill="#f43f5e" stroke="#881337" strokeWidth="0.9" />
-              <rect x="23" y="76" width="30" height="4.2" rx="2" fill="#be123c" stroke="#881337" strokeWidth="0.9" />
-              {/* Center rope knot */}
-              <circle cx="38" cy="74" r="3.4" fill="#e11d48" stroke="#881337" strokeWidth="0.9" />
-            </>
-          ) : (
-            <>
-              {/* Sculpted forearm rising to bound fist/hand with visible fingers */}
-              <path
-                d="M32 110 C34 94 34 80 31 68 C29 60 32 52 38 51 C44 50 47 57 45 66 C43 77 45 92 48 110 Z"
-                fill="#b45309"
-                stroke="#7c2d12"
-                strokeWidth="1"
-              />
-              {/* Curled bound fingers & thumb */}
-              <path d="M32 58 C34 55 41 55 43 58" fill="none" stroke="#7c2d12" strokeWidth="1" />
-              <path d="M32 62 C35 59 42 59 44 62" fill="none" stroke="#7c2d12" strokeWidth="1" />
-              <ellipse cx="42" cy="60" rx="3.2" ry="4.5" fill="#9a3412" stroke="#7c2d12" strokeWidth="0.8" />
-              {/* Vertical crimson cord to frame top */}
-              <line x1="38" y1="16" x2="38" y2="56" stroke="#e11d48" strokeWidth="3.2" />
-              {/* Coiled crimson rope bound around hand & wrist + knot + loose tail */}
-              <rect x="28" y="64" width="19" height="3.8" rx="1.8" fill="#e11d48" stroke="#881337" strokeWidth="0.8" />
-              <rect x="29" y="68" width="18" height="3.8" rx="1.8" fill="#f43f5e" stroke="#881337" strokeWidth="0.8" />
-              <circle cx="36" cy="68" r="3.2" fill="#be123c" stroke="#881337" strokeWidth="0.9" />
-              <path d="M35 70 L25 89" stroke="#e11d48" strokeWidth="3" strokeLinecap="round" />
-            </>
-          )}
-        </svg>
-      );
-
-    // 4. SUJETALIBROS CRÁNEO Y CUERVO GÓTICO (Dark gratis)
+    // 3. SUJETALIBROS CRÁNEO Y CUERVO GÓTICO (Dark gratis)
     case 'gothic-raven-skull':
       return (
         <svg viewBox="0 6 80 114" preserveAspectRatio="xMidYMax meet" className={className} aria-hidden="true">

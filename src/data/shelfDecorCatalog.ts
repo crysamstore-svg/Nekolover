@@ -41,7 +41,7 @@ export interface ShelfDecorPreset {
 export const DARK_BOOKEND_ROTATION: Exclude<
   ShelfBookendId,
   'none' | 'dark-dynamic' | 'readers-silhouette' | 'fairy-wings'
->[] = ['gothic-raven-skull', 'dark-rose-sword', 'crimson-hands'];
+>[] = ['gothic-raven-skull', 'dark-rose-sword'];
 
 export const SHELF_BOOKEND_CATALOG: ShelfBookendCatalogItem[] = [
   {
@@ -79,20 +79,11 @@ export const SHELF_BOOKEND_CATALOG: ShelfBookendCatalogItem[] = [
     vipOnly: true,
   },
   {
-    id: 'crimson-hands',
-    category: 'dark',
-    name: 'Manos Cuerda Carmesí',
-    subtitle: 'Manos atadas con cuerda carmesí',
-    reaction: 'Manos atadas con cuerda carmesí resguardando tus tomos oscuros.',
-    accentColor: '#e11d48',
-    vipOnly: true,
-  },
-  {
     id: 'dark-dynamic',
     category: 'dark',
     name: 'Dark Cambiante',
     subtitle: 'Alterna los sujetalibros dark en cada repisa',
-    reaction: 'Cada repisa cambia entre Cráneo & Cuervo, Espada & Rosas y Cuerda Carmesí.',
+    reaction: 'Cada repisa cambia entre Cráneo & Cuervo y Espada & Rosas.',
     accentColor: '#fb7185',
     vipOnly: true,
   },
