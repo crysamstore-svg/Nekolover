@@ -39,10 +39,10 @@ export const Header: React.FC<HeaderProps> = ({
           className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl object-cover border border-[var(--accent-pink)]/50 shadow-lg group-hover:scale-105 transition-transform shrink-0"
         />
         <div className="min-w-0">
-          <span className="dark-reborn-title block text-sm sm:text-lg font-bold text-[var(--accent-pink)] leading-tight truncate whitespace-nowrap">
+          <span className="dark-reborn-title block text-sm sm:text-lg font-bold text-white leading-tight truncate whitespace-nowrap">
             NekoLover Read
           </span>
-          <span className="block text-[10px] sm:text-[11px] text-[var(--accent-purple)] font-medium truncate whitespace-nowrap">
+          <span className="block text-[10px] sm:text-[11px] text-white/90 font-medium truncate whitespace-nowrap">
             Dark Reborn &amp; EPUB Engine
           </span>
         </div>
@@ -56,7 +56,7 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             type="button"
             onClick={() => onSwitchView('library')}
-            className="min-h-[36px] px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-cute font-bold bg-black/40 border border-[var(--border-color)] hover:border-[var(--accent-pink)] text-[var(--accent-pink)] transition flex items-center gap-1.5 shadow-sm active:scale-95 whitespace-nowrap shrink-0 cursor-pointer"
+            className="min-h-[36px] px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-cute font-bold bg-black/40 border border-[var(--border-color)] hover:border-[var(--accent-pink)] text-white transition flex items-center gap-1.5 shadow-sm active:scale-95 whitespace-nowrap shrink-0 cursor-pointer"
             title="Volver a la Biblioteca"
           >
             <ArrowLeft className="w-3.5 h-3.5 shrink-0" />

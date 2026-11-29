@@ -750,11 +750,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <label className="text-xs font-bold text-white block mb-2">
                 Modo de Visualización de Libros:
               </label>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 {[
-                  { id: 'covers' as const, label: '🖼️ Cubiertas en Estante', desc: 'Libros de frente con portada y progreso en cada balda' },
-                  { id: 'spines' as const, label: '📚 Lomos Verticales', desc: 'Lomos ordenados de pie uno al lado del otro' },
-                  { id: 'stacks' as const, label: '📦 Lista / Acostados', desc: 'Vista limpia horizontal tipo lista de biblioteca' }
+                  { id: 'mixed' as const, label: '✨ Mixto Libre', desc: 'Combina lomos, acostados y portadas en la misma repisa' },
+                  { id: 'covers' as const, label: '🖼️ Portadas', desc: 'Libros de frente con portada y progreso en cada balda' },
+                  { id: 'spines' as const, label: '📚 Lomos Verticales', desc: 'Todos los lomos de pie uno al lado del otro' },
+                  { id: 'stacks' as const, label: '📦 Todos Acostados', desc: 'Pilas horizontales de libros acostados en cada repisa' }
                 ].map((item) => (
                   <button
                     key={item.id}
@@ -766,7 +767,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     }`}
                   >
                     <div className="text-xs font-bold text-white">{item.label}</div>
-                    <div className="text-[11px] opacity-75">{item.desc}</div>
+                    <div className="text-[11px] opacity-85">{item.desc}</div>
                   </button>
                 ))}
               </div>
@@ -778,11 +779,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {[
+                  { id: 'kawaii-bat' as const, name: '🦇 Murci-Gato Kawaii', desc: 'Mueble arqueado púrpura mate con murci-gato, hiedra corazón y patitas' },
+                  { id: 'fantasy-gold' as const, name: '✨ Fantasía Dorado & Cristal', desc: 'Mueble barroco dorado con gema aguamarina, hiedra con flores y patas esculpidas' },
+                  { id: 'dark-gothic' as const, name: '🥀 Dark Romance Gótico', desc: 'Arco obsidiana con corazón carmesí, velas negras, espinas y rosas rojas' },
                   { id: 'wood-oak' as const, name: '🪵 Roble & Nogal Natural', desc: 'Madera cálida clásica convencional' },
-                  { id: 'wood-gothic' as const, name: '☕ Caoba Oscura Tradicional', desc: 'Tono café caoba clásico pulido' },
-                  { id: 'minimal-oled' as const, name: '🖤 Minimalista Pizarra Oscura', desc: 'Línea de estante sutil y moderna' },
-                  { id: 'digital-neon' as const, name: '⚡ Cristal Neón Convencional', desc: 'Estante de cristal pulido con acento suave' },
-                  { id: 'digital-cyber' as const, name: '🌿 Verde Clásico Terminal', desc: 'Estante sutil con acento esmeralda' }
+                  { id: 'digital-neon' as const, name: '⚡ Cristal Neón Convencional', desc: 'Estante de cristal pulido con acento suave' }
                 ].map((item) => (
                   <button
                     key={item.id}

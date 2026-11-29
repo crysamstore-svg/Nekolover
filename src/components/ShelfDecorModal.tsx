@@ -198,38 +198,38 @@ export const ShelfDecorModal: React.FC<ShelfDecorModalProps> = ({
             </div>
 
             <div
-              className="relative h-36 sm:h-40 rounded-2xl border border-[var(--border-color)] overflow-hidden flex flex-col justify-end shadow-inner"
+              className="relative h-36 sm:h-40 rounded-2xl border border-white/20 overflow-hidden flex flex-col justify-end shadow-inner"
               style={{
                 background:
                   draft.theme === 'kawaii'
-                    ? 'linear-gradient(180deg, #2a1f2d 0%, #1d1522 100%)'
+                    ? 'radial-gradient(circle at 50% 35%, rgba(255,255,255,0.22) 0%, transparent 65%), linear-gradient(180deg, #4b3854 0%, #2f2238 100%)'
                     : draft.theme === 'fantasy'
-                    ? 'linear-gradient(180deg, #131129 0%, #0b091a 100%)'
+                    ? 'radial-gradient(circle at 50% 35%, rgba(255,252,240,0.22) 0%, transparent 65%), linear-gradient(180deg, #2b2654 0%, #171333 100%)'
                     : draft.theme === 'dark'
-                    ? 'linear-gradient(180deg, #160a11 0%, #090508 100%)'
-                    : '#0d0b12',
+                    ? 'radial-gradient(circle at 50% 35%, rgba(255,241,242,0.18) 0%, transparent 62%), linear-gradient(180deg, #2d1822 0%, #140a10 100%)'
+                    : 'radial-gradient(circle at 50% 35%, rgba(255,255,255,0.14) 0%, transparent 65%), #1a1624',
               }}
             >
               {/* Fantasy starry overlay inside preview */}
               {draft.theme === 'fantasy' && draft.hangingVines && (
                 <div
-                  className="absolute inset-0 opacity-35 pointer-events-none"
+                  className="absolute inset-0 opacity-40 pointer-events-none"
                   style={{
-                    backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cpath d='M30 24 A9 9 0 1 0 40 36 A7 7 0 1 1 30 24 Z' fill='%23fde68a'/%3E%3Ccircle cx='85' cy='32' r='1.5' fill='%23fde68a'/%3E%3Ccircle cx='65' cy='72' r='1.5' fill='%23fef3c7'/%3E%3Ccircle cx='20' cy='88' r='1.5' fill='%23fde68a'/%3E%3C/svg%3E")`,
+                    backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cpath d='M30 24 A9 9 0 1 0 40 36 A7 7 0 1 1 30 24 Z' fill='%23fffbeb'/%3E%3Ccircle cx='85' cy='32' r='1.5' fill='%23ffffff'/%3E%3Ccircle cx='65' cy='72' r='1.5' fill='%23fef3c7'/%3E%3Ccircle cx='20' cy='88' r='1.5' fill='%23ffffff'/%3E%3C/svg%3E")`,
                     backgroundSize: '120px 120px',
                   }}
                 />
               )}
 
-              {/* Warm under-shelf LED wash */}
+              {/* Bright white-core under-shelf LED wash */}
               {draft.ledGlow && draft.theme !== 'none' && (
                 <div
-                  className="absolute top-0 inset-x-0 h-16 pointer-events-none"
+                  className="absolute top-0 inset-x-0 h-20 pointer-events-none"
                   style={{
                     background:
                       draft.theme === 'dark'
-                        ? 'linear-gradient(180deg, rgba(244,63,94,0.28) 0%, transparent 100%)'
-                        : 'linear-gradient(180deg, rgba(253,224,71,0.28) 0%, transparent 100%)',
+                        ? 'linear-gradient(180deg, rgba(255,241,242,0.42) 0%, rgba(244,63,94,0.22) 45%, transparent 100%)'
+                        : 'linear-gradient(180deg, rgba(255,255,255,0.48) 0%, rgba(254,240,138,0.25) 45%, transparent 100%)',
                   }}
                 />
               )}

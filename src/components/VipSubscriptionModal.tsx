@@ -18,6 +18,7 @@ import {
   KeyRound
 } from 'lucide-react';
 import { vipManager, VipSubscriptionData } from '../utils/vipManager';
+import { sincronizarPayPalConZoho } from '../utils/supabase';
 import { LegalTab } from './LegalModal';
 import { PayPalSubscriptionButton } from './PayPalSubscriptionButton';
 import { PagoMovilPanel } from './PagoMovilPanel';
@@ -50,6 +51,9 @@ export const VipSubscriptionModal: React.FC<VipSubscriptionModalProps> = ({
 
   const [paymentMethodTab, setPaymentMethodTab] = useState<'paypal' | 'pago_movil'>('paypal');
   const [payPalNotice, setPayPalNotice] = useState<string | null>(null);
+  const [payPalDeliveryEmail, setPayPalDeliveryEmail] = useState('');
+  const [approvedPayPalSubId, setApprovedPayPalSubId] = useState<string | null>(null);
+  const [isSyncingZoho, setIsSyncingZoho] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [successAnimation, setSuccessAnimation] = useState(false);
   const [confirmingCancel, setConfirmingCancel] = useState(false);
@@ -83,6 +87,17 @@ export const VipSubscriptionModal: React.FC<VipSubscriptionModalProps> = ({
     setValidationError('Para suscribirte, utiliza el botón oficial de PayPal abajo. Una vez completado, inserta el código de activación en la casilla para activar tu membresía VIP.');
   };
 
+  const syncPayPalCodeWithZoho = async (subscriptionId: string, overrideEmail?: string) => {
+    setIsSyncingZoho(true);
+    setPayPalNotice(`🔄 Pago aprobado en PayPal (${subscriptionId}). Sincronizando con Supabase y enviando código por Zoho Mail...`);
+    try {
+      const syncRes = await sincronizarPayPalConZoho(subscriptionId, overrideEmail ?? payPalDeliveryEmail);
+      setPayPalNotice(syncRes.message);
+    } finally {
+      setIsSyncingZoho(false);
+    }
+  };
+
   const handlePayPalApprove = (subscriptionId: string) => {
     vipManager.registerApprovedPayPalId(subscriptionId);
     // Guardar registro legal de consentimiento
@@ -93,9 +108,10 @@ export const VipSubscriptionModal: React.FC<VipSubscriptionModalProps> = ({
       refundPolicyAccepted: true
     });
 
+    setApprovedPayPalSubId(subscriptionId);
     setManualCode(subscriptionId);
     setShowCodeInput(true);
-    setPayPalNotice(`✅ ¡Pago registrado por PayPal con éxito! (ID: ${subscriptionId}). Tu código de activación ha sido enviado a tu correo o puedes usar este ID.`);
+    void syncPayPalCodeWithZoho(subscriptionId, payPalDeliveryEmail);
   };
 
   const handleCancelSubscription = () => {
@@ -174,7 +190,7 @@ export const VipSubscriptionModal: React.FC<VipSubscriptionModalProps> = ({
     },
     shelf_decor: {
       title: 'Decoraciones & Sujetalibros Exclusivos VIP',
-      desc: 'Desbloquea los Book Nooks coleccionables (Café Soleado, Arco Estelar, Mansión, Portal de Calaveras), Dragón, Caballero, Daga entre Rosas y los Sujetalibros Dark Cambiantes.',
+      desc: 'Desbloquea todas las figuritas exclusivas de Fantasía (Castillo, Dragones, Hadas y Espadas), Kawaii (Conejitos Enamorados y Jarrón de Rosas) y Dark Romance (Encapuchado, Viuda Negra y Daga Táctica).',
       icon: '👑'
     }
   };
@@ -204,7 +220,7 @@ export const VipSubscriptionModal: React.FC<VipSubscriptionModalProps> = ({
               ¡Bienvenido al Club VIP de NekoLover!
             </h3>
             <p className="text-sm text-amber-200/90 max-w-sm mx-auto leading-relaxed">
-              Tu suscripción mensual de <strong>$2.00 USD</strong> mediante <strong>PayPal</strong> está activa para tu cuenta.
+              Tu suscripción mensual de <strong>$2.00 USD</strong> ({subscription.paymentMethod || 'Club VIP'}) está activa para este dispositivo.
             </p>
             <div className="bg-black/50 border border-emerald-500/30 p-3 rounded-2xl max-w-xs mx-auto text-xs text-emerald-300 space-y-1">
               <div className="flex items-center justify-center gap-1.5 font-bold">
@@ -453,8 +469,8 @@ export const VipSubscriptionModal: React.FC<VipSubscriptionModalProps> = ({
                       <Sparkles className="w-4 h-4" />
                     </div>
                     <div>
-                      <span className="font-bold text-white block">Book Nooks & Sujetalibros Dark VIP</span>
-                      <span className="text-[10px] text-[var(--text-muted)]">Nichos 3D, Dragón, Caballero, Daga y Dark Cambiante</span>
+                      <span className="font-bold text-white block">Figuritas & Sujetalibros VIP</span>
+                      <span className="text-[10px] text-[var(--text-muted)]">Castillo, Hadas, Conejitos, Encapuchado y Viuda Negra</span>
                     </div>
                   </div>
                   <div className="text-right">
@@ -522,6 +538,19 @@ export const VipSubscriptionModal: React.FC<VipSubscriptionModalProps> = ({
                     <p className="text-[10px] text-[var(--text-muted)]">
                       🔒 <strong>Privacidad total:</strong> El pago se procesa directamente en PayPal. No te pedimos tarjeta ni domicilio en la aplicación.
                     </p>
+
+                    <div className="pt-1 space-y-1">
+                      <label className="block text-[10px] text-blue-200/90 font-semibold">
+                        Correo para recibir tu código por Zoho Mail (opcional si usas el mismo de PayPal):
+                      </label>
+                      <input
+                        type="email"
+                        value={payPalDeliveryEmail}
+                        onChange={(e) => setPayPalDeliveryEmail(e.target.value)}
+                        placeholder="tucorreo@ejemplo.com"
+                        className="w-full bg-black/70 border border-blue-400/30 rounded-xl px-3 py-1.5 text-xs text-white focus:border-blue-400 focus:outline-none placeholder-white/30"
+                      />
+                    </div>
                   </div>
                 )}
 
@@ -678,8 +707,18 @@ export const VipSubscriptionModal: React.FC<VipSubscriptionModalProps> = ({
                   </p>
 
                   {payPalNotice && (
-                    <div className="p-2.5 rounded-xl bg-blue-950/80 border border-blue-400/60 text-[11px] text-blue-200 animate-fadeIn">
-                      {payPalNotice}
+                    <div className="p-2.5 rounded-xl bg-blue-950/80 border border-blue-400/60 text-[11px] text-blue-200 animate-fadeIn space-y-2">
+                      <p>{payPalNotice}</p>
+                      {approvedPayPalSubId && (
+                        <button
+                          type="button"
+                          disabled={isSyncingZoho}
+                          onClick={() => void syncPayPalCodeWithZoho(approvedPayPalSubId)}
+                          className="px-2.5 py-1 rounded-lg bg-blue-500/30 hover:bg-blue-500/50 border border-blue-400/40 text-[10px] font-bold text-white transition cursor-pointer disabled:opacity-50"
+                        >
+                          {isSyncingZoho ? 'Enviando por Zoho Mail...' : 'Reenviar código por Zoho Mail'}
+                        </button>
+                      )}
                     </div>
                   )}
 

@@ -19,6 +19,7 @@ import {
   Clock
 } from 'lucide-react';
 import { vipManager, VipSubscriptionData } from '../utils/vipManager';
+import { sincronizarPayPalConZoho } from '../utils/supabase';
 import { LegalTab } from './LegalModal';
 import { PayPalSubscriptionButton } from './PayPalSubscriptionButton';
 import { PagoMovilPanel } from './PagoMovilPanel';
@@ -43,6 +44,9 @@ export const VipClubPage: React.FC<VipClubPageProps> = ({
   const [acceptPrivacy, setAcceptPrivacy] = useState(false);
   
   const [paymentMethodTab, setPaymentMethodTab] = useState<'paypal' | 'pago_movil'>('paypal');
+  const [payPalDeliveryEmail, setPayPalDeliveryEmail] = useState('');
+  const [approvedPayPalSubId, setApprovedPayPalSubId] = useState<string | null>(null);
+  const [isSyncingZoho, setIsSyncingZoho] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [codeErrorMessage, setCodeErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -71,6 +75,17 @@ export const VipClubPage: React.FC<VipClubPageProps> = ({
     setErrorMessage('Para suscribirte, utiliza el botón oficial de PayPal situado abajo. Una vez completado, inserta tu código de activación para activar la membresía VIP.');
   };
 
+  const syncPayPalCodeWithZoho = async (subscriptionId: string, overrideEmail?: string) => {
+    setIsSyncingZoho(true);
+    setSuccessMessage(`🔄 Pago oficial de PayPal registrado (${subscriptionId}). Sincronizando con Supabase y enviando código VIP por Zoho Mail...`);
+    try {
+      const syncRes = await sincronizarPayPalConZoho(subscriptionId, overrideEmail ?? payPalDeliveryEmail);
+      setSuccessMessage(syncRes.message);
+    } finally {
+      setIsSyncingZoho(false);
+    }
+  };
+
   const handlePayPalApprove = (subscriptionId: string) => {
     vipManager.registerApprovedPayPalId(subscriptionId);
     vipManager.saveConsentLog({
@@ -80,8 +95,9 @@ export const VipClubPage: React.FC<VipClubPageProps> = ({
       refundPolicyAccepted: true
     });
 
+    setApprovedPayPalSubId(subscriptionId);
     setManualCode(subscriptionId);
-    setSuccessMessage(`✅ ¡Pago oficial de PayPal registrado con éxito! (ID: ${subscriptionId}). Tu código de activación ha sido enviado a tu correo. Para activar tus funciones VIP, por favor presiona el botón "Activar Membresía VIP" en la casilla de abajo.`);
+    void syncPayPalCodeWithZoho(subscriptionId, payPalDeliveryEmail);
   };
 
   const handleActivateManualCode = async (e?: React.FormEvent) => {
@@ -319,7 +335,21 @@ export const VipClubPage: React.FC<VipClubPageProps> = ({
             {successMessage && (
               <div className="p-3 rounded-xl bg-emerald-950/60 border border-emerald-500/50 text-xs text-emerald-200 flex items-start gap-2">
                 <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                <span>{successMessage}</span>
+                <div className="space-y-1.5">
+                  <span>{successMessage}</span>
+                  {approvedPayPalSubId && !isVip && (
+                    <div>
+                      <button
+                        type="button"
+                        disabled={isSyncingZoho}
+                        onClick={() => void syncPayPalCodeWithZoho(approvedPayPalSubId)}
+                        className="px-2.5 py-1 rounded-lg bg-emerald-500/25 hover:bg-emerald-500/40 border border-emerald-400/40 text-[10px] font-bold text-white transition cursor-pointer disabled:opacity-50"
+                      >
+                        {isSyncingZoho ? 'Enviando por Zoho Mail...' : 'Reenviar código por Zoho Mail'}
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
             )}
 
@@ -330,198 +360,247 @@ export const VipClubPage: React.FC<VipClubPageProps> = ({
               </div>
             )}
 
-            {/* PayPal & Pago Móvil Subscription Form */}
-            <form onSubmit={handlePayPalSubmit} className="space-y-4">
-              {/* Method Selector Tabs */}
-              <div className="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-black/60 border border-white/10">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPaymentMethodTab('paypal');
-                    setErrorMessage(null);
-                  }}
-                  className={`py-2 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${
-                    paymentMethodTab === 'paypal'
-                      ? 'bg-blue-600 text-white shadow-md'
-                      : 'text-[var(--text-muted)] hover:text-white'
-                  }`}
-                >
-                  <span>🅿️</span>
-                  <span>PayPal (3d gratis)</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPaymentMethodTab('pago_movil');
-                    setErrorMessage(null);
-                  }}
-                  className={`py-2 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${
-                    paymentMethodTab === 'pago_movil'
-                      ? 'bg-emerald-500 text-black shadow-md'
-                      : 'text-[var(--text-muted)] hover:text-white'
-                  }`}
-                >
-                  <span>🇻🇪</span>
-                  <span>Pago Móvil</span>
-                </button>
-              </div>
-
-              {paymentMethodTab === 'paypal' && (
-                <p className="text-[11px] text-[var(--text-muted)] bg-black/40 border border-white/10 rounded-xl px-3 py-2">
-                  🔒 Pago directo y seguro en PayPal: la aplicación no te solicita datos bancarios.
-                </p>
-              )}
-
-              {/* 2 CASILLAS SEPARADAS OBLIGATORIAS */}
-              <div className="p-3.5 rounded-2xl bg-black/50 border border-white/10 space-y-2.5 text-[11px]">
-                <h5 className="font-bold text-xs text-amber-300 flex items-center gap-1.5">
-                  <FileText className="w-3.5 h-3.5" />
-                  <span>Casillas de Consentimiento Obligatorias:</span>
-                </h5>
-
-                {/* Casilla 1 */}
-                <label className="flex items-start gap-2.5 cursor-pointer text-white/90 hover:text-white transition">
-                  <input
-                    type="checkbox"
-                    checked={acceptTermsAndRefund}
-                    onChange={(e) => setAcceptTermsAndRefund(e.target.checked)}
-                    className="mt-0.5 w-4 h-4 rounded border-gray-600 text-amber-500 focus:ring-amber-400 bg-black/80 shrink-0 cursor-pointer accent-amber-400"
-                  />
-                  <span className="leading-snug text-[11px]">
-                    <strong>Casilla 1:</strong> Acepto los{' '}
+            {/* Checkout & Code Activation (only when not VIP) */}
+            {!isVip ? (
+              <>
+                {/* PayPal & Pago Móvil Subscription Form */}
+                <form onSubmit={handlePayPalSubmit} className="space-y-4">
+                  {/* Method Selector Tabs */}
+                  <div className="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-black/60 border border-white/10">
                     <button
                       type="button"
-                      onClick={() => onOpenLegalModal('terms')}
-                      className="text-pink-300 underline font-semibold hover:text-white"
+                      onClick={() => {
+                        setPaymentMethodTab('paypal');
+                        setErrorMessage(null);
+                      }}
+                      className={`py-2 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${
+                        paymentMethodTab === 'paypal'
+                          ? 'bg-blue-600 text-white shadow-md'
+                          : 'text-[var(--text-muted)] hover:text-white'
+                      }`}
                     >
-                      Términos y Condiciones
+                      <span>🅿️</span>
+                      <span>PayPal (3d gratis)</span>
                     </button>
-                    {' '}y la{' '}
                     <button
                       type="button"
-                      onClick={() => onOpenLegalModal('refund')}
-                      className="text-amber-300 underline font-semibold hover:text-white"
+                      onClick={() => {
+                        setPaymentMethodTab('pago_movil');
+                        setErrorMessage(null);
+                      }}
+                      className={`py-2 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${
+                        paymentMethodTab === 'pago_movil'
+                          ? 'bg-emerald-500 text-black shadow-md'
+                          : 'text-[var(--text-muted)] hover:text-white'
+                      }`}
                     >
-                      Política de Reembolso
+                      <span>🇻🇪</span>
+                      <span>Pago Móvil</span>
                     </button>
-                    . Entiendo que las ventas de bienes digitales son definitivas y cancelables en PayPal en cualquier momento.
-                  </span>
-                </label>
-
-                {/* Casilla 2 */}
-                <label className="flex items-start gap-2.5 cursor-pointer text-white/90 hover:text-white transition pt-1 border-t border-white/5">
-                  <input
-                    type="checkbox"
-                    checked={acceptPrivacy}
-                    onChange={(e) => setAcceptPrivacy(e.target.checked)}
-                    className="mt-0.5 w-4 h-4 rounded border-gray-600 text-amber-500 focus:ring-amber-400 bg-black/80 shrink-0 cursor-pointer accent-amber-400"
-                  />
-                  <span className="leading-snug text-[11px]">
-                    <strong>Casilla 2:</strong> Acepto la{' '}
-                    <button
-                      type="button"
-                      onClick={() => onOpenLegalModal('privacy')}
-                      className="text-pink-300 underline font-semibold hover:text-white"
-                    >
-                      Política de Privacidad
-                    </button>
-                    {' '}y autorizo el tratamiento de los datos mínimos necesarios para verificar mi pago por PayPal o Pago Móvil y activar mi acceso VIP.
-                  </span>
-                </label>
-              </div>
-
-              {/* PAGO SEGÚN MÉTODO SELECCIONADO */}
-              {paymentMethodTab === 'paypal' ? (
-                <div className="pt-1">
-                  <PayPalSubscriptionButton 
-                    onSuccess={handlePayPalApprove}
-                    onError={() => setErrorMessage('La ventana emergente de PayPal fue bloqueada por el navegador. Pulsa el botón azul «Iniciar 3 días gratis con PayPal» abajo para completar la suscripción.')}
-                    onCheckoutClick={() => {
-                      if (acceptTermsAndRefund || acceptPrivacy) {
-                        vipManager.saveConsentLog({
-                          consentType: 'vip_checkout_paypal',
-                          termsAccepted: acceptTermsAndRefund,
-                          privacyAccepted: acceptPrivacy,
-                          refundPolicyAccepted: acceptTermsAndRefund
-                        });
-                      }
-                    }}
-                  />
-                </div>
-              ) : (
-                <PagoMovilPanel
-                  acceptTermsAndRefund={acceptTermsAndRefund}
-                  acceptPrivacy={acceptPrivacy}
-                  onValidateConsent={() => {
-                    if (!acceptTermsAndRefund || !acceptPrivacy) {
-                      setErrorMessage('Debes marcar ambas casillas legales arriba antes de reportar tu Pago Móvil.');
-                      return false;
-                    }
-                    setErrorMessage(null);
-                    return true;
-                  }}
-                />
-              )}
-            </form>
-
-            {/* SECCIÓN OBLIGATORIA: INSERTAR CÓDIGO DE ACTIVACIÓN VIP */}
-            <div className="pt-3 border-t border-amber-400/30 space-y-2.5 bg-gradient-to-br from-amber-950/40 via-black/80 to-black/90 p-4 rounded-2xl border border-amber-400/40 shadow-inner">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <div className="p-1.5 rounded-lg bg-amber-400/20 text-amber-300">
-                    <KeyRound className="w-4 h-4" />
                   </div>
-                  <div>
-                    <h5 className="text-xs font-bold text-amber-300">
-                      Insertar Código de Activación VIP
+
+                  {paymentMethodTab === 'paypal' && (
+                    <div className="bg-black/40 border border-white/10 rounded-xl p-3 space-y-2">
+                      <p className="text-[11px] text-[var(--text-muted)]">
+                        🔒 Pago directo y seguro en PayPal: la aplicación no te solicita datos bancarios.
+                      </p>
+                      <div className="space-y-1">
+                        <label className="block text-[10px] text-blue-200/90 font-semibold">
+                          Correo para recibir tu código por Zoho Mail (opcional si es el mismo de PayPal):
+                        </label>
+                        <input
+                          type="email"
+                          value={payPalDeliveryEmail}
+                          onChange={(e) => setPayPalDeliveryEmail(e.target.value)}
+                          placeholder="tucorreo@ejemplo.com"
+                          className="w-full bg-black/70 border border-blue-400/30 rounded-xl px-3 py-1.5 text-xs text-white focus:border-blue-400 focus:outline-none placeholder-white/30"
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  {/* 2 CASILLAS SEPARADAS OBLIGATORIAS */}
+                  <div className="p-3.5 rounded-2xl bg-black/50 border border-white/10 space-y-2.5 text-[11px]">
+                    <h5 className="font-bold text-xs text-amber-300 flex items-center gap-1.5">
+                      <FileText className="w-3.5 h-3.5" />
+                      <span>Casillas de Consentimiento Obligatorias:</span>
                     </h5>
-                    <p className="text-[10px] text-amber-200/80">
-                      Solo se activa el VIP cuando el código sea insertado por el usuario
-                    </p>
+
+                    {/* Casilla 1 */}
+                    <label className="flex items-start gap-2.5 cursor-pointer text-white/90 hover:text-white transition">
+                      <input
+                        type="checkbox"
+                        checked={acceptTermsAndRefund}
+                        onChange={(e) => setAcceptTermsAndRefund(e.target.checked)}
+                        className="mt-0.5 w-4 h-4 rounded border-gray-600 text-amber-500 focus:ring-amber-400 bg-black/80 shrink-0 cursor-pointer accent-amber-400"
+                      />
+                      <span className="leading-snug text-[11px]">
+                        <strong>Casilla 1:</strong> Acepto los{' '}
+                        <button
+                          type="button"
+                          onClick={() => onOpenLegalModal('terms')}
+                          className="text-pink-300 underline font-semibold hover:text-white"
+                        >
+                          Términos y Condiciones
+                        </button>
+                        {' '}y la{' '}
+                        <button
+                          type="button"
+                          onClick={() => onOpenLegalModal('refund')}
+                          className="text-amber-300 underline font-semibold hover:text-white"
+                        >
+                          Política de Reembolso
+                        </button>
+                        . Entiendo que las ventas de bienes digitales son definitivas y cancelables en PayPal en cualquier momento.
+                      </span>
+                    </label>
+
+                    {/* Casilla 2 */}
+                    <label className="flex items-start gap-2.5 cursor-pointer text-white/90 hover:text-white transition pt-1 border-t border-white/5">
+                      <input
+                        type="checkbox"
+                        checked={acceptPrivacy}
+                        onChange={(e) => setAcceptPrivacy(e.target.checked)}
+                        className="mt-0.5 w-4 h-4 rounded border-gray-600 text-amber-500 focus:ring-amber-400 bg-black/80 shrink-0 cursor-pointer accent-amber-400"
+                      />
+                      <span className="leading-snug text-[11px]">
+                        <strong>Casilla 2:</strong> Acepto la{' '}
+                        <button
+                          type="button"
+                          onClick={() => onOpenLegalModal('privacy')}
+                          className="text-pink-300 underline font-semibold hover:text-white"
+                        >
+                          Política de Privacidad
+                        </button>
+                        {' '}y autorizo el tratamiento de los datos mínimos necesarios para verificar mi pago por PayPal o Pago Móvil y activar mi acceso VIP.
+                      </span>
+                    </label>
                   </div>
+
+                  {/* PAGO SEGÚN MÉTODO SELECCIONADO */}
+                  {paymentMethodTab === 'paypal' ? (
+                    <div className="pt-1">
+                      <PayPalSubscriptionButton 
+                        onSuccess={handlePayPalApprove}
+                        onError={() => setErrorMessage('La ventana emergente de PayPal fue bloqueada por el navegador. Pulsa el botón azul «Iniciar 3 días gratis con PayPal» arriba para completar la suscripción.')}
+                        onCheckoutClick={() => {
+                          if (acceptTermsAndRefund || acceptPrivacy) {
+                            vipManager.saveConsentLog({
+                              consentType: 'vip_checkout_paypal',
+                              termsAccepted: acceptTermsAndRefund,
+                              privacyAccepted: acceptPrivacy,
+                              refundPolicyAccepted: acceptTermsAndRefund
+                            });
+                          }
+                        }}
+                      />
+                    </div>
+                  ) : (
+                    <PagoMovilPanel
+                      acceptTermsAndRefund={acceptTermsAndRefund}
+                      acceptPrivacy={acceptPrivacy}
+                      onValidateConsent={() => {
+                        if (!acceptTermsAndRefund || !acceptPrivacy) {
+                          setErrorMessage('Debes marcar ambas casillas legales arriba antes de reportar tu Pago Móvil.');
+                          return false;
+                        }
+                        setErrorMessage(null);
+                        return true;
+                      }}
+                    />
+                  )}
+                </form>
+
+                {/* SECCIÓN OBLIGATORIA: INSERTAR CÓDIGO DE ACTIVACIÓN VIP */}
+                <div className="pt-3 border-t border-amber-400/30 space-y-2.5 bg-gradient-to-br from-amber-950/40 via-black/80 to-black/90 p-4 rounded-2xl border border-amber-400/40 shadow-inner">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <div className="p-1.5 rounded-lg bg-amber-400/20 text-amber-300">
+                        <KeyRound className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <h5 className="text-xs font-bold text-amber-300">
+                          Insertar Código de Activación VIP
+                        </h5>
+                        <p className="text-[10px] text-amber-200/80">
+                          Solo se activa el VIP cuando el código sea insertado por el usuario
+                        </p>
+                      </div>
+                    </div>
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-300 font-bold border border-amber-400/30">
+                      Activación
+                    </span>
+                  </div>
+
+                  <p className="text-[11px] text-white/80 leading-relaxed">
+                    Por políticas de seguridad, el acceso a la membresía VIP se activa única y exclusivamente cuando ingresas tu código de activación. Tras suscribirte por PayPal, tu código de acceso te llegará a tu correo (o puedes ingresar tu ID de suscripción de PayPal). Si necesitas soporte manual, contáctanos en{' '}
+                    <a
+                      href="mailto:nekolover.online@nekolover.Online"
+                      className="text-amber-300 underline font-mono font-bold hover:text-white"
+                    >
+                      nekolover.online@nekolover.Online
+                    </a>.
+                  </p>
+
+                  {codeErrorMessage && (
+                    <div className="p-2.5 rounded-xl bg-red-950/70 border border-red-500/60 text-xs text-red-200 leading-snug">
+                      {codeErrorMessage}
+                    </div>
+                  )}
+
+                  <form onSubmit={handleActivateManualCode} className="flex flex-col sm:flex-row gap-2 pt-1">
+                    <input
+                      type="text"
+                      placeholder="Ingresa tu código de activación VIP"
+                      value={manualCode}
+                      onChange={(e) => {
+                        setManualCode(e.target.value);
+                        if (codeErrorMessage) setCodeErrorMessage(null);
+                      }}
+                      className="flex-1 bg-black/90 border border-amber-400/50 rounded-xl px-3.5 py-2 text-xs text-white font-mono focus:border-amber-400 focus:outline-none placeholder-white/30"
+                    />
+                    <button
+                      type="submit"
+                      disabled={isProcessing}
+                      className="px-4 py-2 bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 disabled:opacity-50 text-black text-xs font-extrabold rounded-xl shadow-[0_2px_12px_rgba(245,158,11,0.4)] active:scale-95 transition flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
+                    >
+                      <Crown className="w-3.5 h-3.5 fill-black" />
+                      <span>{isProcessing ? 'Verificando en Supabase...' : 'Activar Membresía VIP'}</span>
+                    </button>
+                  </form>
                 </div>
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-300 font-bold border border-amber-400/30">
-                  Activación
-                </span>
-              </div>
-
-              <p className="text-[11px] text-white/80 leading-relaxed">
-                Por políticas de seguridad, el acceso a la membresía VIP se activa única y exclusivamente cuando ingresas tu código de activación. Tras suscribirte por PayPal, tu código de acceso te llegará a tu correo (o puedes ingresar tu ID de suscripción de PayPal). Si necesitas soporte manual, contáctanos en{' '}
-                <a
-                  href="mailto:nekolover.online@nekolover.Online"
-                  className="text-amber-300 underline font-mono font-bold hover:text-white"
-                >
-                  nekolover.online@nekolover.Online
-                </a>.
-              </p>
-
-              {codeErrorMessage && (
-                <div className="p-2.5 rounded-xl bg-red-950/70 border border-red-500/60 text-xs text-red-200 leading-snug">
-                  {codeErrorMessage}
+              </>
+            ) : (
+              <div className="p-4 rounded-2xl bg-emerald-950/35 border border-emerald-500/40 text-center space-y-2.5">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-xs font-bold">
+                  <Check className="w-4 h-4 stroke-[3]" />
+                  <span>Suscripción Activa en Este Dispositivo</span>
                 </div>
-              )}
-
-              <form onSubmit={handleActivateManualCode} className="flex flex-col sm:flex-row gap-2 pt-1">
-                <input
-                  type="text"
-                  placeholder="Ingresa tu código de activación VIP"
-                  value={manualCode}
-                  onChange={(e) => {
-                    setManualCode(e.target.value);
-                    if (codeErrorMessage) setCodeErrorMessage(null);
-                  }}
-                  className="flex-1 bg-black/90 border border-amber-400/50 rounded-xl px-3.5 py-2 text-xs text-white font-mono focus:border-amber-400 focus:outline-none placeholder-white/30"
-                />
+                <p className="text-xs text-white/80 leading-relaxed">
+                  Método: <strong>{subscription.paymentMethod}</strong>
+                  {subscription.expiresAt && (
+                    <>
+                      <br />
+                      Válido hasta:{' '}
+                      <strong>
+                        {new Date(subscription.expiresAt).toLocaleDateString('es-ES', {
+                          day: 'numeric',
+                          month: 'long',
+                          year: 'numeric'
+                        })}
+                      </strong>
+                    </>
+                  )}
+                </p>
                 <button
-                  type="submit"
-                  disabled={isProcessing}
-                  className="px-4 py-2 bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 disabled:opacity-50 text-black text-xs font-extrabold rounded-xl shadow-[0_2px_12px_rgba(245,158,11,0.4)] active:scale-95 transition flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
+                  type="button"
+                  onClick={onBack}
+                  className="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-pink-500 text-black font-bold text-xs shadow-md hover:brightness-110 transition cursor-pointer"
                 >
-                  <Crown className="w-3.5 h-3.5 fill-black" />
-                  <span>{isProcessing ? 'Verificando en Supabase...' : 'Activar Membresía VIP'}</span>
+                  Volver a mi Biblioteca ✨
                 </button>
-              </form>
-            </div>
+              </div>
+            )}
           </div>
         </div>
       </div>

@@ -2,9 +2,11 @@ export type BookCategory = 'all' | 'reading' | 'unread' | 'completed' | 'abandon
 
 export type BookType = 'demo' | 'pdf' | 'epub' | 'text';
 
-export type ShelfStyle = 'wood-gothic' | 'wood-oak' | 'digital-neon' | 'digital-cyber' | 'minimal-oled';
+export type ShelfStyle = 'kawaii-bat' | 'fantasy-gold' | 'dark-gothic' | 'wood-oak' | 'digital-neon';
 
-export type ShelfViewMode = 'covers' | 'spines' | 'stacks';
+export type ShelfViewMode = 'mixed' | 'covers' | 'spines' | 'stacks';
+
+export type BookShelfOrientation = 'spine' | 'flat' | 'cover';
 
 export interface Book {
   id: string;
@@ -178,34 +180,39 @@ export type ShelfBookendId =
   | 'dark-dynamic';
 
 export type ShelfDecorPropId =
-  // Kawaii Cozy props
-  | 'kawaii-cloud-lamp'
-  | 'kawaii-tulips-vase'
-  | 'kawaii-retro-radio'
-  | 'kawaii-bunny-bear'
-  | 'kawaii-quote-frame'
-  | 'kawaii-moon-lamp'
-  | 'kawaii-sunshine-cafe'
-  // Fantasía Celestial props
-  | 'fantasy-cat-lamp'
-  | 'fantasy-lantern'
-  | 'fantasy-cottage'
-  | 'fantasy-ghost-frame'
-  | 'fantasy-black-cat'
-  | 'fantasy-moon-potion'
-  | 'fantasy-arch-nook'
-  | 'fantasy-reading-knight'
-  | 'fantasy-reading-dragon'
-  // Dark Romance & Gótico props
-  | 'dark-masquerade-mask'
-  | 'dark-crimson-roses'
-  | 'dark-skull-coffin'
-  | 'dark-crescent-moon'
-  | 'dark-noir-frame'
-  | 'dark-candles'
-  | 'dark-skull-portal'
-  | 'dark-dagger-roses'
-  | 'dark-manor-nook';
+  // Kawaii props (10)
+  | 'kawaii-eye-left'
+  | 'kawaii-eye-right'
+  | 'kawaii-twin-hearts'
+  | 'kawaii-bunny-couple'
+  | 'kawaii-rose-vase'
+  | 'kawaii-pink-rose'
+  | 'kawaii-twin-daisies'
+  | 'kawaii-rosebuds'
+  | 'kawaii-pink-flower'
+  | 'kawaii-pink-bow'
+  // Fantasía props (14)
+  | 'fantasy-dragon-blue'
+  | 'fantasy-dragon-purple'
+  | 'fantasy-dragon-orb'
+  | 'fantasy-castle'
+  | 'fantasy-elf-queen'
+  | 'fantasy-elf-archer'
+  | 'fantasy-crown-blue'
+  | 'fantasy-crown-purple'
+  | 'fantasy-sword-ice'
+  | 'fantasy-sword-rose'
+  | 'fantasy-witch-cat'
+  | 'fantasy-witch-cauldron'
+  | 'fantasy-fairy-blue'
+  | 'fantasy-fairy-pink'
+  // Dark Romance props (6)
+  | 'dark-bloody-knife'
+  | 'dark-bloody-skull'
+  | 'dark-broken-heart'
+  | 'dark-bloody-dagger'
+  | 'dark-masked-stalker'
+  | 'dark-black-widow';
 
 export interface ShelfDecorConfig {
   theme: ShelfDecorTheme;

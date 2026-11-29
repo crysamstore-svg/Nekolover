@@ -16,7 +16,7 @@ import { vipManager } from './utils/vipManager';
 import { BookmarksDrawer } from './components/BookmarksDrawer';
 import type { HeaderButtonsConfig } from './components/SettingsView';
 import { DEFAULT_SHELF_BG } from './components/ShelfBackgroundModal';
-import { DEFAULT_SHELF_DECOR, isValidShelfBookend, isValidShelfDecorProp } from './data/shelfDecorCatalog';
+import { DEFAULT_SHELF_DECOR, isValidShelfBookend, normalizeShelfDecorPropId } from './data/shelfDecorCatalog';
 import type { LegalTab } from './components/LegalModal';
 import { CookieConsentBanner } from './components/CookieConsentBanner';
 import {
@@ -152,11 +152,20 @@ export default function App() {
   });
 
   const [shelfStyle, setShelfStyle] = useState<ShelfStyle>(() => {
-    return (localStorage.getItem('nl_shelf_style') as ShelfStyle) || 'wood-gothic';
+    const validStyles: ShelfStyle[] = ['kawaii-bat', 'fantasy-gold', 'dark-gothic', 'wood-oak', 'digital-neon'];
+    if (!localStorage.getItem('nl_shelf_style_bat_v1')) {
+      localStorage.setItem('nl_shelf_style_bat_v1', '1');
+      localStorage.setItem('nl_shelf_style', 'kawaii-bat');
+      return 'kawaii-bat';
+    }
+    const saved = localStorage.getItem('nl_shelf_style') as ShelfStyle;
+    return validStyles.includes(saved) ? saved : 'kawaii-bat';
   });
 
   const [viewMode, setViewMode] = useState<ShelfViewMode>(() => {
-    return (localStorage.getItem('nl_shelf_view_mode') as ShelfViewMode) || 'covers';
+    const validModes: ShelfViewMode[] = ['mixed', 'covers', 'spines', 'stacks'];
+    const saved = localStorage.getItem('nl_shelf_view_mode') as ShelfViewMode;
+    return validModes.includes(saved) ? saved : 'mixed';
   });
 
   // Custom Shelf Background Texture / Photo Config
@@ -197,8 +206,12 @@ export default function App() {
       ? (parsed.theme as ShelfDecorTheme)
       : 'kawaii';
     const enabledProps = Array.isArray(parsed.enabledProps)
-      ? parsed.enabledProps.filter((id): id is ShelfDecorConfig['enabledProps'][number] =>
-          typeof id === 'string' && isValidShelfDecorProp(id)
+      ? Array.from(
+          new Set(
+            parsed.enabledProps
+              .map((id) => (typeof id === 'string' ? normalizeShelfDecorPropId(id) : null))
+              .filter((id): id is ShelfDecorConfig['enabledProps'][number] => id !== null)
+          )
         )
       : DEFAULT_SHELF_DECOR.enabledProps;
     const bookend =
@@ -207,7 +220,7 @@ export default function App() {
         : DEFAULT_SHELF_DECOR.bookend;
     return {
       theme,
-      enabledProps,
+      enabledProps: enabledProps.length > 0 || theme === 'none' ? enabledProps : DEFAULT_SHELF_DECOR.enabledProps,
       bookend,
       ledGlow: typeof parsed.ledGlow === 'boolean' ? parsed.ledGlow : true,
       hangingVines: typeof parsed.hangingVines === 'boolean' ? parsed.hangingVines : true,
@@ -215,9 +228,27 @@ export default function App() {
   });
 
   const handleUpdateShelfDecorConfig = (cfg: ShelfDecorConfig) => {
-    setShelfDecorConfig(cfg);
+    const validThemes: ShelfDecorTheme[] = ['none', 'kawaii', 'dark', 'fantasy'];
+    const theme: ShelfDecorTheme = validThemes.includes(cfg.theme) ? cfg.theme : 'kawaii';
+    const normalizedProps = Array.isArray(cfg.enabledProps)
+      ? Array.from(
+          new Set(
+            cfg.enabledProps
+              .map((id) => (typeof id === 'string' ? normalizeShelfDecorPropId(id) : null))
+              .filter((id): id is ShelfDecorConfig['enabledProps'][number] => id !== null)
+          )
+        )
+      : [];
+    const sanitizedCfg: ShelfDecorConfig = {
+      theme,
+      enabledProps: normalizedProps,
+      bookend: typeof cfg.bookend === 'string' && isValidShelfBookend(cfg.bookend) ? cfg.bookend : 'none',
+      ledGlow: typeof cfg.ledGlow === 'boolean' ? cfg.ledGlow : true,
+      hangingVines: typeof cfg.hangingVines === 'boolean' ? cfg.hangingVines : true,
+    };
+    setShelfDecorConfig(sanitizedCfg);
     try {
-      localStorage.setItem('nl_shelf_decor_v1', JSON.stringify(cfg));
+      localStorage.setItem('nl_shelf_decor_v1', JSON.stringify(sanitizedCfg));
     } catch (e) {
       console.warn('Error saving shelf decor config:', e);
     }
@@ -1332,12 +1363,20 @@ export default function App() {
           localStorage.setItem('nl_font_size', String(p.fontSize));
         }
         if (typeof p.shelfStyle === 'string') {
-          setShelfStyle(p.shelfStyle as ShelfStyle);
-          localStorage.setItem('nl_shelf_style', p.shelfStyle);
+          const validStyles: ShelfStyle[] = ['kawaii-bat', 'fantasy-gold', 'dark-gothic', 'wood-oak', 'digital-neon'];
+          const nextStyle: ShelfStyle = validStyles.includes(p.shelfStyle as ShelfStyle)
+            ? (p.shelfStyle as ShelfStyle)
+            : 'kawaii-bat';
+          setShelfStyle(nextStyle);
+          localStorage.setItem('nl_shelf_style', nextStyle);
         }
         if (typeof p.viewMode === 'string') {
-          setViewMode(p.viewMode as ShelfViewMode);
-          localStorage.setItem('nl_shelf_view_mode', p.viewMode);
+          const validModes: ShelfViewMode[] = ['mixed', 'covers', 'spines', 'stacks'];
+          const nextMode: ShelfViewMode = validModes.includes(p.viewMode as ShelfViewMode)
+            ? (p.viewMode as ShelfViewMode)
+            : 'mixed';
+          setViewMode(nextMode);
+          localStorage.setItem('nl_shelf_view_mode', nextMode);
         }
         if (isPlainRecord(p.headerConfig)) {
           setHeaderConfig((prev) => {

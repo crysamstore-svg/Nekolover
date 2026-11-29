@@ -237,10 +237,15 @@ class VipManager {
         const matchedCode = supRes.matchedCode || cleanCode;
         const now = Date.now();
         const thirtyDays = 30 * 24 * 60 * 60 * 1000;
+        const maxFutureMs = 395 * 24 * 60 * 60 * 1000;
+        const resolvedExpiresAt =
+          supRes.expiresAt && supRes.expiresAt > now
+            ? Math.min(supRes.expiresAt, now + maxFutureMs)
+            : now + thirtyDays;
         const subData = this.persistVerifiedSubscription({
           isVip: true,
           subscribedAt: now,
-          expiresAt: now + thirtyDays,
+          expiresAt: resolvedExpiresAt,
           planName: 'Suscripción Mensual VIP ($2 USD/mes)',
           paymentMethod: `Supabase [${matchedCode}]`,
           autoRenew: true,

@@ -9,7 +9,7 @@ import {
   CheckCircle2,
   ShieldCheck
 } from 'lucide-react';
-import { registrarPagoMovilEnSupabase } from '../utils/supabase';
+import { registrarPagoMovilEnSupabase, notificarPagoMovilZoho } from '../utils/supabase';
 import { vipManager } from '../utils/vipManager';
 
 const PAGO_MOVIL_ACCOUNT = {
@@ -152,6 +152,10 @@ export const PagoMovilPanel: React.FC<PagoMovilPanelProps> = ({
       if (!res.success) {
         setFormError(res.message);
         return;
+      }
+
+      if (res.savedToSupabase && res.reportId) {
+        void notificarPagoMovilZoho(res.reportId);
       }
 
       setSubmittedReceipt({

@@ -224,7 +224,7 @@ export const LegalModal: React.FC<LegalModalProps> = ({
                   Almacenamiento Local de tus Lecturas
                 </h4>
                 <p className="text-[11px] text-white/80 leading-relaxed">
-                  Todos tus libros (PDF/EPUB/TXT), pistas musicales, notas, subrayados y stickers permanecen dentro de <code className="text-pink-300">IndexedDB</code> y <code className="text-pink-300">LocalStorage</code> en tu dispositivo. Al estar conectado, las búsquedas automáticas de portada/sinopsis solo consultan título o autor en APIs públicas bibliográficas.
+                  Todos tus libros (PDF/EPUB/TXT), portadas, sinopsis, pistas musicales, notas, subrayados y stickers se extraen y permanecen localmente dentro de <code className="text-pink-300">IndexedDB</code> y <code className="text-pink-300">LocalStorage</code> en tu dispositivo. La conexión a Supabase se utiliza únicamente para verificar tu código VIP, registrar reportes de Pago Móvil y guardar tu registro técnico de consentimiento.
                 </p>
               </div>
 
