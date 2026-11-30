@@ -8,9 +8,11 @@ import {
   Download, 
   Plus, 
   BookOpen,
-  Highlighter
+  Highlighter,
+  Bookmark
 } from 'lucide-react';
-import { Book, HighlightColor, Quote, TextHighlight } from '../types';
+import { Book, HighlightColor, Quote, SavedBookmarkDesign, TextHighlight } from '../types';
+import { BookmarkModal, BookmarkPayload } from './BookmarkModal';
 
 interface QuotesVaultProps {
   quotes: Quote[];
@@ -19,6 +21,7 @@ interface QuotesVaultProps {
   onOpenAddQuote: (defaultText?: string) => void;
   onDeleteQuote: (id: string) => void;
   onDeleteHighlight?: (pageKey: string, id: string) => void;
+  onSaveBookmarkDesign?: (design: Omit<SavedBookmarkDesign, 'id' | 'createdAt'>) => void;
   isVip?: boolean;
   onOpenVipModal?: () => void;
 }
@@ -73,6 +76,7 @@ export const QuotesVault: React.FC<QuotesVaultProps> = ({
   onOpenAddQuote,
   onDeleteQuote,
   onDeleteHighlight,
+  onSaveBookmarkDesign,
   isVip,
   onOpenVipModal
 }) => {
@@ -80,6 +84,7 @@ export const QuotesVault: React.FC<QuotesVaultProps> = ({
   const [selectedEmotion, setSelectedEmotion] = useState<string>('all');
   const [activeSection, setActiveSection] = useState<'all' | 'quotes' | 'highlights'>('all');
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [activeBookmark, setActiveBookmark] = useState<BookmarkPayload | null>(null);
 
   const emotions = [
     'all',
@@ -89,6 +94,12 @@ export const QuotesVault: React.FC<QuotesVaultProps> = ({
     '🦇 Oscuro',
     '🥀 Melancolía'
   ];
+
+  const bookMap = useMemo(() => {
+    const map = new Map<string, Book>();
+    books.forEach((b) => map.set(b.id, b));
+    return map;
+  }, [books]);
 
   const bookTitleMap = useMemo(() => {
     const map = new Map<string, string>();
@@ -372,6 +383,23 @@ export const QuotesVault: React.FC<QuotesVaultProps> = ({
                         <span className="font-mono">{q.chapter}</span>
                         <div className="flex items-center space-x-1.5">
                           <button
+                            onClick={() =>
+                              setActiveBookmark({
+                                text: q.text,
+                                bookTitle: q.bookTitle,
+                                author: bookMap.get(q.bookId)?.author,
+                                referenceLabel: q.chapter,
+                                emotion: q.emotion,
+                                comment: q.comment
+                              })
+                            }
+                            className="px-2 py-1.5 rounded-lg border bg-black/40 border-[var(--border-color)] text-[var(--accent-pink)] hover:bg-[var(--accent-pink)]/15 hover:border-[var(--accent-pink)] transition flex items-center gap-1 font-semibold cursor-pointer"
+                            title="Ver y descargar en marcalibros"
+                          >
+                            <Bookmark className="w-3.5 h-3.5" />
+                            <span>Marcalibros</span>
+                          </button>
+                          <button
                             onClick={() => handleCopy(q)}
                             className={`p-1.5 rounded-lg border transition ${
                               isJustCopied
@@ -434,6 +462,21 @@ export const QuotesVault: React.FC<QuotesVaultProps> = ({
                         <span className="font-mono">Pág. {hl.page}</span>
                         <div className="flex items-center space-x-1.5">
                           <button
+                            onClick={() =>
+                              setActiveBookmark({
+                                text: hl.text,
+                                bookTitle,
+                                author: bookMap.get(hl.bookId)?.author,
+                                referenceLabel: `Pág. ${hl.page}`
+                              })
+                            }
+                            className="px-2 py-1.5 rounded-lg border bg-black/40 border-[var(--border-color)] text-[var(--accent-pink)] hover:bg-[var(--accent-pink)]/15 hover:border-[var(--accent-pink)] transition flex items-center gap-1 font-semibold cursor-pointer"
+                            title="Ver y descargar en marcalibros"
+                          >
+                            <Bookmark className="w-3.5 h-3.5" />
+                            <span>Marcalibros</span>
+                          </button>
+                          <button
                             onClick={() => onOpenAddQuote(hl.text)}
                             className="p-1.5 bg-black/40 border border-[var(--border-color)] hover:text-[var(--accent-pink)] hover:border-[var(--accent-pink)] rounded-lg transition"
                             title="Guardar como Cita en el Baúl"
@@ -470,6 +513,13 @@ export const QuotesVault: React.FC<QuotesVaultProps> = ({
           )}
         </div>
       )}
+
+      <BookmarkModal
+        isOpen={Boolean(activeBookmark)}
+        payload={activeBookmark}
+        onClose={() => setActiveBookmark(null)}
+        onSaveToReader={onSaveBookmarkDesign}
+      />
     </div>
   );
 };

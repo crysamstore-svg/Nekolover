@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react';
 import { Trash2, FolderSync, Loader2, UploadCloud, X } from 'lucide-react';
-import { Book, Quote, PageSticker, Bookmark, ThemeId, ReadingStatsData, TextHighlight, ReaderModeId, ShelfStyle, ShelfViewMode, ShelfBackgroundConfig, ShelfDecorConfig, ShelfDecorTheme, BookCollection, PageNote } from './types';
+import { Book, Quote, PageSticker, Bookmark, BookmarkStyleId, SavedBookmarkDesign, ThemeId, ReadingStatsData, TextHighlight, ReaderModeId, ShelfStyle, ShelfViewMode, ShelfBackgroundConfig, ShelfDecorConfig, ShelfDecorTheme, BookCollection, PageNote } from './types';
 import { 
   DEFAULT_BOOKS, 
   DEFAULT_QUOTES, 
@@ -98,6 +98,15 @@ export default function App() {
   const [bookmarks, setBookmarks] = useState<Bookmark[]>(() => {
     const saved = localStorage.getItem('nl_bookmarks');
     return safeJsonParse<Bookmark[]>(saved, [], (v): v is Bookmark[] => Array.isArray(v));
+  });
+
+  const [savedBookmarkDesigns, setSavedBookmarkDesigns] = useState<SavedBookmarkDesign[]>(() => {
+    const saved = localStorage.getItem('nl_saved_bookmark_designs');
+    return safeJsonParse<SavedBookmarkDesign[]>(
+      saved,
+      [],
+      (v): v is SavedBookmarkDesign[] => Array.isArray(v)
+    );
   });
 
   const [collections, setCollections] = useState<BookCollection[]>(() => {
@@ -377,6 +386,13 @@ export default function App() {
     localStorage.setItem('nl_bookmarks', JSON.stringify(bookmarks));
   }, [bookmarks]);
 
+  // Sync saved bookmark designs for Reader
+  useEffect(() => {
+    try {
+      localStorage.setItem('nl_saved_bookmark_designs', JSON.stringify(savedBookmarkDesigns));
+    } catch {}
+  }, [savedBookmarkDesigns]);
+
   // Sync collections
   useEffect(() => {
     try {
@@ -465,7 +481,29 @@ export default function App() {
   const syncCancelledRef = useRef(false);
   const [folderFallbackPrompt, setFolderFallbackPrompt] = useState<string | null>(null);
   const [linkedFolderHandle, setLinkedFolderHandle] = useState<any | null>(null);
+  const [linkedFolderNeedsPermission, setLinkedFolderNeedsPermission] = useState(false);
+  const [autoSyncFolderEnabled, setAutoSyncFolderEnabled] = useState<boolean>(() => {
+    const saved = localStorage.getItem('nl_auto_sync_folder');
+    return saved === null ? true : saved === 'true';
+  });
   const [isLinkedFolderModalOpen, setIsLinkedFolderModalOpen] = useState(false);
+
+  // Native Android APK Storage Auto-Sync Bridge (when packaged as Android app)
+  const nativeStorageApi =
+    typeof window !== 'undefined' ? (window as any).NekoAndroidStorage : undefined;
+  const nativeStorageAvailable =
+    Boolean(nativeStorageApi) && typeof nativeStorageApi.isAvailable === 'function' && Boolean(nativeStorageApi.isAvailable());
+  const [nativeStorageGranted, setNativeStorageGranted] = useState<boolean>(() => {
+    try {
+      return nativeStorageAvailable && typeof nativeStorageApi.hasStoragePermission === 'function'
+        ? Boolean(nativeStorageApi.hasStoragePermission())
+        : false;
+    } catch {
+      return false;
+    }
+  });
+  const [isNativeStorageModalOpen, setIsNativeStorageModalOpen] = useState(false);
+  const lastAutoSyncTimestampRef = useRef(0);
 
   const formatBookFileSize = (bytes: number): string => {
     if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
@@ -474,6 +512,8 @@ export default function App() {
 
   // Batch process files into bookshelf (Capacity up to 2000 books)
   const processBatchBooks = async (fileList: File[]) => {
+    setFolderFallbackPrompt(null);
+
     const validFiles = fileList.filter((f) => {
       const lower = f.name.toLowerCase();
       const mime = (f.type || '').toLowerCase();
@@ -483,13 +523,15 @@ export default function App() {
         lower.endsWith('.txt') ||
         lower.endsWith('.md') ||
         mime === 'application/pdf' ||
-        mime === 'application/epub+zip'
+        mime === 'application/epub+zip' ||
+        mime === 'text/plain' ||
+        mime === 'text/markdown'
       );
     });
 
     if (validFiles.length === 0) {
       setSyncState({ isSyncing: false, phase: 'scanning', current: 0, total: 0, currentFile: '' });
-      showToast('No se encontraron archivos de lectura (.epub, .pdf, .txt, .md).');
+      showToast('No se encontraron libros (.epub, .pdf, .txt, .md) en la selección.');
       return;
     }
 
@@ -537,223 +579,245 @@ export default function App() {
     });
 
     const newBooksToAdd: Book[] = [];
-    const hasEpub = filesToImport.some(
-      (f) => f.name.toLowerCase().endsWith('.epub') || (f.type || '').toLowerCase() === 'application/epub+zip'
-    );
-    const parseEpubMetaFn = hasEpub
-      ? (await import('./utils/epubParser')).parseEpubMetadataOnly
-      : null;
+    const committedBooks: Book[] = [];
+    let failedCount = 0;
 
-    for (let i = 0; i < filesToImport.length; i++) {
-      if (syncCancelledRef.current) {
-        break;
-      }
-      if (currentBooksSnapshot.length + newBooksToAdd.length >= MAX_BOOKS) {
-        showToast('⚠️ Se alcanzó el límite de 2000 libros.');
-        break;
-      }
+    try {
+      const hasEpub = filesToImport.some(
+        (f) => f.name.toLowerCase().endsWith('.epub') || (f.type || '').toLowerCase() === 'application/epub+zip'
+      );
+      const parseEpubMetaFn = hasEpub
+        ? (await import('./utils/epubParser')).parseEpubMetadataOnly
+        : null;
 
-      const file = filesToImport[i];
-      setSyncState({
-        isSyncing: true,
-        phase: 'importing',
-        current: i + 1,
-        total: filesToImport.length,
-        currentFile: file.name
-      });
-
-      // Yield briefly so the progress bar and Cancel button stay responsive during big batches
-      if (i > 0) {
-        await new Promise((r) => setTimeout(r, 0));
-      }
-
-      const bookId = `book-${Date.now()}-${i}-${Math.random().toString(36).substring(2, 6)}`;
-      const fileNameLower = file.name.toLowerCase();
-      const fileSizeStr = formatBookFileSize(file.size);
-      const isTextFile = fileNameLower.endsWith('.txt') || fileNameLower.endsWith('.md');
-      const maxAllowedSize = isTextFile ? MAX_TEXT_FILE_BYTES : MAX_BOOK_FILE_BYTES;
-      if (file.size > maxAllowedSize) {
-        showToast(`⚠️ "${file.name}" supera el límite (${isTextFile ? '20 MB' : '100 MB'}).`);
-        continue;
-      }
-
-      const rawTitle = file.name.replace(/\.[^/.]+$/, '') || 'Libro sin título';
-      const smartEmoji = getSmartEmojiForTitle(rawTitle);
-      const gradient = getRandomGothicGradient(currentBooksSnapshot.length + i);
-      const isEpubFile =
-        fileNameLower.endsWith('.epub') || (file.type || '').toLowerCase() === 'application/epub+zip';
-      const isPdfFile =
-        fileNameLower.endsWith('.pdf') || (file.type || '').toLowerCase() === 'application/pdf';
-
-      // Case 1: EPUB (fast metadata-only scan; chapters parse lazily on open in Reader)
-      if (isEpubFile) {
-        let detectedTitle = rawTitle;
-        let detectedAuthor = 'Autor EPUB';
-        let detectedCover: string | undefined;
-        let detectedDescription: string | undefined;
-        let detectedGenres: string[] | undefined;
-        let detectedPublisher: string | undefined;
-        let detectedYear: string | undefined;
-        let detectedLang: string | undefined;
-        let estimatedPages = 1;
-
-        let savedOk = false;
-        try {
-          const arrayBuffer = await file.arrayBuffer();
-          await saveFileToDB(bookId, arrayBuffer);
-          savedOk = true;
-          if (parseEpubMetaFn) {
-            const parsed = await parseEpubMetaFn(arrayBuffer);
-            if (parsed.title) detectedTitle = parsed.title;
-            if (parsed.author) detectedAuthor = parsed.author;
-            if (parsed.description) detectedDescription = parsed.description;
-            if (parsed.genres) detectedGenres = parsed.genres;
-            if (parsed.publisher) detectedPublisher = parsed.publisher;
-            if (parsed.publishedYear) detectedYear = parsed.publishedYear;
-            if (parsed.language) detectedLang = parsed.language;
-            if (parsed.spineCount) estimatedPages = Math.max(1, parsed.spineCount);
-            if (parsed.coverImage) {
-              const compressed = await compressCoverImage(parsed.coverImage, 320);
-              if (compressed) detectedCover = compressed;
-            }
-          }
-        } catch {
-          if (!savedOk) {
-            try {
-              await saveFileToDB(bookId, file);
-              savedOk = true;
-            } catch {
-              savedOk = false;
-            }
-          }
+      for (let i = 0; i < filesToImport.length; i++) {
+        if (syncCancelledRef.current) {
+          break;
+        }
+        if (currentBooksSnapshot.length + committedBooks.length + newBooksToAdd.length >= MAX_BOOKS) {
+          showToast('⚠️ Se alcanzó el límite de 2000 libros.');
+          break;
         }
 
-        if (!savedOk) {
-          showToast(`⚠️ No se pudo guardar "${file.name}" en el almacenamiento local.`);
+        const file = filesToImport[i];
+        setSyncState({
+          isSyncing: true,
+          phase: 'importing',
+          current: i + 1,
+          total: filesToImport.length,
+          currentFile: file.name
+        });
+
+        if (i > 0) {
+          await new Promise((r) => setTimeout(r, 0));
+        }
+
+        const bookId = `book-${Date.now()}-${i}-${Math.random().toString(36).substring(2, 6)}`;
+        const fileNameLower = file.name.toLowerCase();
+        const fileMime = (file.type || '').toLowerCase();
+        const fileSizeStr = formatBookFileSize(file.size);
+        const isTextFile =
+          fileNameLower.endsWith('.txt') ||
+          fileNameLower.endsWith('.md') ||
+          fileMime === 'text/plain' ||
+          fileMime === 'text/markdown';
+        const maxAllowedSize = isTextFile ? MAX_TEXT_FILE_BYTES : MAX_BOOK_FILE_BYTES;
+        if (file.size > maxAllowedSize) {
+          failedCount += 1;
+          showToast(`⚠️ "${file.name}" supera el límite (${isTextFile ? '20 MB' : '100 MB'}).`);
           continue;
         }
 
-        newBooksToAdd.push({
-          id: bookId,
-          title: detectedTitle,
-          author: detectedAuthor,
-          category: 'unread',
-          favorite: false,
-          emoji: smartEmoji,
-          type: 'epub',
-          coverGradient: gradient,
-          coverImage: detectedCover,
-          description: detectedDescription,
-          genres: detectedGenres,
-          publisher: detectedPublisher,
-          publishedYear: detectedYear,
-          language: detectedLang,
-          metadataSource:
-            detectedCover || detectedDescription || detectedGenres ? 'epub' : undefined,
-          fileName: file.name,
-          fileSize: fileSizeStr,
-          currentPage: 1,
-          totalPages: estimatedPages,
-          progressPercent: 0,
-          addedAt: Date.now()
-        });
-        continue;
-      }
+        const rawTitle = file.name.replace(/\.[^/.]+$/, '') || 'Libro sin título';
+        const smartEmoji = getSmartEmojiForTitle(rawTitle);
+        const gradient = getRandomGothicGradient(currentBooksSnapshot.length + i);
+        const isEpubFile =
+          fileNameLower.endsWith('.epub') || fileMime === 'application/epub+zip';
+        const isPdfFile =
+          fileNameLower.endsWith('.pdf') || fileMime === 'application/pdf';
 
-      // Case 2: Plain Text / Markdown
-      if (!isPdfFile && (fileNameLower.endsWith('.txt') || fileNameLower.endsWith('.md'))) {
-        try {
-          const fullText = await file.text();
-          const pageSize = 1200;
-          const pageChunks: string[] = [];
-          for (let p = 0; p < fullText.length; p += pageSize) {
-            pageChunks.push(fullText.slice(p, p + pageSize));
+        // Case 1: EPUB
+        if (isEpubFile) {
+          let detectedTitle = rawTitle;
+          let detectedAuthor = 'Autor EPUB';
+          let detectedCover: string | undefined;
+          let detectedDescription: string | undefined;
+          let detectedGenres: string[] | undefined;
+          let detectedPublisher: string | undefined;
+          let detectedYear: string | undefined;
+          let detectedLang: string | undefined;
+          let estimatedPages = 1;
+
+          let savedOk = false;
+          try {
+            const arrayBuffer = await file.arrayBuffer();
+            await saveFileToDB(bookId, arrayBuffer);
+            savedOk = true;
+            if (parseEpubMetaFn) {
+              const parsed = await parseEpubMetaFn(arrayBuffer);
+              if (parsed.title) detectedTitle = parsed.title;
+              if (parsed.author) detectedAuthor = parsed.author;
+              if (parsed.description) detectedDescription = parsed.description;
+              if (parsed.genres) detectedGenres = parsed.genres;
+              if (parsed.publisher) detectedPublisher = parsed.publisher;
+              if (parsed.publishedYear) detectedYear = parsed.publishedYear;
+              if (parsed.language) detectedLang = parsed.language;
+              if (parsed.spineCount) estimatedPages = Math.max(1, parsed.spineCount);
+              if (parsed.coverImage) {
+                const compressed = await compressCoverImage(parsed.coverImage, 320);
+                if (compressed) detectedCover = compressed;
+              }
+            }
+          } catch {
+            if (!savedOk) {
+              try {
+                await saveFileToDB(bookId, file);
+                savedOk = true;
+              } catch {
+                savedOk = false;
+              }
+            }
           }
 
-          const txtDesc = extractTxtDescription(pageChunks);
+          if (!savedOk) {
+            failedCount += 1;
+            continue;
+          }
+
+          newBooksToAdd.push({
+            id: bookId,
+            title: detectedTitle,
+            author: detectedAuthor,
+            category: 'unread',
+            favorite: false,
+            emoji: smartEmoji,
+            type: 'epub',
+            coverGradient: gradient,
+            coverImage: detectedCover,
+            description: detectedDescription,
+            genres: detectedGenres,
+            publisher: detectedPublisher,
+            publishedYear: detectedYear,
+            language: detectedLang,
+            metadataSource:
+              detectedCover || detectedDescription || detectedGenres ? 'epub' : undefined,
+            fileName: file.name,
+            fileSize: fileSizeStr,
+            currentPage: 1,
+            totalPages: estimatedPages,
+            progressPercent: 0,
+            addedAt: Date.now()
+          });
+        } else if (!isPdfFile && isTextFile) {
+          // Case 2: Plain Text / Markdown
+          try {
+            const fullText = await file.text();
+            const pageSize = 1200;
+            const pageChunks: string[] = [];
+            for (let p = 0; p < fullText.length; p += pageSize) {
+              pageChunks.push(fullText.slice(p, p + pageSize));
+            }
+
+            const txtDesc = extractTxtDescription(pageChunks);
+
+            newBooksToAdd.push({
+              id: bookId,
+              title: rawTitle,
+              author: 'Archivo Local',
+              category: 'unread',
+              favorite: false,
+              emoji: smartEmoji,
+              type: 'text',
+              coverGradient: gradient,
+              content: pageChunks.length > 0 ? pageChunks : ['Documento sin texto legible.'],
+              description: txtDesc,
+              metadataSource: txtDesc ? 'text' : undefined,
+              fileName: file.name,
+              fileSize: fileSizeStr,
+              currentPage: 1,
+              totalPages: Math.max(1, pageChunks.length),
+              progressPercent: 0,
+              addedAt: Date.now()
+            });
+          } catch {
+            failedCount += 1;
+          }
+        } else {
+          // Case 3: PDF
+          let pdfSaved = false;
+          try {
+            const pdfBuffer = await file.arrayBuffer();
+            await saveFileToDB(bookId, pdfBuffer);
+            pdfSaved = true;
+          } catch {
+            try {
+              await saveFileToDB(bookId, file);
+              pdfSaved = true;
+            } catch {
+              pdfSaved = false;
+            }
+          }
+
+          if (!pdfSaved) {
+            failedCount += 1;
+            continue;
+          }
 
           newBooksToAdd.push({
             id: bookId,
             title: rawTitle,
-            author: 'Archivo Local',
+            author: 'Documento PDF',
             category: 'unread',
             favorite: false,
             emoji: smartEmoji,
-            type: 'text',
+            type: 'pdf',
             coverGradient: gradient,
-            content: pageChunks.length > 0 ? pageChunks : ['Documento sin texto legible.'],
-            description: txtDesc,
-            metadataSource: txtDesc ? 'text' : undefined,
             fileName: file.name,
             fileSize: fileSizeStr,
             currentPage: 1,
-            totalPages: Math.max(1, pageChunks.length),
+            totalPages: 1,
             progressPercent: 0,
             addedAt: Date.now()
           });
-        } catch {}
-        continue;
-      }
+        }
 
-      // Case 3: PDF (store ArrayBuffer bytes rather than volatile File handle)
-      let pdfSaved = false;
-      try {
-        const pdfBuffer = await file.arrayBuffer();
-        await saveFileToDB(bookId, pdfBuffer);
-        pdfSaved = true;
-      } catch {
-        try {
-          await saveFileToDB(bookId, file);
-          pdfSaved = true;
-        } catch {
-          pdfSaved = false;
+        // Flush incrementally every 10 books so large batches don't lose progress if interrupted
+        if (newBooksToAdd.length >= 10) {
+          const chunk = newBooksToAdd.splice(0, newBooksToAdd.length);
+          committedBooks.push(...chunk);
+          setBooks((prev) => [...chunk, ...prev].slice(0, MAX_BOOKS));
         }
       }
-
-      if (!pdfSaved) {
-        showToast(`⚠️ No se pudo guardar "${file.name}" en el almacenamiento local.`);
-        continue;
+    } finally {
+      if (newBooksToAdd.length > 0) {
+        committedBooks.push(...newBooksToAdd);
+        setBooks((prev) => [...newBooksToAdd, ...prev].slice(0, MAX_BOOKS));
       }
-
-      newBooksToAdd.push({
-        id: bookId,
-        title: rawTitle,
-        author: 'Documento PDF',
-        category: 'unread',
-        favorite: false,
-        emoji: smartEmoji,
-        type: 'pdf',
-        coverGradient: gradient,
-        fileName: file.name,
-        fileSize: fileSizeStr,
-        currentPage: 1,
-        totalPages: 1,
-        progressPercent: 0,
-        addedAt: Date.now()
-      });
+      setSyncState({ isSyncing: false, phase: 'scanning', current: 0, total: 0, currentFile: '' });
     }
 
     const wasCancelled = syncCancelledRef.current;
-    setSyncState({ isSyncing: false, phase: 'scanning', current: 0, total: 0, currentFile: '' });
-
-    if (newBooksToAdd.length > 0) {
-      setBooks((prev) => [...newBooksToAdd, ...prev].slice(0, MAX_BOOKS));
-    }
+    const totalAdded = committedBooks.length;
 
     if (wasCancelled) {
       showToast(
-        newBooksToAdd.length > 0
-          ? `⏹️ Sincronización detenida. Se guardaron ${newBooksToAdd.length} libro(s) procesados.`
+        totalAdded > 0
+          ? `⏹️ Sincronización detenida. Se guardaron ${totalAdded} libro(s) procesados.`
           : '⏹️ Sincronización cancelada.'
       );
-    } else if (skippedDuplicates > 0) {
-      showToast(`🐾 ¡Listo! ${newBooksToAdd.length} libro(s) nuevos añadidos (${skippedDuplicates} ya estaban en tu estantería).`);
+    } else if (totalAdded === 0 && failedCount > 0) {
+      showToast(`⚠️ No se pudieron leer ${failedCount} archivo(s) por permisos o almacenamiento.`);
+    } else if (skippedDuplicates > 0 || failedCount > 0) {
+      const parts = [`${totalAdded} libro(s) nuevos añadidos`];
+      if (skippedDuplicates > 0) parts.push(`${skippedDuplicates} ya estaban`);
+      if (failedCount > 0) parts.push(`${failedCount} con error`);
+      showToast(`🐾 ¡Listo! ${parts.join(', ')}.`);
     } else {
-      showToast(`🐾 ¡Sincronización completada! ${newBooksToAdd.length} libro(s) colocados automáticamente en tu estantería.`);
+      showToast(`🐾 ¡Sincronización completada! ${totalAdded} libro(s) colocados automáticamente en tu estantería.`);
     }
 
     // Extract cover & synopsis locally first, then enrich missing cover/synopsis from Internet if online
-    const booksToExtract = newBooksToAdd
+    const booksToExtract = committedBooks
       .filter((b) => b.type !== 'demo' && (!b.coverImage || !b.description))
       .slice(0, 15);
 
@@ -782,12 +846,6 @@ export default function App() {
         }
       })();
     }
-  };
-
-  // File Upload Handler (EPUB, PDF, TXT, MD)
-  const handleFileUpload = async (fileList: FileList) => {
-    const files = Array.from(fileList);
-    await processBatchBooks(files);
   };
 
   const processBatchBooksRef = useRef(processBatchBooks);
@@ -878,32 +936,36 @@ export default function App() {
       let pendingFileHandles: any[] = [];
       const childDirectories: any[] = [];
 
-      for await (const entry of handle.values()) {
-        if (!silent && syncCancelledRef.current) {
-          return;
-        }
-        scannedEntries += 1;
-        if (scannedEntries % SCAN_ENTRY_YIELD_INTERVAL === 0) {
-          await yieldToMain();
-        }
+      try {
+        for await (const entry of handle.values()) {
+          if (!silent && syncCancelledRef.current) {
+            return;
+          }
+          scannedEntries += 1;
+          if (scannedEntries % SCAN_ENTRY_YIELD_INTERVAL === 0) {
+            await yieldToMain();
+          }
 
-        const nameLower = String(entry.name || '').toLowerCase();
-        if (entry.kind === 'file') {
-          // Filter by extension BEFORE calling entry.getFile() so unrelated files don't stall scanning
-          if (isSupportedBookName(nameLower)) {
-            pendingFileHandles.push(entry);
-            if (pendingFileHandles.length >= FILE_HANDLE_BATCH_SIZE) {
-              const batch = pendingFileHandles;
-              pendingFileHandles = [];
-              yield* flushFileHandleBatch(batch);
-              await yieldToMain();
+          const nameLower = String(entry.name || '').toLowerCase();
+          if (entry.kind === 'file') {
+            if (isSupportedBookName(nameLower)) {
+              pendingFileHandles.push(entry);
+              if (pendingFileHandles.length >= FILE_HANDLE_BATCH_SIZE) {
+                const batch = pendingFileHandles;
+                pendingFileHandles = [];
+                yield* flushFileHandleBatch(batch);
+                await yieldToMain();
+              }
+            }
+          } else if (entry.kind === 'directory') {
+            if (!nameLower.startsWith('.') && !SKIP_DIRS.has(nameLower)) {
+              childDirectories.push(entry);
             }
           }
-        } else if (entry.kind === 'directory') {
-          if (!nameLower.startsWith('.') && !SKIP_DIRS.has(nameLower)) {
-            childDirectories.push(entry);
-          }
         }
+      } catch (err: any) {
+        // Re-throw top-level permission/missing errors so caller can prompt properly; skip inaccessible subfolders
+        if (depth === 0) throw err;
       }
 
       if (pendingFileHandles.length > 0 && (silent || !syncCancelledRef.current)) {
@@ -922,94 +984,284 @@ export default function App() {
       }
     }
 
-    for await (const file of readDirectoryRecursive(dirHandle, 0)) {
+    try {
+      for await (const file of readDirectoryRecursive(dirHandle, 0)) {
+        if (!silent && syncCancelledRef.current) {
+          break;
+        }
+        gatheredFiles.push(file);
+
+        if (
+          !silent &&
+          (gatheredFiles.length === 1 ||
+            gatheredFiles.length % UI_PROGRESS_BATCH_SIZE === 0 ||
+            gatheredFiles.length >= remainingSlots)
+        ) {
+          setSyncState({
+            isSyncing: true,
+            phase: 'scanning',
+            current: gatheredFiles.length,
+            total: 0,
+            currentFile: file.name
+          });
+          await yieldToMain();
+        }
+
+        if (gatheredFiles.length >= remainingSlots) {
+          break;
+        }
+      }
+
       if (!silent && syncCancelledRef.current) {
-        break;
-      }
-      gatheredFiles.push(file);
-
-      if (
-        !silent &&
-        (gatheredFiles.length === 1 ||
-          gatheredFiles.length % UI_PROGRESS_BATCH_SIZE === 0 ||
-          gatheredFiles.length >= remainingSlots)
-      ) {
-        setSyncState({
-          isSyncing: true,
-          phase: 'scanning',
-          current: gatheredFiles.length,
-          total: 0,
-          currentFile: file.name
-        });
-        await yieldToMain();
+        setSyncState({ isSyncing: false, phase: 'scanning', current: 0, total: 0, currentFile: '' });
+        showToast('⏹️ Escaneo de carpeta cancelado.');
+        return;
       }
 
-      if (gatheredFiles.length >= remainingSlots) {
-        break;
+      if (gatheredFiles.length === 0) {
+        if (!silent) {
+          setSyncState({ isSyncing: false, phase: 'scanning', current: 0, total: 0, currentFile: '' });
+          showToast('No se encontraron libros (.epub, .pdf, .txt, .md) en esa carpeta.');
+        }
+        return;
       }
-    }
 
-    if (!silent && syncCancelledRef.current) {
-      setSyncState({ isSyncing: false, phase: 'scanning', current: 0, total: 0, currentFile: '' });
-      showToast('⏹️ Escaneo de carpeta cancelado.');
-      return;
-    }
+      if (silent) {
+        const existingKeys = new Set(
+          latestBooksRef.current
+            .filter((b) => b.fileName)
+            .map((b) => `${b.fileName!.toLowerCase()}|${b.fileSize || ''}`)
+        );
+        const hasNewBooks = gatheredFiles.some(
+          (f) => !existingKeys.has(`${f.name.toLowerCase()}|${formatBookFileSize(f.size)}`)
+        );
+        if (!hasNewBooks) return;
+      }
 
-    if (gatheredFiles.length === 0) {
+      await processBatchBooks(gatheredFiles);
+    } catch (err: any) {
       if (!silent) {
         setSyncState({ isSyncing: false, phase: 'scanning', current: 0, total: 0, currentFile: '' });
-        showToast('No se encontraron libros (.epub, .pdf, .txt, .md) en la carpeta.');
       }
-      return;
+      throw err;
     }
-
-    if (silent) {
-      // Check if any file is actually new before disturbing the user with a modal
-      const existingKeys = new Set(
-        latestBooksRef.current
-          .filter((b) => b.fileName)
-          .map((b) => `${b.fileName!.toLowerCase()}|${b.fileSize || ''}`)
-      );
-      const hasNewBooks = gatheredFiles.some(
-        (f) => !existingKeys.has(`${f.name.toLowerCase()}|${formatBookFileSize(f.size)}`)
-      );
-      if (!hasNewBooks) return;
-    }
-
-    await processBatchBooks(gatheredFiles);
   };
 
   const syncFromDirectoryHandleRef = useRef(syncFromDirectoryHandle);
   syncFromDirectoryHandleRef.current = syncFromDirectoryHandle;
 
-  // Restore saved linked folder handle and auto-sync new books if browser permission persists
+  // Native Android APK: Scan & auto-import all PDF/EPUB/TXT/MD files from device storage
+  const syncFromNativeAndroidStorage = useCallback(
+    async (options: { silent?: boolean } = {}) => {
+      const { silent = false } = options;
+      const bridge = typeof window !== 'undefined' ? (window as any).NekoAndroidStorage : undefined;
+      if (!bridge || typeof bridge.scanBooks !== 'function') return;
+
+      const hasPerm = typeof bridge.hasStoragePermission === 'function' && Boolean(bridge.hasStoragePermission());
+      setNativeStorageGranted(hasPerm);
+      if (!hasPerm) {
+        if (!silent) setIsNativeStorageModalOpen(true);
+        return;
+      }
+
+      const MAX_BOOKS = 2000;
+      const remainingSlots = Math.max(0, MAX_BOOKS - latestBooksRef.current.length);
+      if (remainingSlots === 0) {
+        if (!silent) showToast('⚠️ Capacidad máxima alcanzada (2000 libros).');
+        return;
+      }
+
+      if (!silent) {
+        syncCancelledRef.current = false;
+        setSyncState({
+          isSyncing: true,
+          phase: 'scanning',
+          current: 0,
+          total: 0,
+          currentFile: 'Escaneando almacenamiento del dispositivo...'
+        });
+      }
+
+      try {
+        const rawJson = String(bridge.scanBooks() || '[]');
+        const scanned: Array<{ name: string; path: string; size: number; lastModified?: number }> = JSON.parse(rawJson);
+
+        const existingKeys = new Set(
+          latestBooksRef.current
+            .filter((b) => b.fileName)
+            .map((b) => `${b.fileName!.toLowerCase()}|${b.fileSize || ''}`)
+        );
+
+        const pendingItems = scanned
+          .filter((item) => {
+            if (!item?.name || !item?.path) return false;
+            const key = `${item.name.toLowerCase()}|${formatBookFileSize(Number(item.size) || 0)}`;
+            if (existingKeys.has(key)) return false;
+            existingKeys.add(key);
+            return true;
+          })
+          .slice(0, remainingSlots);
+
+        if (pendingItems.length === 0) {
+          if (!silent) {
+            setSyncState({ isSyncing: false, phase: 'scanning', current: 0, total: 0, currentFile: '' });
+            showToast(
+              scanned.length > 0
+                ? `📚 Todos tus ${scanned.length} documentos ya están en la estantería.`
+                : 'No se encontraron documentos (.pdf, .epub, .txt) en el almacenamiento.'
+            );
+          }
+          return;
+        }
+
+        const filesToImport: File[] = [];
+        for (let i = 0; i < pendingItems.length; i++) {
+          if (!silent && syncCancelledRef.current) break;
+          const entry = pendingItems[i];
+          if (!silent) {
+            setSyncState({
+              isSyncing: true,
+              phase: 'scanning',
+              current: i + 1,
+              total: pendingItems.length,
+              currentFile: entry.name
+            });
+          }
+          try {
+            const resp = await fetch(`https://neko-local.book/file?path=${encodeURIComponent(entry.path)}`);
+            if (!resp.ok) continue;
+            const blob = await resp.blob();
+            const lower = entry.name.toLowerCase();
+            const mime = lower.endsWith('.pdf')
+              ? 'application/pdf'
+              : lower.endsWith('.epub')
+                ? 'application/epub+zip'
+                : 'text/plain';
+            filesToImport.push(
+              new File([blob], entry.name, {
+                type: mime,
+                lastModified: entry.lastModified || Date.now()
+              })
+            );
+          } catch {
+            // Skip unreadable entry and continue syncing remaining books
+          }
+        }
+
+        if (filesToImport.length > 0) {
+          await processBatchBooksRef.current(filesToImport);
+        } else if (!silent) {
+          setSyncState({ isSyncing: false, phase: 'scanning', current: 0, total: 0, currentFile: '' });
+        }
+      } catch {
+        if (!silent) {
+          setSyncState({ isSyncing: false, phase: 'scanning', current: 0, total: 0, currentFile: '' });
+          showToast('⚠️ No se pudo completar el escaneo del almacenamiento.');
+        }
+      }
+    },
+    [showToast]
+  );
+
+  const syncFromNativeAndroidStorageRef = useRef(syncFromNativeAndroidStorage);
+  syncFromNativeAndroidStorageRef.current = syncFromNativeAndroidStorage;
+
+  // Listen for native Android storage permission grant & auto-scan on startup/resume
+  useEffect(() => {
+    if (!nativeStorageAvailable) return;
+
+    const handlePermissionEvent = (ev: Event) => {
+      const granted = Boolean((ev as CustomEvent)?.detail?.granted);
+      setNativeStorageGranted(granted);
+      setIsNativeStorageModalOpen(false);
+      if (granted) {
+        showToast('✅ Permiso concedido. Buscando todos tus PDF y EPUB...');
+        void syncFromNativeAndroidStorageRef.current({ silent: false });
+      } else {
+        showToast('⚠️ Sin permiso de almacenamiento no se pueden escanear automáticamente.');
+      }
+    };
+
+    window.addEventListener('neko-android-storage-permission', handlePermissionEvent);
+
+    if (autoSyncFolderEnabled && nativeStorageGranted) {
+      const timer = window.setTimeout(() => {
+        lastAutoSyncTimestampRef.current = Date.now();
+        void syncFromNativeAndroidStorageRef.current({ silent: true });
+      }, 900);
+      return () => {
+        window.clearTimeout(timer);
+        window.removeEventListener('neko-android-storage-permission', handlePermissionEvent);
+      };
+    }
+
+    return () => {
+      window.removeEventListener('neko-android-storage-permission', handlePermissionEvent);
+    };
+  }, [nativeStorageAvailable, nativeStorageGranted, autoSyncFolderEnabled, showToast]);
+
+  // Restore saved linked folder handle and auto-sync new books on startup & when returning to app
   useEffect(() => {
     if (typeof window === 'undefined' || !('showDirectoryPicker' in window)) return;
     let active = true;
+
+    const tryAutoSync = async (handle: any, delayMs = 0) => {
+      if (!active || !handle || !autoSyncFolderEnabled) return;
+      const now = Date.now();
+      if (now - lastAutoSyncTimestampRef.current < 15000) return;
+
+      try {
+        if (typeof handle.queryPermission === 'function') {
+          const perm = await handle.queryPermission({ mode: 'read' });
+          if (!active) return;
+          setLinkedFolderNeedsPermission(perm !== 'granted');
+          if (perm === 'granted') {
+            lastAutoSyncTimestampRef.current = Date.now();
+            window.setTimeout(() => {
+              if (active) {
+                void syncFromDirectoryHandleRef.current(handle, { silent: true }).catch((err: any) => {
+                  if (err?.name === 'NotFoundError') {
+                    setLinkedFolderHandle(null);
+                    setLinkedFolderNeedsPermission(false);
+                    void clearLinkedFolderHandle();
+                  }
+                });
+              }
+            }, delayMs);
+          }
+        }
+      } catch {}
+    };
 
     void (async () => {
       const savedHandle = await getLinkedFolderHandle();
       if (!active || !savedHandle) return;
       setLinkedFolderHandle(savedHandle);
-      try {
-        if (typeof savedHandle.queryPermission === 'function') {
-          const perm = await savedHandle.queryPermission({ mode: 'read' });
-          if (perm === 'granted' && active) {
-            // Wait briefly until IndexedDB book list finishes hydrating
-            window.setTimeout(() => {
-              if (active) {
-                void syncFromDirectoryHandleRef.current(savedHandle, { silent: true });
-              }
-            }, 900);
-          }
-        }
-      } catch {}
+      await tryAutoSync(savedHandle, 900);
     })();
+
+    const handleResumeSync = () => {
+      if (document.visibilityState === 'hidden') return;
+      if (linkedFolderHandle && autoSyncFolderEnabled) {
+        void tryAutoSync(linkedFolderHandle, 250);
+      } else if (nativeStorageAvailable && nativeStorageGranted && autoSyncFolderEnabled) {
+        const now = Date.now();
+        if (now - lastAutoSyncTimestampRef.current >= 15000) {
+          lastAutoSyncTimestampRef.current = now;
+          void syncFromNativeAndroidStorageRef.current({ silent: true });
+        }
+      }
+    };
+
+    window.addEventListener('focus', handleResumeSync);
+    document.addEventListener('visibilitychange', handleResumeSync);
 
     return () => {
       active = false;
+      window.removeEventListener('focus', handleResumeSync);
+      document.removeEventListener('visibilitychange', handleResumeSync);
     };
-  }, []);
+  }, [linkedFolderHandle, autoSyncFolderEnabled, nativeStorageAvailable, nativeStorageGranted]);
 
   const handlePickAndLinkFolder = async () => {
     try {
@@ -1018,6 +1270,7 @@ export default function App() {
         mode: 'read'
       });
       setLinkedFolderHandle(dirHandle);
+      setLinkedFolderNeedsPermission(false);
       await saveLinkedFolderHandle(dirHandle);
       await syncFromDirectoryHandle(dirHandle, { silent: false });
     } catch (err: any) {
@@ -1025,9 +1278,12 @@ export default function App() {
       if (err?.name === 'AbortError') {
         return;
       }
-      // Chrome/Edge blocks system folders (Downloads/Documents root) with SecurityError AFTER user gesture expires
+      const isSecurityOrIframe =
+        err?.name === 'SecurityError' || err?.name === 'NotAllowedError';
       setFolderFallbackPrompt(
-        'Tu navegador bloqueó el acceso directo a esa carpeta del sistema (como Descargas o Documentos). Usa una de estas dos opciones:'
+        isSecurityOrIframe
+          ? 'El navegador bloqueó el acceso directo a esa carpeta raíz del sistema (como Descargas o Documentos). Crea una subcarpeta como "Descargas/MisLibros" para auto-sincronizarla o selecciona varios libros directamente:'
+          : 'No se pudo leer esa carpeta automáticamente. Selecciona varios libros a la vez o arrastra tu carpeta aquí:'
       );
     }
   };
@@ -1042,13 +1298,26 @@ export default function App() {
           perm = await linkedFolderHandle.requestPermission({ mode: 'read' });
         }
         if (perm !== 'granted') {
+          setLinkedFolderNeedsPermission(true);
           showToast('⚠️ Se necesita permiso de lectura para sincronizar esa carpeta.');
           return;
         }
       }
+      setLinkedFolderNeedsPermission(false);
+      lastAutoSyncTimestampRef.current = Date.now();
       await syncFromDirectoryHandle(linkedFolderHandle, { silent: false });
-    } catch {
-      showToast('⚠️ No se pudo acceder a la carpeta vinculada. Selecciónala de nuevo.');
+    } catch (err: any) {
+      setSyncState({ isSyncing: false, phase: 'scanning', current: 0, total: 0, currentFile: '' });
+      if (err?.name === 'NotFoundError') {
+        setLinkedFolderHandle(null);
+        setLinkedFolderNeedsPermission(false);
+        void clearLinkedFolderHandle();
+        showToast('⚠️ Esa carpeta ya no existe o se movió. Selecciónala de nuevo.');
+      } else {
+        setFolderFallbackPrompt(
+          'No se pudo acceder a la carpeta vinculada por permisos del navegador. Puedes seleccionar tus libros directamente:'
+        );
+      }
     }
   };
 
@@ -1128,9 +1397,15 @@ export default function App() {
   };
 
   // Internal Storage Directory Sync (Supports 2000 books automatic scanning on desktop, iframe & Android PWA)
+  const isMobileSyncEnv =
+    typeof navigator !== 'undefined' && /android|iphone|ipad|ipod/i.test(navigator.userAgent);
+
   const handleSyncInternalStorage = async () => {
-    const isAndroidDevice =
-      typeof navigator !== 'undefined' && /android/i.test(navigator.userAgent);
+    if (nativeStorageAvailable) {
+      setIsNativeStorageModalOpen(true);
+      return;
+    }
+
     const inIframe = isRunningInIframe();
 
     if ('showDirectoryPicker' in window && !inIframe) {
@@ -1144,35 +1419,57 @@ export default function App() {
 
     if (inIframe) {
       setFolderFallbackPrompt(
-        'En esta vista integrada el navegador restringe el acceso automático de carpetas. Puedes elegir tu carpeta, seleccionar varios libros de golpe o arrastrar y soltar tu carpeta aquí.'
+        'En esta vista previa el navegador restringe el acceso automático a carpetas. Puedes seleccionar varios libros de golpe o arrastrar tu carpeta desde el explorador:'
       );
       return;
     }
 
-    if (isAndroidDevice) {
+    if (isMobileSyncEnv) {
       setFolderFallbackPrompt(
-        'En Android e instalada como app, el sistema permite seleccionar varios libros a la vez: entra en tu carpeta, mantén pulsado un archivo y toca "Seleccionar todo".'
+        'En navegador móvil Chrome/Safari el sistema no permite a páginas web escanear todo el almacenamiento automáticamente (solo la app Android APK tiene ese permiso global). Aquí puedes usar "Seleccionar Varios Libros" → entra a tu carpeta → mantén pulsado un libro → "Seleccionar todo" → Abrir.'
       );
       return;
     }
 
-    const input = document.getElementById('folder-sync-input') as HTMLInputElement;
-    if (input) {
-      input.click();
-    } else {
-      setFolderFallbackPrompt(
-        'Selecciona tu carpeta de libros, elige varios archivos a la vez o arrastra la carpeta aquí.'
-      );
-    }
+    setFolderFallbackPrompt(
+      'Elige tu carpeta de libros o selecciona varios archivos (.epub, .pdf, .txt) de una sola vez:'
+    );
   };
 
-  const handleFolderSyncChange = (fileList: FileList) => {
-    const filesArray = Array.from(fileList);
-    if (filesArray.length === 0) {
-      showToast('No se recibieron archivos de esa carpeta. Prueba "Seleccionar Varios Libros" o arrastra la carpeta.');
-      return;
+  const handlePickMultipleBooksFast = async () => {
+    const win = window as any;
+    const inIframe = isRunningInIframe();
+    if (!inIframe && typeof win.showOpenFilePicker === 'function') {
+      try {
+        const handles = await win.showOpenFilePicker({
+          multiple: true,
+          types: [
+            {
+              description: 'Libros (.epub, .pdf, .txt, .md)',
+              accept: {
+                'application/epub+zip': ['.epub'],
+                'application/pdf': ['.pdf'],
+                'text/plain': ['.txt', '.md']
+              }
+            }
+          ]
+        });
+        const files: File[] = [];
+        for (const h of handles) {
+          try {
+            files.push(await h.getFile());
+          } catch {}
+        }
+        if (files.length > 0) {
+          await processBatchBooks(files);
+        }
+        return;
+      } catch (err: any) {
+        if (err?.name === 'AbortError') return;
+      }
     }
-    void processBatchBooks(filesArray);
+    const input = document.getElementById('global-file-input') as HTMLInputElement | null;
+    input?.click();
   };
 
   const handleReorderBooks = (newBooks: Book[]) => {
@@ -1378,6 +1675,7 @@ export default function App() {
         quotes,
         highlights,
         bookmarks,
+        savedBookmarkDesigns,
         stickers,
         pageNotes,
         readingStats,
@@ -1434,6 +1732,7 @@ export default function App() {
     quotes,
     highlights,
     bookmarks,
+    savedBookmarkDesigns,
     stickers,
     pageNotes,
     readingStats,
@@ -1466,6 +1765,7 @@ export default function App() {
       if (Array.isArray(parsed.quotes)) setQuotes(parsed.quotes);
       if (isPlainRecord(parsed.highlights)) setHighlights(parsed.highlights);
       if (Array.isArray(parsed.bookmarks)) setBookmarks(parsed.bookmarks);
+      if (Array.isArray(parsed.savedBookmarkDesigns)) setSavedBookmarkDesigns(parsed.savedBookmarkDesigns);
       if (isPlainRecord(parsed.stickers)) setStickers(parsed.stickers);
       if (isPlainRecord(parsed.pageNotes)) setPageNotes(parsed.pageNotes);
       if (isPlainRecord(parsed.readingStats) && isPlainRecord(parsed.readingStats.dailyRecords) && Array.isArray(parsed.readingStats.sessions)) {
@@ -1568,24 +1868,75 @@ export default function App() {
     }
   }, [showToast]);
 
-  // Toggle Bookmark for current page
-  const handleToggleBookmark = (page: number) => {
-    if (!activeBook) return;
-    const exists = bookmarks.find((bm) => bm.bookId === activeBook.id && bm.page === page);
+  // Save a custom created bookmark design for use inside Reader
+  const handleSaveBookmarkDesign = useCallback((design: Omit<SavedBookmarkDesign, 'id' | 'createdAt'>) => {
+    const newDesign: SavedBookmarkDesign = {
+      ...design,
+      id: `bmd-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      createdAt: Date.now()
+    };
+    setSavedBookmarkDesigns((prev) => [newDesign, ...prev]);
+    showToast('🔖 Marcalibros guardado en tus diseños del lector.');
+  }, [showToast]);
 
-    if (exists) {
-      setBookmarks((prev) => prev.filter((bm) => bm.id !== exists.id));
-      showToast(`Marcador de la página ${page} removido.`);
-    } else {
+  // Place or update a visual Bookmark for current page
+  const handlePlaceBookmark = useCallback((
+    page: number,
+    options?: {
+      styleId?: BookmarkStyleId;
+      customDesignId?: string;
+      quoteText?: string;
+      label?: string;
+    }
+  ) => {
+    if (!activeBook) return;
+    setBookmarks((prev) => {
+      const existing = prev.find((bm) => bm.bookId === activeBook.id && bm.page === page);
+      if (existing) {
+        return prev.map((bm) =>
+          bm.id === existing.id
+            ? {
+                ...bm,
+                styleId: options?.styleId ?? bm.styleId,
+                customDesignId: options?.customDesignId,
+                quoteText: options?.quoteText,
+                label: options?.label ?? bm.label
+              }
+            : bm
+        );
+      }
       const newBm: Bookmark = {
         id: `bm-${Date.now()}`,
         bookId: activeBook.id,
         bookTitle: activeBook.title,
         page,
+        styleId: options?.styleId,
+        customDesignId: options?.customDesignId,
+        quoteText: options?.quoteText,
+        label: options?.label,
         createdAt: Date.now()
       };
-      setBookmarks((prev) => [newBm, ...prev]);
-      showToast(`🔖 Marcador guardado en la página ${page}`);
+      return [newBm, ...prev];
+    });
+    showToast(`🔖 Marcalibros colocado en la página ${page}`);
+  }, [activeBook, showToast]);
+
+  // Remove bookmark from a page
+  const handleRemoveBookmark = useCallback((page: number) => {
+    if (!activeBook) return;
+    setBookmarks((prev) => prev.filter((bm) => !(bm.bookId === activeBook.id && bm.page === page)));
+    showToast(`Marcalibros de la página ${page} quitado.`);
+  }, [activeBook, showToast]);
+
+  // Toggle Bookmark for current page (fallback compatibility)
+  const handleToggleBookmark = (page: number) => {
+    if (!activeBook) return;
+    const exists = bookmarks.find((bm) => bm.bookId === activeBook.id && bm.page === page);
+
+    if (exists) {
+      handleRemoveBookmark(page);
+    } else {
+      handlePlaceBookmark(page);
     }
   };
 
@@ -1668,8 +2019,11 @@ export default function App() {
         multiple
         className="sr-only"
         onChange={(e) => {
-          if (e.target.files) handleFileUpload(e.target.files);
+          const picked = e.target.files ? Array.from(e.target.files) : [];
           e.target.value = '';
+          if (picked.length > 0) {
+            void processBatchBooks(picked);
+          }
         }}
       />
 
@@ -1684,8 +2038,13 @@ export default function App() {
         multiple
         className="sr-only"
         onChange={(e) => {
-          if (e.target.files) handleFolderSyncChange(e.target.files);
+          const picked = e.target.files ? Array.from(e.target.files) : [];
           e.target.value = '';
+          if (picked.length === 0) {
+            showToast('No se detectaron libros en esa carpeta. Prueba "Seleccionar Varios Libros".');
+            return;
+          }
+          void processBatchBooks(picked);
         }}
       />
 
@@ -1776,27 +2135,30 @@ export default function App() {
             </div>
 
             <div className="space-y-2.5 pt-1">
-              <label
-                htmlFor="global-file-input"
-                onClick={() => {
-                  window.setTimeout(() => setFolderFallbackPrompt(null), 150);
-                }}
+              <button
+                type="button"
+                onClick={() => void handlePickMultipleBooksFast()}
                 className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-400 hover:to-purple-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-lg transition cursor-pointer"
               >
                 <UploadCloud className="w-4 h-4" />
                 <span>Seleccionar Varios Libros (.epub, .pdf, .txt)</span>
-              </label>
+              </button>
 
-              <label
-                htmlFor="folder-sync-input"
-                onClick={() => {
-                  window.setTimeout(() => setFolderFallbackPrompt(null), 150);
-                }}
-                className="w-full py-2.5 px-4 rounded-xl bg-black/50 border border-purple-400/40 hover:border-purple-400 text-purple-200 font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer"
-              >
-                <FolderSync className="w-4 h-4" />
-                <span>Elegir Carpeta (Solo importa los nuevos)</span>
-              </label>
+              {!isMobileSyncEnv && (
+                <label
+                  htmlFor="folder-sync-input"
+                  className="w-full py-2.5 px-4 rounded-xl bg-black/50 border border-purple-400/40 hover:border-purple-400 text-purple-200 font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer"
+                >
+                  <FolderSync className="w-4 h-4" />
+                  <span>Elegir Carpeta Completa (Solo importa los nuevos)</span>
+                </label>
+              )}
+
+              {isMobileSyncEnv && (
+                <p className="text-[11px] text-purple-200/80 bg-black/35 border border-purple-400/20 rounded-xl p-2.5 leading-relaxed">
+                  📱 Consejo rápido: al tocar el botón de arriba, entra a tu carpeta, mantén pulsado un libro, elige <strong>Seleccionar todo</strong> y pulsa <strong>Abrir</strong>. Solo importaremos los libros nuevos.
+                </p>
+              )}
 
               <div
                 onDragOver={(e) => {
@@ -1853,8 +2215,26 @@ export default function App() {
             </div>
 
             <p className="text-xs text-[var(--text-muted)] leading-relaxed">
-              Escanea esta carpeta automáticamente y guarda solo los libros nuevos que hayas agregado sin duplicar los existentes.
+              Escanea esta carpeta y guarda solo los archivos .pdf, .epub, .txt o .md nuevos sin duplicar tu estantería.
             </p>
+
+            <label className="flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl bg-black/40 border border-white/10 cursor-pointer">
+              <span className="text-xs text-white font-semibold">
+                Auto-sincronizar al abrir y volver a la app
+              </span>
+              <input
+                type="checkbox"
+                checked={autoSyncFolderEnabled}
+                onChange={(e) => {
+                  const next = e.target.checked;
+                  setAutoSyncFolderEnabled(next);
+                  try {
+                    localStorage.setItem('nl_auto_sync_folder', next ? 'true' : 'false');
+                  } catch {}
+                }}
+                className="accent-[var(--accent-pink)] w-4 h-4"
+              />
+            </label>
 
             <div className="space-y-2.5 pt-1">
               <button
@@ -1882,6 +2262,7 @@ export default function App() {
                   onClick={() => {
                     setIsLinkedFolderModalOpen(false);
                     setLinkedFolderHandle(null);
+                    setLinkedFolderNeedsPermission(false);
                     void clearLinkedFolderHandle();
                     showToast('Carpeta desvinculada.');
                   }}
@@ -1890,6 +2271,101 @@ export default function App() {
                   Desvincular
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Native Android APK Full-Storage Auto-Sync Modal */}
+      {isNativeStorageModalOpen && nativeStorageAvailable && (
+        <div className="fixed inset-0 bg-black/85 backdrop-blur-md z-50 flex items-center justify-center p-4">
+          <div className="bg-[#1a1726] border-2 border-purple-500/50 rounded-3xl p-6 max-w-md w-full shadow-2xl space-y-4 relative">
+            <button
+              type="button"
+              onClick={() => setIsNativeStorageModalOpen(false)}
+              className="absolute top-3.5 right-3.5 p-1.5 rounded-xl text-[var(--text-muted)] hover:text-white hover:bg-white/10 transition"
+              aria-label="Cerrar"
+            >
+              <X className="w-4 h-4" />
+            </button>
+
+            <div className="flex items-center gap-3">
+              <div className="w-11 h-11 rounded-2xl bg-purple-500/20 text-purple-300 flex items-center justify-center shrink-0">
+                <FolderSync className="w-6 h-6" />
+              </div>
+              <div>
+                <h3 className="font-bold text-base text-white">
+                  {nativeStorageGranted
+                    ? 'Sincronización Automática Activa'
+                    : 'Permiso de Almacenamiento Android'}
+                </h3>
+                <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
+                  {nativeStorageGranted
+                    ? 'Todos tus nuevos PDF y EPUB del teléfono se añaden automáticamente sin duplicados.'
+                    : 'Concede permiso una vez para que NekoLover Read detecte y añada todos los PDF y EPUB de tu almacenamiento.'}
+                </p>
+              </div>
+            </div>
+
+            {nativeStorageGranted && (
+              <label className="flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl bg-black/40 border border-white/10 cursor-pointer">
+                <span className="text-xs text-white font-semibold">
+                  Auto-escanear al abrir la app
+                </span>
+                <input
+                  type="checkbox"
+                  checked={autoSyncFolderEnabled}
+                  onChange={(e) => {
+                    const next = e.target.checked;
+                    setAutoSyncFolderEnabled(next);
+                    try {
+                      localStorage.setItem('nl_auto_sync_folder', next ? 'true' : 'false');
+                    } catch {}
+                  }}
+                  className="accent-[var(--accent-pink)] w-4 h-4"
+                />
+              </label>
+            )}
+
+            <div className="space-y-2.5 pt-1">
+              {nativeStorageGranted ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsNativeStorageModalOpen(false);
+                    void syncFromNativeAndroidStorage({ silent: false });
+                  }}
+                  className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-400 hover:to-purple-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-lg transition cursor-pointer"
+                >
+                  <FolderSync className="w-4 h-4" />
+                  <span>Escanear Todo el Almacenamiento Ahora</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (nativeStorageApi && typeof nativeStorageApi.requestStoragePermission === 'function') {
+                      nativeStorageApi.requestStoragePermission();
+                    }
+                  }}
+                  className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-400 hover:to-purple-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-lg transition cursor-pointer"
+                >
+                  <FolderSync className="w-4 h-4" />
+                  <span>Conceder Permiso y Escanear PDF/EPUB</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  setIsNativeStorageModalOpen(false);
+                  void handlePickMultipleBooksFast();
+                }}
+                className="w-full py-2.5 px-4 rounded-xl bg-black/50 border border-purple-400/40 hover:border-purple-400 text-purple-200 font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer"
+              >
+                <UploadCloud className="w-4 h-4" />
+                <span>O seleccionar archivos manualmente</span>
+              </button>
             </div>
           </div>
         </div>
@@ -1927,6 +2403,10 @@ export default function App() {
             onTriggerUpload={handleTriggerUpload}
             onSyncFolder={handleSyncInternalStorage}
             linkedFolderName={linkedFolderHandle?.name || null}
+            linkedFolderNeedsPermission={linkedFolderNeedsPermission}
+            onResumeLinkedFolderSync={handleSyncLinkedFolderNow}
+            nativeStorageAvailable={nativeStorageAvailable}
+            nativeStorageGranted={nativeStorageGranted}
             onReorderBooks={handleReorderBooks}
             onNavigateToStats={() => setCurrentView('stats')}
             onOpenSettings={() => setCurrentView('settings')}
@@ -2031,6 +2511,10 @@ export default function App() {
               onSavePageNotes={handleSavePageNotes}
               bookQuotes={quotes.filter((q) => q.bookId === activeBook.id)}
               bookBookmarks={bookmarks.filter((bm) => bm.bookId === activeBook.id)}
+              savedBookmarkDesigns={savedBookmarkDesigns}
+              onPlaceBookmark={handlePlaceBookmark}
+              onRemoveBookmark={handleRemoveBookmark}
+              onSaveBookmarkDesign={handleSaveBookmarkDesign}
             />
           </Suspense>
         )}
@@ -2063,6 +2547,7 @@ export default function App() {
                 });
                 showToast('Subrayado eliminado.');
               }}
+              onSaveBookmarkDesign={handleSaveBookmarkDesign}
               isVip={isVip}
               onOpenVipModal={() => openVipModal('notes')}
             />

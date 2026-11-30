@@ -98,6 +98,10 @@ interface BookshelfProps {
   onTriggerUpload: () => void;
   onSyncFolder?: () => void;
   linkedFolderName?: string | null;
+  linkedFolderNeedsPermission?: boolean;
+  onResumeLinkedFolderSync?: () => void;
+  nativeStorageAvailable?: boolean;
+  nativeStorageGranted?: boolean;
   onReorderBooks?: (newBooks: Book[]) => void;
   onNavigateToStats?: () => void;
   onOpenSettings?: () => void;
@@ -140,6 +144,10 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
   onTriggerUpload,
   onSyncFolder,
   linkedFolderName,
+  linkedFolderNeedsPermission = false,
+  onResumeLinkedFolderSync,
+  nativeStorageAvailable = false,
+  nativeStorageGranted = false,
   onReorderBooks,
   onNavigateToStats,
   onOpenSettings,
@@ -324,8 +332,6 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
   };
 
   const bookcaseRef = useRef<HTMLDivElement | null>(null);
-  const prevShelfStyleRef = useRef<ShelfStyle>(shelfStyle);
-  const [isDepthTransitioning, setIsDepthTransitioning] = useState(false);
   const [viewportWidth, setViewportWidth] = useState<number>(() =>
     typeof window !== 'undefined' ? window.innerWidth : 1024
   );
@@ -337,18 +343,6 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
     window.addEventListener('resize', handleResize, { passive: true });
     return () => window.removeEventListener('resize', handleResize);
   }, []);
-
-  // Transición de profundidad 3D al cambiar el ShelfStyle
-  useEffect(() => {
-    if (prevShelfStyleRef.current !== shelfStyle) {
-      prevShelfStyleRef.current = shelfStyle;
-      setIsDepthTransitioning(true);
-      const timer = setTimeout(() => {
-        setIsDepthTransitioning(false);
-      }, 620);
-      return () => clearTimeout(timer);
-    }
-  }, [shelfStyle]);
 
   const handleSetViewMode = (mode: ShelfViewMode) => {
     const safeMode: ShelfViewMode = isBoundSpineOnlyStyle && mode === 'covers' ? 'mixed' : mode;
@@ -667,131 +661,7 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
     [sortedBooks, effectivePage, pageSize]
   );
 
-  // Efecto de paralaje 3D suave al hacer scroll y al mover el cursor sobre los libros
-  useEffect(() => {
-    let rafId = 0;
-    let pointerRafId = 0;
-    let lastHoverBookEl: HTMLElement | null = null;
-    const reducedMotion =
-      typeof window !== 'undefined' &&
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-    const updateParallax = () => {
-      rafId = 0;
-      const el = bookcaseRef.current;
-      if (!el) return;
-
-      const rect = el.getBoundingClientRect();
-      const viewportH = window.innerHeight || 800;
-      const viewportCenter = viewportH * 0.5;
-      const rectCenter = rect.top + rect.height * 0.5;
-
-      const normalizedFromCenter = Math.max(-1, Math.min(1, (rectCenter - viewportCenter) / viewportH));
-      const scrollDrift = Math.sin(window.scrollY * 0.0045) * 6;
-
-      const backwallY = Math.max(-24, Math.min(24, normalizedFromCenter * -20 - scrollDrift));
-      const shelfForegroundY = Math.max(-5, Math.min(5, normalizedFromCenter * 3.5 + scrollDrift * 0.25));
-
-      el.style.setProperty('--shelf-parallax-y', `${backwallY.toFixed(2)}px`);
-      el.style.setProperty('--shelf-books-parallax-y', `${shelfForegroundY.toFixed(2)}px`);
-      el.style.setProperty('--shelf-plank-parallax-y', `${shelfForegroundY.toFixed(2)}px`);
-    };
-
-    const clearBookHoverVars = (bookEl: HTMLElement | null) => {
-      if (!bookEl) return;
-      bookEl.style.removeProperty('--book-rx');
-      bookEl.style.removeProperty('--book-ry');
-      bookEl.style.removeProperty('--book-tx');
-      bookEl.style.removeProperty('--book-ty');
-    };
-
-    const resetCursorParallax = () => {
-      const el = bookcaseRef.current;
-      if (el) {
-        el.style.setProperty('--shelf-tilt-x', '0deg');
-        el.style.setProperty('--shelf-tilt-y', '0deg');
-        el.style.setProperty('--shelf-backwall-x', '0px');
-        el.style.setProperty('--shelf-backwall-cursor-y', '0px');
-        el.style.setProperty('--shelf-books-x', '0px');
-        el.style.setProperty('--shelf-books-cursor-y', '0px');
-        el.style.setProperty('--shelf-plank-x', '0px');
-        el.style.setProperty('--shelf-plank-cursor-y', '0px');
-      }
-      clearBookHoverVars(lastHoverBookEl);
-      lastHoverBookEl = null;
-    };
-
-    const onPointerMove = (e: PointerEvent) => {
-      if (reducedMotion || e.pointerType === 'touch' || isTouchDragging.current) return;
-      const clientX = e.clientX;
-      const clientY = e.clientY;
-      const target = e.target as HTMLElement | null;
-
-      if (pointerRafId) window.cancelAnimationFrame(pointerRafId);
-      pointerRafId = window.requestAnimationFrame(() => {
-        pointerRafId = 0;
-        const el = bookcaseRef.current;
-        if (!el) return;
-
-        const rect = el.getBoundingClientRect();
-        if (rect.width <= 0 || rect.height <= 0) return;
-
-        const nx = Math.max(-1, Math.min(1, ((clientX - rect.left) / rect.width) * 2 - 1));
-        const ny = Math.max(-1, Math.min(1, ((clientY - rect.top) / rect.height) * 2 - 1));
-
-        // Subtle 3D cabinet perspective + differential depth layers
-        el.style.setProperty('--shelf-tilt-y', `${(nx * 1.4).toFixed(3)}deg`);
-        el.style.setProperty('--shelf-tilt-x', `${(-ny * 1.05).toFixed(3)}deg`);
-        el.style.setProperty('--shelf-backwall-x', `${(-nx * 14).toFixed(2)}px`);
-        el.style.setProperty('--shelf-backwall-cursor-y', `${(-ny * 10).toFixed(2)}px`);
-        el.style.setProperty('--shelf-plank-x', `${(nx * 3.5).toFixed(2)}px`);
-        el.style.setProperty('--shelf-plank-cursor-y', `${(ny * 2.5).toFixed(2)}px`);
-        el.style.setProperty('--shelf-books-x', `${(nx * 7.5).toFixed(2)}px`);
-        el.style.setProperty('--shelf-books-cursor-y', `${(ny * 4.5).toFixed(2)}px`);
-
-        // Per-book subtle 3D parallax tilt directly under the cursor
-        const bookEl = target?.closest('[data-slot-id^="book:"]') as HTMLElement | null;
-        if (lastHoverBookEl && lastHoverBookEl !== bookEl) {
-          clearBookHoverVars(lastHoverBookEl);
-        }
-        lastHoverBookEl = bookEl;
-        if (bookEl) {
-          const bRect = bookEl.getBoundingClientRect();
-          if (bRect.width > 0 && bRect.height > 0) {
-            const bx = Math.max(-1, Math.min(1, ((clientX - bRect.left) / bRect.width) * 2 - 1));
-            const by = Math.max(-1, Math.min(1, ((clientY - bRect.top) / bRect.height) * 2 - 1));
-            bookEl.style.setProperty('--book-ry', `${(bx * 7.5).toFixed(2)}deg`);
-            bookEl.style.setProperty('--book-rx', `${(-by * 6.5).toFixed(2)}deg`);
-            bookEl.style.setProperty('--book-tx', `${(bx * 3.5).toFixed(2)}px`);
-            bookEl.style.setProperty('--book-ty', `${(by * 2.5).toFixed(2)}px`);
-          }
-        }
-      });
-    };
-
-    const onScrollOrResize = () => {
-      if (!rafId) {
-        rafId = window.requestAnimationFrame(updateParallax);
-      }
-    };
-
-    updateParallax();
-    const cabinetEl = bookcaseRef.current;
-    window.addEventListener('scroll', onScrollOrResize, { passive: true });
-    window.addEventListener('resize', onScrollOrResize, { passive: true });
-    cabinetEl?.addEventListener('pointermove', onPointerMove, { passive: true });
-    cabinetEl?.addEventListener('pointerleave', resetCursorParallax, { passive: true });
-
-    return () => {
-      window.removeEventListener('scroll', onScrollOrResize);
-      window.removeEventListener('resize', onScrollOrResize);
-      cabinetEl?.removeEventListener('pointermove', onPointerMove);
-      cabinetEl?.removeEventListener('pointerleave', resetCursorParallax);
-      if (rafId) window.cancelAnimationFrame(rafId);
-      if (pointerRafId) window.cancelAnimationFrame(pointerRafId);
-      resetCursorParallax();
-    };
-  }, [sortedBooks.length, effectiveViewMode, effectivePage]);
 
   // Stats
   const totalBooks = books.length;
@@ -1787,7 +1657,7 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                 setIsMoreMenuOpen((prev) => !prev);
               }}
               className={`h-9 px-2.5 rounded-xl text-xs font-semibold border transition flex items-center gap-1 cursor-pointer ${
-                isMoreMenuOpen || isAudioPlaying || Boolean(linkedFolderName)
+                isMoreMenuOpen || isAudioPlaying || Boolean(linkedFolderName) || nativeStorageGranted
                   ? 'bg-purple-500/20 border-[var(--accent-purple)] text-white shadow-sm'
                   : 'bg-black/40 border-[var(--border-color)] text-[var(--text-muted)] hover:text-white hover:border-[var(--accent-pink)]'
               }`}
@@ -1798,7 +1668,7 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
               {isAudioPlaying && (
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
               )}
-              {!isAudioPlaying && linkedFolderName && (
+              {!isAudioPlaying && (linkedFolderName || nativeStorageGranted) && (
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
               )}
             </button>
@@ -1810,7 +1680,7 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                   onClick={() => setIsMoreMenuOpen(false)}
                 />
                 <div className="absolute right-0 top-11 z-50 w-64 bg-[var(--card-bg)] border border-[var(--border-color)] rounded-2xl p-2 shadow-2xl modal-animate space-y-1">
-                  {/* Sincronizar Carpeta */}
+                  {/* Sincronizar Carpeta / Almacenamiento Completo */}
                   {onSyncFolder && (
                     <button
                       type="button"
@@ -1823,10 +1693,16 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                       <span className="flex items-center gap-2 min-w-0">
                         <FolderSync className="w-3.5 h-3.5 text-purple-300 shrink-0" />
                         <span className="truncate">
-                          {linkedFolderName ? `Sync: ${linkedFolderName}` : 'Sincronizar Carpeta'}
+                          {nativeStorageAvailable
+                            ? nativeStorageGranted
+                              ? 'Auto-Sync: Almacenamiento'
+                              : 'Permitir Auto-Sync PDF/EPUB'
+                            : linkedFolderName
+                              ? `Sync: ${linkedFolderName}`
+                              : 'Sincronizar Carpeta'}
                         </span>
                       </span>
-                      {linkedFolderName && (
+                      {(linkedFolderName || nativeStorageGranted) && (
                         <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
                       )}
                     </button>
@@ -2364,6 +2240,24 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
             </div>
           </div>
         )}
+        {/* Re-authorize Linked Folder Auto-Sync Bar (Desktop when browser reset permission across restart) */}
+        {linkedFolderName && linkedFolderNeedsPermission && onResumeLinkedFolderSync && (
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-purple-950/45 border border-purple-400/35 text-xs">
+            <span className="text-purple-100/90 flex items-center gap-2 min-w-0">
+              <FolderSync className="w-3.5 h-3.5 text-[var(--accent-pink)] shrink-0" />
+              <span className="truncate">
+                Carpeta <strong className="text-white">{linkedFolderName}</strong> lista para sincronizar nuevos libros
+              </span>
+            </span>
+            <button
+              type="button"
+              onClick={onResumeLinkedFolderSync}
+              className="px-3 py-1 rounded-lg bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-400 hover:to-purple-500 text-white font-bold text-[11px] shrink-0 transition cursor-pointer"
+            >
+              Sincronizar ahora
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Main Bookshelf Display: only show empty uploader screen when library has 0 books */}
@@ -2376,7 +2270,9 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
           <p className="text-xs text-[var(--text-muted)] max-w-sm mb-4">
             {searchQuery
               ? `No hay tomos que coincidan con "${searchQuery}".`
-              : 'Sube tus libros en formato EPUB, PDF o sincroniza tu carpeta con almacenamiento interno para colocar hasta 2000 libros automáticamente.'}
+              : nativeStorageAvailable
+                ? 'Concede permiso de almacenamiento para escanear y añadir automáticamente todos los PDF y EPUB de tu dispositivo (hasta 2000 libros).'
+                : 'Sube tus libros en formato EPUB, PDF o sincroniza tu carpeta con almacenamiento interno para colocar hasta 2000 libros automáticamente.'}
           </p>
           <div className="flex flex-wrap gap-2.5 justify-center">
             {onSyncFolder && (
@@ -2385,7 +2281,13 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                 className="px-4 py-2 rounded-xl text-xs font-bold bg-purple-600 text-white shadow-md hover:bg-purple-700 transition flex items-center gap-1.5 active:scale-95"
               >
                 <FolderSync className="w-4 h-4" />
-                <span>Sincronizar Carpeta de Libros</span>
+                <span>
+                  {nativeStorageAvailable
+                    ? nativeStorageGranted
+                      ? 'Escanear PDF y EPUB Ahora'
+                      : 'Permitir Auto-Sync de Almacenamiento'
+                    : 'Sincronizar Carpeta de Libros'}
+                </span>
               </button>
             )}
             <button
@@ -2432,11 +2334,9 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
           <div
             ref={bookcaseRef}
             data-shelf-style={shelfStyle}
-            className={`flex-1 bookcase-cabinet relative transition-all duration-300 ${
+            className={`flex-1 bookcase-cabinet relative transition-colors duration-200 ${
               shelfClassMap[shelfStyle]
-            } ${getLedGlowClass(effectiveDecorConfig.theme, effectiveDecorConfig.ledGlow)} ${
-              isDepthTransitioning ? 'bookcase-depth-transition' : ''
-            }`}
+            } ${getLedGlowClass(effectiveDecorConfig.theme, effectiveDecorConfig.ledGlow)}`}
           >
             {/* Top Bookcase Crown Molding / Cornice */}
             <div className="bookcase-crown">
@@ -2700,16 +2600,11 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                 onDragOver={(e) => handleShelfRowDragOver(e, shelfIndex)}
                 onDragLeave={(e) => handleShelfRowDragLeave(e, shelfIndex)}
                 onDrop={(e) => handleShelfRowDrop(e, shelfIndex)}
-                className={`conventional-shelf-row transition-all ${
+                className={`conventional-shelf-row transition-colors ${
                   isRowDropTarget
                     ? 'ring-2 ring-[var(--accent-pink)]/80 bg-[var(--accent-pink)]/10 rounded-xl'
                     : ''
                 }`}
-                style={
-                  isDepthTransitioning
-                    ? { animationDelay: `${Math.min(shelfIndex * 55, 280)}ms` }
-                    : undefined
-                }
               >
                 <div className="bookcase-books-layer">
                 {/* MODE 0: MIXED FREE VIEW (Lomos de pie, pilas de libros acostados, portadas y decoraciones juntos en cada balda) */}
@@ -4221,15 +4116,10 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                 })()}
                 </div>
 
-                {/* The Physical 3D Shelf Ledge / Plank with Brackets & Niche Shadow */}
+                {/* Shelf Ledge / Plank */}
                 <div
                   className="bookcase-plank-wrap"
                   aria-hidden="true"
-                  style={
-                    isDepthTransitioning
-                      ? { animationDelay: `${Math.min(shelfIndex * 55, 280)}ms` }
-                      : undefined
-                  }
                 >
                   <div className="bookcase-plank-top" />
                   <div className="bookcase-plank-front">

@@ -77,12 +77,38 @@ export interface PageSticker {
   isLocked?: boolean; // When placed, locked in place; click to unlock and move
 }
 
+export type BookmarkStyleId =
+  | 'dark-romance-art'
+  | 'fantasia-art'
+  | 'kawaii-dark-art'
+  | 'vainilla-fresa'
+  | 'dark-reborn'
+  | 'lila-pastel'
+  | 'azul-cielo'
+  | 'fantasia-dorada';
+
+export interface SavedBookmarkDesign {
+  id: string;
+  title: string;
+  quoteText: string;
+  author?: string;
+  referenceLabel?: string;
+  comment?: string;
+  styleId: BookmarkStyleId;
+  includeComment: boolean;
+  createdAt: number;
+}
+
 export interface Bookmark {
   id: string;
   bookId: string;
   bookTitle: string;
   page: number;
   note?: string;
+  styleId?: BookmarkStyleId;
+  customDesignId?: string;
+  quoteText?: string;
+  label?: string;
   createdAt: number;
 }
 

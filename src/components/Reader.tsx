@@ -32,7 +32,7 @@ import {
   MoreHorizontal,
   Upload
 } from 'lucide-react';
-import { Book, PageSticker, TextHighlight, HighlightColor, ReaderModeId, PageNote, Quote, Bookmark } from '../types';
+import { Book, PageSticker, TextHighlight, HighlightColor, ReaderModeId, PageNote, Quote, Bookmark, BookmarkStyleId, SavedBookmarkDesign } from '../types';
 import { KAWAII_STICKERS, FREE_CAT_STICKERS, READER_MODES } from '../data/defaultBooks';
 import { getFileFromDB, saveFileToDB } from '../utils/db';
 import { parseEpubFile, ParsedEpubChapter } from '../utils/epubParser';
@@ -40,6 +40,7 @@ import { ReadingSettingsModal } from './ReadingSettingsModal';
 import { MusicShelfModal } from './MusicShelfModal';
 import { musicPlayer } from '../utils/musicManager';
 import { highlightHtmlSafely } from '../utils/sanitizeHtml';
+import { BOOKMARK_THEMES, BookmarkModal, BookmarkPayload, getBookmarkThemeById } from './BookmarkModal';
 
 interface PdfTextItem {
   str: string;
@@ -125,6 +126,18 @@ interface ReaderProps {
   onSavePageNotes?: (pageKey: string, notes: PageNote[]) => void;
   bookQuotes?: Quote[];
   bookBookmarks?: Bookmark[];
+  savedBookmarkDesigns?: SavedBookmarkDesign[];
+  onPlaceBookmark?: (
+    page: number,
+    options?: {
+      styleId?: BookmarkStyleId;
+      customDesignId?: string;
+      quoteText?: string;
+      label?: string;
+    }
+  ) => void;
+  onRemoveBookmark?: (page: number) => void;
+  onSaveBookmarkDesign?: (design: Omit<SavedBookmarkDesign, 'id' | 'createdAt'>) => void;
 }
 
 export const Reader: React.FC<ReaderProps> = ({
@@ -158,7 +171,11 @@ export const Reader: React.FC<ReaderProps> = ({
   pageNotes = {},
   onSavePageNotes,
   bookQuotes = [],
-  bookBookmarks = []
+  bookBookmarks = [],
+  savedBookmarkDesigns = [],
+  onPlaceBookmark,
+  onRemoveBookmark,
+  onSaveBookmarkDesign
 }) => {
   const [currentPage, setCurrentPage] = useState<number>(book.currentPage || 1);
   const [totalPages, setTotalPages] = useState<number>(book.totalPages || 1);
@@ -167,6 +184,12 @@ export const Reader: React.FC<ReaderProps> = ({
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState<boolean>(false);
   const [isMusicModalOpen, setIsMusicModalOpen] = useState<boolean>(false);
   const [isMusicPlaying, setIsMusicPlaying] = useState<boolean>(() => musicPlayer.isPlaying);
+  const [isBookmarkPickerOpen, setIsBookmarkPickerOpen] = useState<boolean>(false);
+  const [isChangingBookmarkStyle, setIsChangingBookmarkStyle] = useState<boolean>(false);
+  const [selectedBookmarkStyleId, setSelectedBookmarkStyleId] = useState<BookmarkStyleId>('dark-romance-art');
+  const [selectedCustomDesignId, setSelectedCustomDesignId] = useState<string | null>(null);
+  const [readerBookmarkStudioPayload, setReaderBookmarkStudioPayload] = useState<BookmarkPayload | null>(null);
+  const [readerBookmarkStudioStyleId, setReaderBookmarkStudioStyleId] = useState<BookmarkStyleId | undefined>(undefined);
 
   useEffect(() => {
     const unsub = musicPlayer.subscribe(() => {
@@ -313,6 +336,11 @@ export const Reader: React.FC<ReaderProps> = ({
   const currentPageStickers = stickers[pageKey] || [];
   const currentPageHighlights = highlights[pageKey] || [];
   const currentPageNotes = pageNotes[pageKey] || [];
+  const currentPageBookmark = useMemo(
+    () => bookBookmarks.find((bm) => bm.page === currentPage) || null,
+    [bookBookmarks, currentPage]
+  );
+  const isPageMarked = isBookmarked || Boolean(currentPageBookmark);
   const currentReaderModeConfig = READER_MODES.find(m => m.id === readerMode) || READER_MODES[0];
 
   // Collect all inline notes belonging to the current book across all pages
@@ -1618,19 +1646,37 @@ export const Reader: React.FC<ReaderProps> = ({
             )}
           </button>
 
-          {/* Add Bookmark Button */}
+          {/* Place / Remove Bookmark Button */}
           <button
             type="button"
-            onClick={() => onToggleBookmark(currentPage)}
-            className={`p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl text-xs transition border ${
-              isBookmarked
-                ? 'bg-[var(--accent-pink)] text-black border-[var(--accent-pink)]'
-                : 'bg-black/40 border-[var(--border-color)] text-[var(--text-muted)] hover:text-white'
+            onClick={() => {
+              setIsMoreToolsOpen(false);
+              setIsChangingBookmarkStyle(false);
+              if (currentPageBookmark?.styleId) {
+                setSelectedBookmarkStyleId(currentPageBookmark.styleId);
+                setSelectedCustomDesignId(currentPageBookmark.customDesignId || null);
+              } else if (savedBookmarkDesigns.length > 0 && !selectedCustomDesignId) {
+                setSelectedBookmarkStyleId(savedBookmarkDesigns[0].styleId);
+                setSelectedCustomDesignId(savedBookmarkDesigns[0].id);
+              }
+              setIsBookmarkPickerOpen(true);
+            }}
+            className={`px-2.5 py-1.5 rounded-xl text-xs transition border flex items-center gap-1.5 cursor-pointer ${
+              isPageMarked
+                ? 'bg-[var(--accent-pink)] text-black border-[var(--accent-pink)] font-bold shadow-sm'
+                : 'bg-black/40 border-[var(--border-color)] text-[var(--text-muted)] hover:text-white hover:border-[var(--accent-pink)]'
             }`}
-            title={isBookmarked ? 'Página guardada en marcadores' : 'Guardar marcador en esta página'}
-            aria-label="Marcador de página"
+            title={
+              isPageMarked
+                ? 'Marcalibros colocado en esta página (toca para ver o quitar)'
+                : 'Poner marcalibros en esta página para pausar lectura'
+            }
+            aria-label="Marcalibros de lectura"
           >
-            <BookmarkIcon className={`w-3.5 h-3.5 ${isBookmarked ? 'fill-current' : ''}`} />
+            <BookmarkIcon className={`w-3.5 h-3.5 ${isPageMarked ? 'fill-current' : ''}`} />
+            <span className="hidden sm:inline">
+              {isPageMarked ? 'Con marcador' : 'Marcar'}
+            </span>
           </button>
 
           {/* Unico Icono Kawaii de Configuración de Lectura */}
@@ -2422,6 +2468,58 @@ export const Reader: React.FC<ReaderProps> = ({
               fontFamily: currentFont
             }}
           >
+            {/* Hanging Visual Bookmark Ribbon on Bookmarked Pages */}
+            {currentPageBookmark && (() => {
+              const bmTheme = getBookmarkThemeById(currentPageBookmark.styleId);
+              return (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setIsChangingBookmarkStyle(false);
+                    setIsBookmarkPickerOpen(true);
+                  }}
+                  className="absolute top-0 right-9 sm:right-16 z-40 group/bm flex flex-col items-center cursor-pointer focus:outline-none"
+                  title="Toca para ver o quitar tu marcalibros"
+                  aria-label="Marcalibros colocado en esta página"
+                >
+                  <div
+                    className="w-11 sm:w-14 h-24 sm:h-28 shadow-[0_8px_20px_rgba(0,0,0,0.5)] border-x border-b border-white/25 overflow-hidden relative transition-transform duration-200 group-hover/bm:translate-y-1"
+                    style={{
+                      background: bmTheme.imageSrc ? undefined : bmTheme.swatch,
+                      clipPath: 'polygon(0 0, 100% 0, 100% 100%, 50% 84%, 0 100%)'
+                    }}
+                  >
+                    {bmTheme.imageSrc ? (
+                      <img
+                        src={bmTheme.imageSrc}
+                        alt={bmTheme.label}
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <div
+                        className="w-full h-full flex flex-col items-center justify-center p-1"
+                        style={{
+                          background: `linear-gradient(180deg, ${bmTheme.bgTop}, ${bmTheme.bgBottom})`,
+                          color: bmTheme.accent
+                        }}
+                      >
+                        <BookmarkIcon className="w-4 h-4 fill-current mb-0.5" />
+                        <span className="text-[8px] font-bold leading-tight text-center line-clamp-2">
+                          {bmTheme.label}
+                        </span>
+                      </div>
+                    )}
+                    <div className="absolute inset-x-0 top-0 h-2 bg-black/25" />
+                  </div>
+                  <span className="mt-1 px-2 py-0.5 rounded-full bg-black/80 text-[9px] font-bold text-[var(--accent-pink)] border border-[var(--accent-pink)]/40 opacity-0 group-hover/bm:opacity-100 transition-opacity whitespace-nowrap shadow-md">
+                    Quitar / Ver
+                  </span>
+                </button>
+              );
+            })()}
+
             {/* LADO IZQUIERDO: Pasar página anterior encima del lector */}
             <button
               type="button"
@@ -3468,6 +3566,381 @@ export const Reader: React.FC<ReaderProps> = ({
           </div>
         </div>
       )}
+
+      {/* Modal de Marcalibros en el Lector (Poner, Quitar y Pausar hasta mañana) */}
+      {isBookmarkPickerOpen && (
+        <div
+          className="fixed inset-0 bg-black/80 backdrop-blur-md z-50 flex items-center justify-center p-3 sm:p-5 overflow-y-auto"
+          onClick={() => setIsBookmarkPickerOpen(false)}
+        >
+          <div
+            className="w-full max-w-lg bg-[var(--card-bg)] border border-[var(--border-color)] rounded-3xl p-4 sm:p-6 shadow-2xl modal-animate my-auto max-h-[90dvh] flex flex-col space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-3 pb-2 border-b border-[var(--border-color)]">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-[var(--accent-pink)]/15 border border-[var(--accent-pink)]/40 text-[var(--accent-pink)] flex items-center justify-center shrink-0">
+                  <BookmarkIcon className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="dark-reborn-font font-bold text-base text-[var(--accent-pink)] truncate">
+                    Marcalibros de Lectura · Pág. {currentPage}
+                  </h3>
+                  <p className="text-[11px] text-[var(--text-muted)] truncate">
+                    {currentPageBookmark
+                      ? 'Tienes un marcalibros puesto en esta página'
+                      : 'Elige un marcalibros para pausar tu lectura y retomarla mañana'}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsBookmarkPickerOpen(false)}
+                className="p-1.5 rounded-xl text-[var(--text-muted)] hover:text-white hover:bg-white/10 transition cursor-pointer"
+                aria-label="Cerrar"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto space-y-4 pr-1 scrollbar-none">
+              {/* Active bookmark view on this page */}
+              {currentPageBookmark && !isChangingBookmarkStyle ? (() => {
+                const placedTheme = getBookmarkThemeById(currentPageBookmark.styleId);
+                return (
+                  <div className="space-y-4">
+                    <div className="bg-black/35 border border-[var(--accent-pink)]/35 rounded-2xl p-4 flex items-center gap-4">
+                      <div
+                        className="w-16 h-32 rounded-xl border border-white/25 shrink-0 overflow-hidden shadow-lg relative flex flex-col items-center justify-center"
+                        style={{
+                          background: placedTheme.imageSrc ? undefined : placedTheme.swatch,
+                          clipPath: 'polygon(0 0, 100% 0, 100% 100%, 50% 88%, 0 100%)'
+                        }}
+                      >
+                        {placedTheme.imageSrc ? (
+                          <img
+                            src={placedTheme.imageSrc}
+                            alt={placedTheme.label}
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <div
+                            className="w-full h-full flex flex-col items-center justify-center p-1.5 text-center"
+                            style={{
+                              background: `linear-gradient(180deg, ${placedTheme.bgTop}, ${placedTheme.bgBottom})`,
+                              color: placedTheme.accent
+                            }}
+                          >
+                            <BookmarkIcon className="w-5 h-5 fill-current mb-1" />
+                            <span className="text-[9px] font-bold leading-tight">{placedTheme.label}</span>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="min-w-0 flex-1 space-y-1.5">
+                        <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--accent-pink)]/15 text-[var(--accent-pink)] border border-[var(--accent-pink)]/30">
+                          {currentPageBookmark.label || placedTheme.label}
+                        </span>
+                        <h4 className="text-sm font-bold text-[var(--text-main)] truncate">
+                          {book.title}
+                        </h4>
+                        {currentPageBookmark.quoteText ? (
+                          <p className="text-xs italic text-white/85 line-clamp-3 font-lora">
+                            “{currentPageBookmark.quoteText}”
+                          </p>
+                        ) : (
+                          <p className="text-xs text-[var(--text-muted)]">
+                            Marcado en la página {currentPage} de {totalPages}.
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (onRemoveBookmark) {
+                            onRemoveBookmark(currentPage);
+                          } else {
+                            onToggleBookmark(currentPage);
+                          }
+                          setIsBookmarkPickerOpen(false);
+                        }}
+                        className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-rose-500/20 border border-rose-400/50 hover:bg-rose-500/30 text-rose-200 font-bold text-xs sm:text-sm transition flex items-center justify-center gap-2 cursor-pointer"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                        <span>Quitar marcalibros de esta página</span>
+                      </button>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setIsChangingBookmarkStyle(true)}
+                          className="min-h-[42px] px-3 py-2 rounded-xl bg-black/35 border border-[var(--border-color)] hover:border-[var(--accent-pink)] text-[var(--text-main)] text-xs font-semibold transition flex items-center justify-center gap-1.5 cursor-pointer"
+                        >
+                          <Sparkles className="w-3.5 h-3.5 text-[var(--accent-pink)]" />
+                          <span>Cambiar diseño</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const quoteForStudio =
+                              currentPageBookmark.quoteText ||
+                              bookQuotes[0]?.text ||
+                              'Lectura pausada aquí para continuar mañana.';
+                            setReaderBookmarkStudioStyleId(currentPageBookmark.styleId);
+                            setReaderBookmarkStudioPayload({
+                              text: quoteForStudio,
+                              bookTitle: book.title,
+                              author: book.author,
+                              referenceLabel: `Pág. ${currentPage}`
+                            });
+                            setIsBookmarkPickerOpen(false);
+                          }}
+                          className="min-h-[42px] px-3 py-2 rounded-xl bg-black/35 border border-[var(--border-color)] hover:border-[var(--accent-purple)] text-[var(--text-main)] text-xs font-semibold transition flex items-center justify-center gap-1.5 cursor-pointer"
+                        >
+                          <BookOpen className="w-3.5 h-3.5 text-[var(--accent-purple)]" />
+                          <span>Ver / Descargar PNG</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })() : (
+                /* Picker for placing or swapping a bookmark */
+                <div className="space-y-4">
+                  {/* Saved custom quote bookmarks */}
+                  {savedBookmarkDesigns.length > 0 && (
+                    <div>
+                      <h4 className="text-[11px] font-bold uppercase tracking-wider text-[var(--accent-pink)] mb-2">
+                        ✨ Tus marcalibros creados ({savedBookmarkDesigns.length})
+                      </h4>
+                      <div className="grid grid-cols-1 gap-2 max-h-40 overflow-y-auto pr-1">
+                        {savedBookmarkDesigns.map((design) => {
+                          const dTheme = getBookmarkThemeById(design.styleId);
+                          const isSelected = selectedCustomDesignId === design.id;
+                          return (
+                            <button
+                              key={design.id}
+                              type="button"
+                              onClick={() => {
+                                setSelectedCustomDesignId(design.id);
+                                setSelectedBookmarkStyleId(design.styleId);
+                              }}
+                              className={`p-2.5 rounded-xl border text-left transition flex items-center gap-3 cursor-pointer ${
+                                isSelected
+                                  ? 'border-[var(--accent-pink)] bg-[var(--accent-pink)]/15 text-[var(--text-main)]'
+                                  : 'border-[var(--border-color)] bg-black/25 text-[var(--text-muted)] hover:border-[var(--accent-purple)]'
+                              }`}
+                            >
+                              {dTheme.imageSrc ? (
+                                <img
+                                  src={dTheme.imageSrc}
+                                  alt={dTheme.label}
+                                  referrerPolicy="no-referrer"
+                                  className="w-6 h-10 rounded-md object-cover border border-white/25 shrink-0"
+                                />
+                              ) : (
+                                <span
+                                  className="w-6 h-10 rounded-md border border-white/25 shrink-0"
+                                  style={{ background: dTheme.swatch }}
+                                />
+                              )}
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-xs font-bold text-[var(--text-main)] truncate">
+                                    {design.title}
+                                  </span>
+                                  <span className="text-[10px] text-[var(--accent-pink)] shrink-0">
+                                    {dTheme.label}
+                                  </span>
+                                </div>
+                                <p className="text-[11px] italic opacity-80 truncate font-lora">
+                                  “{design.quoteText}”
+                                </p>
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Quick Bookmark Styles */}
+                  <div>
+                    <h4 className="text-[11px] font-bold uppercase tracking-wider text-[var(--accent-purple)] mb-2">
+                      🔖 Estilos de marcalibros
+                    </h4>
+                    <div className="grid grid-cols-2 gap-2">
+                      {BOOKMARK_THEMES.map((theme) => {
+                        const isSelected =
+                          !selectedCustomDesignId && selectedBookmarkStyleId === theme.id;
+                        return (
+                          <button
+                            key={theme.id}
+                            type="button"
+                            onClick={() => {
+                              setSelectedCustomDesignId(null);
+                              setSelectedBookmarkStyleId(theme.id);
+                            }}
+                            className={`min-h-[50px] px-2.5 py-2 rounded-xl border text-left transition flex items-center gap-2.5 cursor-pointer ${
+                              isSelected
+                                ? 'border-[var(--accent-pink)] bg-[var(--accent-pink)]/15 text-[var(--text-main)] shadow-sm'
+                                : 'border-[var(--border-color)] bg-black/25 text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[var(--accent-purple)]'
+                            }`}
+                          >
+                            {theme.imageSrc ? (
+                              <img
+                                src={theme.imageSrc}
+                                alt=""
+                                referrerPolicy="no-referrer"
+                                className="w-6 h-10 rounded-md object-cover border border-white/25 shrink-0"
+                              />
+                            ) : (
+                              <span
+                                className="w-6 h-6 rounded-full border border-white/25 shrink-0"
+                                style={{ background: theme.swatch }}
+                              />
+                            )}
+                            <div className="min-w-0 flex-1">
+                              <span className="text-xs font-bold block truncate">{theme.label}</span>
+                              <span className="text-[10px] opacity-75 block truncate">{theme.tagline}</span>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Other active bookmark shortcut if placed on another page */}
+                  {bookBookmarks.some((bm) => bm.page !== currentPage) && (
+                    <div className="bg-black/30 border border-white/10 rounded-xl p-2.5 space-y-1.5">
+                      <p className="text-[11px] text-[var(--text-muted)] font-semibold">
+                        Ya tienes marcador en otra página de este libro:
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {bookBookmarks
+                          .filter((bm) => bm.page !== currentPage)
+                          .slice(0, 3)
+                          .map((bm) => (
+                            <button
+                              key={bm.id}
+                              type="button"
+                              onClick={() => {
+                                handlePageChange(bm.page);
+                                setIsBookmarkPickerOpen(false);
+                              }}
+                              className="px-2.5 py-1 rounded-lg bg-[var(--accent-purple)]/20 border border-[var(--accent-purple)]/40 text-[11px] text-[var(--text-main)] hover:border-[var(--accent-pink)] transition cursor-pointer"
+                            >
+                              Ir a Pág. {bm.page} →
+                            </button>
+                          ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Placement Actions */}
+                  <div className="space-y-2 pt-1">
+                    {(() => {
+                      const activeCustom = selectedCustomDesignId
+                        ? savedBookmarkDesigns.find((d) => d.id === selectedCustomDesignId)
+                        : null;
+                      const chosenTheme = getBookmarkThemeById(
+                        activeCustom?.styleId || selectedBookmarkStyleId
+                      );
+                      const placePayload = {
+                        styleId: chosenTheme.id,
+                        customDesignId: activeCustom?.id,
+                        quoteText: activeCustom?.quoteText,
+                        label: activeCustom ? `${chosenTheme.label} · Cita` : chosenTheme.label
+                      };
+
+                      return (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (onPlaceBookmark) {
+                                onPlaceBookmark(currentPage, placePayload);
+                              } else {
+                                onToggleBookmark(currentPage);
+                              }
+                              setIsChangingBookmarkStyle(false);
+                              setIsBookmarkPickerOpen(false);
+                            }}
+                            className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-gradient-to-r from-[var(--accent-pink)] to-[var(--accent-purple)] text-black font-cute font-bold text-xs sm:text-sm shadow-lg hover:brightness-105 transition flex items-center justify-center gap-2 cursor-pointer"
+                          >
+                            <BookmarkIcon className="w-4 h-4 fill-current" />
+                            <span>
+                              {currentPageBookmark
+                                ? `Usar "${chosenTheme.label}" en Pág. ${currentPage}`
+                                : `Poner marcalibros aquí (Pág. ${currentPage})`}
+                            </span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (onPlaceBookmark) {
+                                onPlaceBookmark(currentPage, placePayload);
+                              } else if (!isPageMarked) {
+                                onToggleBookmark(currentPage);
+                              }
+                              onUpdateBookProgress(book.id, currentPage, totalPages);
+                              setIsChangingBookmarkStyle(false);
+                              setIsBookmarkPickerOpen(false);
+                              onBackToLibrary();
+                            }}
+                            className="w-full min-h-[42px] px-4 py-2 rounded-xl bg-black/40 border border-[var(--accent-pink)]/50 hover:bg-[var(--accent-pink)]/15 text-[var(--accent-pink)] text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer"
+                          >
+                            <Moon className="w-3.5 h-3.5" />
+                            <span>Poner marcalibros y pausar hasta mañana</span>
+                          </button>
+                        </>
+                      );
+                    })()}
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const snippet =
+                          selectedText?.trim() ||
+                          pdfPageText?.trim().slice(0, 160) ||
+                          bookQuotes[0]?.text ||
+                          `Lectura guardada en la página ${currentPage} de ${book.title}.`;
+                        setReaderBookmarkStudioStyleId(selectedBookmarkStyleId);
+                        setReaderBookmarkStudioPayload({
+                          text: snippet,
+                          bookTitle: book.title,
+                          author: book.author,
+                          referenceLabel: `Pág. ${currentPage}`
+                        });
+                        setIsBookmarkPickerOpen(false);
+                      }}
+                      className="w-full min-h-[38px] px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-[var(--text-muted)] hover:text-white text-[11px] font-semibold transition flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <Sparkles className="w-3.5 h-3.5 text-[var(--accent-purple)]" />
+                      <span>Personalizar / crear nuevo marcalibros desde esta página</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Studio de Marcalibros directo desde el Lector */}
+      <BookmarkModal
+        isOpen={Boolean(readerBookmarkStudioPayload)}
+        payload={readerBookmarkStudioPayload}
+        initialStyleId={readerBookmarkStudioStyleId}
+        onClose={() => setReaderBookmarkStudioPayload(null)}
+        onSaveToReader={onSaveBookmarkDesign}
+      />
 
       {/* Modal Modo Descanso Nocturno al terminar el temporizador */}
       {isRestReminderOpen && (

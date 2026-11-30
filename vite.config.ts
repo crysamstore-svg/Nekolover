@@ -22,7 +22,7 @@ export default defineConfig(() => {
           name: 'NekoLover Read',
           short_name: 'NekoLover Read',
           description:
-            'Lector Kawaii Dark & EPUB/PDF con estanterías 3D, stickers movibles, citas literarias y ficha automática de libros.',
+            'Lector Kawaii Dark & EPUB/PDF con estanterías decorativas, stickers movibles, citas literarias y ficha automática de libros.',
           theme_color: '#121019',
           background_color: '#3f3a6d',
           display: 'standalone',

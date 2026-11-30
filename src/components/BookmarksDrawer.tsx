@@ -1,6 +1,7 @@
 import React from 'react';
 import { X, Bookmark, BookOpen, Trash2, ArrowRight } from 'lucide-react';
 import { Bookmark as BookmarkType, Book } from '../types';
+import { getBookmarkThemeById } from './BookmarkModal';
 
 interface BookmarksDrawerProps {
   isOpen: boolean;
@@ -56,6 +57,7 @@ export const BookmarksDrawer: React.FC<BookmarksDrawerProps> = ({
           ) : (
             bookmarks.map((bm) => {
               const book = books.find((b) => b.id === bm.bookId);
+              const theme = getBookmarkThemeById(bm.styleId);
               return (
                 <div
                   key={bm.id}
@@ -66,40 +68,71 @@ export const BookmarksDrawer: React.FC<BookmarksDrawerProps> = ({
                       onSelectBookmark(bm.bookId, bm.page);
                       onClose();
                     }}
-                    className="flex-1 cursor-pointer"
+                    className="flex items-center gap-3 flex-1 min-w-0 cursor-pointer"
                   >
-                    <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--accent-pink)] truncate">
-                      <BookOpen className="w-3.5 h-3.5 text-[var(--accent-purple)] shrink-0" />
-                      <span className="truncate">{bm.bookTitle}</span>
+                    {/* Visual mini bookmark strip */}
+                    <div
+                      className="w-8 h-14 rounded-md border border-white/20 shrink-0 overflow-hidden shadow-md relative flex items-center justify-center"
+                      style={{
+                        background: theme.imageSrc ? undefined : theme.swatch,
+                        clipPath: 'polygon(0 0, 100% 0, 100% 100%, 50% 86%, 0 100%)'
+                      }}
+                      title={theme.label}
+                    >
+                      {theme.imageSrc ? (
+                        <img
+                          src={theme.imageSrc}
+                          alt={theme.label}
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <Bookmark className="w-3.5 h-3.5 text-white drop-shadow" />
+                      )}
                     </div>
-                    <div className="flex items-center gap-2 mt-1 text-[11px] text-[var(--text-muted)]">
-                      <span className="bg-black/60 px-2 py-0.5 rounded-md font-mono text-[var(--accent-purple)] border border-white/5">
-                        Página {bm.page}
-                      </span>
-                      <span>
-                        {new Date(bm.createdAt).toLocaleDateString('es-ES', {
-                          month: 'short',
-                          day: 'numeric'
-                        })}
-                      </span>
+
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--accent-pink)] truncate">
+                        <BookOpen className="w-3.5 h-3.5 text-[var(--accent-purple)] shrink-0" />
+                        <span className="truncate">{bm.bookTitle || book?.title}</span>
+                      </div>
+                      {bm.quoteText && (
+                        <p className="text-[11px] italic text-white/80 truncate mt-0.5 font-lora">
+                          “{bm.quoteText}”
+                        </p>
+                      )}
+                      <div className="flex flex-wrap items-center gap-1.5 mt-1 text-[10px] text-[var(--text-muted)]">
+                        <span className="bg-black/60 px-2 py-0.5 rounded-md font-mono text-[var(--accent-purple)] border border-white/5">
+                          Página {bm.page}
+                        </span>
+                        <span className="px-1.5 py-0.5 rounded bg-white/5 border border-white/10">
+                          {bm.label || theme.label}
+                        </span>
+                        <span>
+                          {new Date(bm.createdAt).toLocaleDateString('es-ES', {
+                            month: 'short',
+                            day: 'numeric'
+                          })}
+                        </span>
+                      </div>
                     </div>
                   </div>
 
-                  <div className="flex items-center space-x-1">
+                  <div className="flex items-center space-x-1 shrink-0">
                     <button
                       onClick={() => {
                         onSelectBookmark(bm.bookId, bm.page);
                         onClose();
                       }}
-                      className="p-1.5 bg-[var(--accent-pink)]/20 text-[var(--accent-pink)] hover:bg-[var(--accent-pink)] hover:text-black rounded-lg transition"
+                      className="p-1.5 bg-[var(--accent-pink)]/20 text-[var(--accent-pink)] hover:bg-[var(--accent-pink)] hover:text-black rounded-lg transition cursor-pointer"
                       title="Ir a esta página"
                     >
                       <ArrowRight className="w-3.5 h-3.5" />
                     </button>
                     <button
                       onClick={() => onDeleteBookmark(bm.id)}
-                      className="p-1.5 text-red-400/80 hover:text-red-400 hover:bg-white/10 rounded-lg transition"
-                      title="Eliminar marcador"
+                      className="p-1.5 text-red-400/80 hover:text-red-400 hover:bg-white/10 rounded-lg transition cursor-pointer"
+                      title="Quitar marcador"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>

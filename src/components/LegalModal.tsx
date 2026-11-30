@@ -160,7 +160,7 @@ export const LegalModal: React.FC<LegalModalProps> = ({
 
               <div className="bg-black/40 border border-white/10 p-3.5 rounded-2xl">
                 <h4 className="font-bold text-sm text-[var(--accent-pink)] mb-1 flex items-center gap-1.5">
-                  <span>2.</span> Responsabilidad del Contenido, Derechos de Autor y Canal DMCA
+                  <span>2.</span> Responsabilidad del Contenido y Derechos de Autor
                 </h4>
                 <p className="text-[11px] text-white/80 mb-2">
                   El Desarrollador <strong>no aloja, no almacena en la nube ni distribuye libros o música comercial protegida por derechos de autor</strong>. Las obras de ejemplo integradas son contenido original del proyecto o clásicos del siglo XIX en dominio público. Es responsabilidad exclusiva del usuario contar con los derechos o licencias legítimas sobre los archivos e imágenes personalizadas que cargue en su dispositivo.
@@ -171,13 +171,6 @@ export const LegalModal: React.FC<LegalModalProps> = ({
                   </p>
                   <p>
                     <strong>🔎 Portadas y sinopsis:</strong> Cuando solicitas buscar la ficha de un libro, la app consulta APIs públicas (Google Books, Apple Books y Open Library) enviando solo título/autor. Las portadas mostradas siguen siendo propiedad intelectual de sus respectivas editoriales o autores y se guardan solo en tu navegador.
-                  </p>
-                  <p>
-                    <strong>📩 Reportes de Propiedad Intelectual (DMCA):</strong> Si eres titular de derechos y consideras que algún recurso de la aplicación requiere retiro o atribución, escríbenos a{' '}
-                    <a href="mailto:nekolover.online@nekolover.online" className="underline font-mono text-amber-300">
-                      nekolover.online@nekolover.online
-                    </a>{' '}
-                    para revisarlo y retirarlo de inmediato.
                   </p>
                 </div>
               </div>
