@@ -3,7 +3,29 @@ import { sanitizeEpubHtml, sanitizeImageUrl } from './sanitizeHtml';
 
 const MAX_EPUB_SIZE_BYTES = 100 * 1024 * 1024; // 100 MB safety cap
 const MAX_EPUB_CHAPTERS = 400;
+const MAX_ZIP_ENTRIES = 5000;
+const MAX_XML_BYTES = 2 * 1024 * 1024;
+const MAX_CHAPTER_HTML_BYTES = 4 * 1024 * 1024;
 const MAX_IMAGE_BASE64_LEN = 12 * 1024 * 1024; // ~9 MB binary image cap
+
+const normalizeArchivePath = (rawPath: string): string => {
+  const parts = rawPath.replace(/\\/g, '/').split('/');
+  const stack: string[] = [];
+  for (const part of parts) {
+    if (!part || part === '.') continue;
+    if (part === '..') stack.pop();
+    else stack.push(part);
+  }
+  return stack.join('/');
+};
+
+const readZipTextBounded = async (file: JSZip.JSZipObject, maxChars: number): Promise<string> => {
+  const txt = await file.async('text');
+  if (txt.length > maxChars) {
+    throw new Error('Entrada EPUB demasiado grande (protección contra archivos malformados).');
+  }
+  return txt;
+};
 
 export interface ParsedEpubChapter {
   id: string;
@@ -179,15 +201,19 @@ export async function parseEpubMetadataOnly(data: ArrayBuffer | Blob): Promise<P
   }
 
   const loadedZip = await new JSZip().loadAsync(data);
+  if (Object.keys(loadedZip.files).length > MAX_ZIP_ENTRIES) {
+    throw new Error('El archivo EPUB contiene demasiadas entradas internas.');
+  }
   const containerFile = findZipFileCaseInsensitive(loadedZip, 'META-INF/container.xml');
   if (!containerFile) {
     throw new Error('Archivo EPUB no válido: falta META-INF/container.xml');
   }
 
   const parser = new DOMParser();
-  const containerXml = await containerFile.async('text');
+  const containerXml = await readZipTextBounded(containerFile, MAX_XML_BYTES);
   const containerDoc = parser.parseFromString(containerXml, 'application/xml');
-  const opfPath = containerDoc.querySelector('rootfile')?.getAttribute('full-path') || 'OEBPS/content.opf';
+  const rawOpfPath = containerDoc.querySelector('rootfile')?.getAttribute('full-path') || 'OEBPS/content.opf';
+  const opfPath = normalizeArchivePath(rawOpfPath) || 'OEBPS/content.opf';
 
   const opfFile = findZipFileCaseInsensitive(loadedZip, opfPath);
   if (!opfFile) {
@@ -195,7 +221,7 @@ export async function parseEpubMetadataOnly(data: ArrayBuffer | Blob): Promise<P
   }
 
   const opfDir = opfPath.includes('/') ? opfPath.substring(0, opfPath.lastIndexOf('/') + 1) : '';
-  const opfXml = await opfFile.async('text');
+  const opfXml = await readZipTextBounded(opfFile, MAX_XML_BYTES);
   const opfDoc = parser.parseFromString(opfXml, 'application/xml');
 
   const title = getOpfTagTexts(opfDoc, 'title')[0] || 'Libro EPUB';
@@ -394,6 +420,9 @@ export async function parseEpubFile(data: ArrayBuffer | Blob): Promise<ParsedEpu
   }
   const zip = new JSZip();
   const loadedZip = await zip.loadAsync(data);
+  if (Object.keys(loadedZip.files).length > MAX_ZIP_ENTRIES) {
+    throw new Error('El archivo EPUB contiene demasiadas entradas internas.');
+  }
 
   // 1. Find container.xml to locate the OPF package file (case-insensitive)
   const containerFile = findZipFileCaseInsensitive(loadedZip, 'META-INF/container.xml');
@@ -401,11 +430,11 @@ export async function parseEpubFile(data: ArrayBuffer | Blob): Promise<ParsedEpu
     throw new Error('Archivo EPUB no válido: falta META-INF/container.xml');
   }
 
-  const containerXml = await containerFile.async('text');
+  const containerXml = await readZipTextBounded(containerFile, MAX_XML_BYTES);
   const parser = new DOMParser();
   const containerDoc = parser.parseFromString(containerXml, 'application/xml');
   const rootfileEl = containerDoc.querySelector('rootfile');
-  const opfPath = rootfileEl?.getAttribute('full-path') || 'OEBPS/content.opf';
+  const opfPath = normalizeArchivePath(rootfileEl?.getAttribute('full-path') || 'OEBPS/content.opf') || 'OEBPS/content.opf';
 
   // 2. Read OPF file (case-insensitive fallback)
   const opfFile = findZipFileCaseInsensitive(loadedZip, opfPath);
@@ -414,7 +443,7 @@ export async function parseEpubFile(data: ArrayBuffer | Blob): Promise<ParsedEpu
   }
 
   const opfDir = opfPath.includes('/') ? opfPath.substring(0, opfPath.lastIndexOf('/') + 1) : '';
-  const opfXml = await opfFile.async('text');
+  const opfXml = await readZipTextBounded(opfFile, MAX_XML_BYTES);
   const opfDoc = parser.parseFromString(opfXml, 'application/xml');
 
   // Metadata (XML namespace-safe for EPUB 2 & EPUB 3 dc:* tags)
@@ -564,7 +593,7 @@ export async function parseEpubFile(data: ArrayBuffer | Blob): Promise<ParsedEpu
     if (!chapterFile) continue;
 
     try {
-      const rawHtml = await chapterFile.async('text');
+      const rawHtml = await readZipTextBounded(chapterFile, MAX_CHAPTER_HTML_BYTES);
       const doc = parser.parseFromString(rawHtml, 'text/html');
 
       // Title detection

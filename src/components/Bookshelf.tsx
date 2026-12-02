@@ -436,21 +436,42 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
     }
   };
 
+  const handleRemoveSingleDecorSlot = (slotId: string) => {
+    const existingHidden = rawDecorConfig.hiddenSlotIds || [];
+    if (existingHidden.includes(slotId)) {
+      setSelectedDecorSlotId(null);
+      return;
+    }
+    onUpdateShelfDecorConfig?.({
+      ...rawDecorConfig,
+      hiddenSlotIds: [...existingHidden, slotId],
+    });
+    setSelectedDecorSlotId(null);
+  };
+
   const handleRemoveDecorProp = (propId: ShelfDecorPropId) => {
     const nextProps = rawDecorConfig.enabledProps.filter((id) => id !== propId);
+    const nextHidden = (rawDecorConfig.hiddenSlotIds || []).filter(
+      (s) => !s.startsWith(`decor:${propId}:`)
+    );
     const hasBookend = Boolean(rawDecorConfig.bookend && rawDecorConfig.bookend !== 'none');
     onUpdateShelfDecorConfig?.({
       ...rawDecorConfig,
       enabledProps: nextProps,
+      hiddenSlotIds: nextHidden,
       theme: nextProps.length === 0 && !hasBookend ? 'none' : rawDecorConfig.theme,
     });
     setSelectedDecorSlotId(null);
   };
 
   const handleRemoveBookend = () => {
+    const nextHidden = (rawDecorConfig.hiddenSlotIds || []).filter(
+      (s) => !s.startsWith('bookend:')
+    );
     onUpdateShelfDecorConfig?.({
       ...rawDecorConfig,
       bookend: 'none',
+      hiddenSlotIds: nextHidden,
       theme: rawDecorConfig.enabledProps.length === 0 ? 'none' : rawDecorConfig.theme,
     });
     setSelectedDecorSlotId(null);
@@ -855,8 +876,18 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
       }
     }
 
-    return result;
-  }, [paginatedBooks, effectiveViewMode, viewportWidth, activeDecorProps, hasDecorOnShelves, activeBookend]);
+    const hiddenSlotSet = new Set(effectiveDecorConfig.hiddenSlotIds || []);
+    if (hiddenSlotSet.size === 0) return result;
+    return result.filter((slot) => slot.kind === 'book' || !hiddenSlotSet.has(slot.slotId));
+  }, [
+    paginatedBooks,
+    effectiveViewMode,
+    viewportWidth,
+    activeDecorProps,
+    hasDecorOnShelves,
+    activeBookend,
+    effectiveDecorConfig.hiddenSlotIds,
+  ]);
 
   // Apply user's persisted custom arrangement across books, decorations & bookends
   const orderedSlots: ShelfSlotItem[] = useMemo(() => {
@@ -1439,16 +1470,27 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
+                handleRemoveSingleDecorSlot(selectedDecorSlot.slotId);
+              }}
+              className="min-h-[36px] px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs shadow-md transition active:scale-95 flex items-center gap-1 cursor-pointer"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Quitar de esta repisa</span>
+            </button>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
                 if (selectedDecorSlot.kind === 'decor') {
                   handleRemoveDecorProp(selectedDecorSlot.propId);
                 } else {
                   handleRemoveBookend();
                 }
               }}
-              className="min-h-[36px] px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs shadow-md transition active:scale-95 flex items-center gap-1 cursor-pointer"
+              className="min-h-[36px] px-2.5 py-1.5 rounded-xl bg-rose-950/90 hover:bg-rose-900 text-rose-200 border border-rose-400/40 font-bold text-xs transition active:scale-95 cursor-pointer"
+              title="Quitar todas las copias iguales en todas las repisas"
             >
-              <Trash2 className="w-3.5 h-3.5" />
-              <span>Quitar de la estantería</span>
+              Quitar todos
             </button>
             <button
               type="button"
@@ -2680,7 +2722,7 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                               }}
                               className={`group relative self-end mb-[-3px] shrink-0 cursor-grab active:cursor-grabbing flex items-end justify-center transition-all duration-200 select-none ${
                                 slot.kind === 'bookend'
-                                  ? 'w-[38px] sm:w-[50px] h-[90px] sm:h-[118px]'
+                                  ? 'w-[54px] sm:w-[70px] h-[92px] sm:h-[120px]'
                                   : 'w-[54px] sm:w-[68px] h-[86px] sm:h-[108px]'
                               } ${
                                 isTouchingCurrent
@@ -2705,11 +2747,7 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                                   onTouchStart={(e) => e.stopPropagation()}
                                   onClick={(e) => {
                                     e.stopPropagation();
-                                    if (slot.kind === 'decor') {
-                                      handleRemoveDecorProp(slot.propId);
-                                    } else {
-                                      handleRemoveBookend();
-                                    }
+                                    handleRemoveSingleDecorSlot(slot.slotId);
                                   }}
                                   className={`absolute -top-2 -right-1.5 z-50 w-5 h-5 rounded-full text-white border flex items-center justify-center shadow-lg transition active:scale-90 cursor-pointer ${
                                     isDecorSelected
@@ -3247,11 +3285,7 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                                 onTouchStart={(e) => e.stopPropagation()}
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  if (slot.kind === 'decor') {
-                                    handleRemoveDecorProp(slot.propId);
-                                  } else {
-                                    handleRemoveBookend();
-                                  }
+                                  handleRemoveSingleDecorSlot(slot.slotId);
                                 }}
                                 className={`absolute -top-1.5 -right-1.5 z-50 w-6 h-6 rounded-full text-white border flex items-center justify-center shadow-lg transition active:scale-90 cursor-pointer ${
                                   isDecorSelected
@@ -3587,7 +3621,7 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                             }}
                             className={`group relative self-end mb-[-3px] shrink-0 cursor-grab active:cursor-grabbing flex items-end justify-center transition-all duration-200 select-none ${
                               slot.kind === 'bookend'
-                                ? 'w-[38px] sm:w-[50px] h-[90px] sm:h-[118px]'
+                                ? 'w-[54px] sm:w-[70px] h-[92px] sm:h-[120px]'
                                 : 'w-[54px] sm:w-[66px] h-[84px] sm:h-[104px]'
                             } ${
                               isTouchingCurrent
@@ -3612,11 +3646,7 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                                 onTouchStart={(e) => e.stopPropagation()}
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  if (slot.kind === 'decor') {
-                                    handleRemoveDecorProp(slot.propId);
-                                  } else {
-                                    handleRemoveBookend();
-                                  }
+                                  handleRemoveSingleDecorSlot(slot.slotId);
                                 }}
                                 className={`absolute -top-2 -right-1.5 z-50 w-5 h-5 rounded-full text-white border flex items-center justify-center shadow-lg transition active:scale-90 cursor-pointer ${
                                   isDecorSelected
@@ -3880,7 +3910,7 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                               }}
                               className={`group relative self-end mb-[-3px] shrink-0 cursor-grab active:cursor-grabbing flex items-end justify-center transition-all duration-200 select-none ${
                                 slot.kind === 'bookend'
-                                  ? 'w-[38px] sm:w-[50px] h-[90px] sm:h-[118px]'
+                                  ? 'w-[54px] sm:w-[70px] h-[92px] sm:h-[120px]'
                                   : 'w-[54px] sm:w-[66px] h-[84px] sm:h-[104px]'
                               } ${
                                 isTouchingCurrent
@@ -3905,11 +3935,7 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                                   onTouchStart={(e) => e.stopPropagation()}
                                   onClick={(e) => {
                                     e.stopPropagation();
-                                    if (slot.kind === 'decor') {
-                                      handleRemoveDecorProp(slot.propId);
-                                    } else {
-                                      handleRemoveBookend();
-                                    }
+                                    handleRemoveSingleDecorSlot(slot.slotId);
                                   }}
                                   className={`absolute -top-2 -right-1.5 z-50 w-5 h-5 rounded-full text-white border flex items-center justify-center shadow-lg transition active:scale-90 cursor-pointer ${
                                     isDecorSelected

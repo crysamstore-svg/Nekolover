@@ -10,6 +10,7 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.os.Message;
 import android.provider.Settings;
+import android.view.View;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -18,14 +19,19 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Locale;
@@ -35,6 +41,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 public class MainActivity extends AppCompatActivity {
+    private static final String APP_ASSET_HOST = "neko-app.local";
     private static final String LOCAL_BOOK_HOST = "neko-local.book";
     private static final int MAX_SCAN_DEPTH = 10;
     private static final int MAX_SCAN_BOOKS = 2000;
@@ -66,15 +73,27 @@ public class MainActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
+        View rootContainer = findViewById(R.id.root_container);
+        ViewCompat.setOnApplyWindowInsetsListener(rootContainer, (view, windowInsets) -> {
+            Insets insets = windowInsets.getInsets(
+                WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
+            );
+            view.setPadding(insets.left, insets.top, insets.right, insets.bottom);
+            return WindowInsetsCompat.CONSUMED;
+        });
+
         webView = findViewById(R.id.webview);
+        if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) == 0) {
+            WebView.setWebContentsDebuggingEnabled(false);
+        }
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setDatabaseEnabled(true);
-        settings.setAllowFileAccess(true);
-        settings.setAllowContentAccess(true);
-        settings.setAllowFileAccessFromFileURLs(true);
-        settings.setAllowUniversalAccessFromFileURLs(true);
+        settings.setAllowFileAccess(false);
+        settings.setAllowFileAccessFromFileURLs(false);
+        settings.setAllowUniversalAccessFromFileURLs(false);
+        settings.setGeolocationEnabled(false);
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setSupportMultipleWindows(true);
         settings.setJavaScriptCanOpenWindowsAutomatically(true);
@@ -88,7 +107,11 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 Uri uri = request != null ? request.getUrl() : null;
-                if (uri != null && LOCAL_BOOK_HOST.equalsIgnoreCase(uri.getHost())) {
+                String host = uri != null ? uri.getHost() : null;
+                if (APP_ASSET_HOST.equalsIgnoreCase(host)) {
+                    return handleAppAssetRequest(uri);
+                }
+                if (LOCAL_BOOK_HOST.equalsIgnoreCase(host)) {
                     return handleLocalBookRequest(request, uri);
                 }
                 return super.shouldInterceptRequest(view, request);
@@ -96,7 +119,7 @@ public class MainActivity extends AppCompatActivity {
 
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                Uri uri = request.getUrl();
+                Uri uri = request != null ? request.getUrl() : null;
                 String url = uri != null ? uri.toString() : "";
                 return handleExternalNavigation(url);
             }
@@ -136,7 +159,7 @@ public class MainActivity extends AppCompatActivity {
                 tempWebView.setWebViewClient(new WebViewClient() {
                     @Override
                     public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest req) {
-                        String targetUrl = req.getUrl() != null ? req.getUrl().toString() : "";
+                        String targetUrl = req != null && req.getUrl() != null ? req.getUrl().toString() : "";
                         openInExternalApp(targetUrl);
                         return true;
                     }
@@ -148,8 +171,67 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
-        // Load offline bundled application
-        webView.loadUrl("file:///android_asset/dist/index.html");
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                if (webView != null && webView.canGoBack()) {
+                    webView.goBack();
+                } else {
+                    setEnabled(false);
+                    getOnBackPressedDispatcher().onBackPressed();
+                }
+            }
+        });
+
+        // Load offline bundled application over virtual HTTPS origin so root /assets/ & ES modules resolve cleanly
+        webView.loadUrl("https://" + APP_ASSET_HOST + "/index.html");
+    }
+
+    private String getMimeTypeForAsset(String lowerPath) {
+        if (lowerPath.endsWith(".html")) return "text/html";
+        if (lowerPath.endsWith(".js") || lowerPath.endsWith(".mjs")) return "application/javascript";
+        if (lowerPath.endsWith(".css")) return "text/css";
+        if (lowerPath.endsWith(".json") || lowerPath.endsWith(".webmanifest")) return "application/json";
+        if (lowerPath.endsWith(".png")) return "image/png";
+        if (lowerPath.endsWith(".jpg") || lowerPath.endsWith(".jpeg")) return "image/jpeg";
+        if (lowerPath.endsWith(".webp")) return "image/webp";
+        if (lowerPath.endsWith(".svg")) return "image/svg+xml";
+        if (lowerPath.endsWith(".woff2")) return "font/woff2";
+        if (lowerPath.endsWith(".woff")) return "font/woff";
+        if (lowerPath.endsWith(".ttf")) return "font/ttf";
+        if (lowerPath.endsWith(".xml")) return "application/xml";
+        if (lowerPath.endsWith(".txt")) return "text/plain";
+        return "application/octet-stream";
+    }
+
+    private WebResourceResponse handleAppAssetRequest(Uri uri) {
+        String rawPath = uri.getPath();
+        if (rawPath == null || rawPath.isEmpty() || "/".equals(rawPath)) {
+            rawPath = "/index.html";
+        }
+        String relPath = rawPath.startsWith("/") ? rawPath.substring(1) : rawPath;
+        if (relPath.contains("..") || relPath.contains("\\")) {
+            return new WebResourceResponse("text/plain", "utf-8", 403, "Forbidden", null, new ByteArrayInputStream(new byte[0]));
+        }
+        if ("sw.js".equals(relPath) || relPath.startsWith("workbox-")) {
+            return new WebResourceResponse("application/javascript", "utf-8", 404, "Not Found", null, new ByteArrayInputStream(new byte[0]));
+        }
+
+        try {
+            InputStream stream = getAssets().open("dist/" + relPath);
+            String mime = getMimeTypeForAsset(relPath.toLowerCase(Locale.ROOT));
+            String encoding = (mime.startsWith("text/") || mime.equals("application/javascript") || mime.equals("application/json")) ? "utf-8" : null;
+            return new WebResourceResponse(mime, encoding, 200, "OK", null, stream);
+        } catch (IOException notFound) {
+            if (!relPath.contains(".")) {
+                try {
+                    InputStream indexStream = getAssets().open("dist/index.html");
+                    return new WebResourceResponse("text/html", "utf-8", 200, "OK", null, indexStream);
+                } catch (IOException ignored) {
+                }
+            }
+            return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", null, new ByteArrayInputStream(new byte[0]));
+        }
     }
 
     private boolean hasExternalStoragePermission() {
@@ -184,11 +266,50 @@ public class MainActivity extends AppCompatActivity {
         return "text/plain";
     }
 
+    private boolean isTrustedAppWebViewUrl() {
+        if (webView == null) return false;
+        final String[] urlHolder = new String[1];
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+            urlHolder[0] = webView.getUrl();
+        } else {
+            final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
+            runOnUiThread(() -> {
+                urlHolder[0] = webView.getUrl();
+                latch.countDown();
+            });
+            try {
+                latch.await(1500, java.util.concurrent.TimeUnit.MILLISECONDS);
+            } catch (InterruptedException ignored) {
+                return false;
+            }
+        }
+        String currentUrl = urlHolder[0];
+        return currentUrl != null && currentUrl.startsWith("https://" + APP_ASSET_HOST + "/");
+    }
+
     private WebResourceResponse handleLocalBookRequest(WebResourceRequest request, Uri uri) {
+        String appOrigin = "https://" + APP_ASSET_HOST;
         Map<String, String> corsHeaders = new HashMap<>();
-        corsHeaders.put("Access-Control-Allow-Origin", "*");
+        corsHeaders.put("Access-Control-Allow-Origin", appOrigin);
+        corsHeaders.put("Vary", "Origin");
         corsHeaders.put("Access-Control-Allow-Methods", "GET, OPTIONS");
-        corsHeaders.put("Access-Control-Allow-Headers", "*");
+        corsHeaders.put("Access-Control-Allow-Headers", "Content-Type");
+
+        Map<String, String> reqHeaders = request.getRequestHeaders();
+        String originHeader = reqHeaders != null ? reqHeaders.get("Origin") : null;
+        if (originHeader == null && reqHeaders != null) {
+            originHeader = reqHeaders.get("origin");
+        }
+        if ((originHeader != null && !appOrigin.equalsIgnoreCase(originHeader)) || request.isForMainFrame()) {
+            return new WebResourceResponse(
+                "text/plain",
+                "utf-8",
+                403,
+                "Forbidden",
+                corsHeaders,
+                new ByteArrayInputStream(new byte[0])
+            );
+        }
 
         if ("OPTIONS".equalsIgnoreCase(request.getMethod())) {
             return new WebResourceResponse(
@@ -271,16 +392,18 @@ public class MainActivity extends AppCompatActivity {
     public class NekoAndroidStorageInterface {
         @JavascriptInterface
         public boolean isAvailable() {
-            return true;
+            return isTrustedAppWebViewUrl();
         }
 
         @JavascriptInterface
         public boolean hasStoragePermission() {
+            if (!isTrustedAppWebViewUrl()) return false;
             return hasExternalStoragePermission();
         }
 
         @JavascriptInterface
         public void requestStoragePermission() {
+            if (!isTrustedAppWebViewUrl()) return;
             runOnUiThread(() -> {
                 if (hasExternalStoragePermission()) {
                     notifyStoragePermissionChanged(true);
@@ -309,7 +432,7 @@ public class MainActivity extends AppCompatActivity {
 
         @JavascriptInterface
         public String scanBooks() {
-            if (!hasExternalStoragePermission()) {
+            if (!isTrustedAppWebViewUrl() || !hasExternalStoragePermission()) {
                 return "[]";
             }
             JSONArray results = new JSONArray();
@@ -368,28 +491,38 @@ public class MainActivity extends AppCompatActivity {
 
     private boolean handleExternalNavigation(String url) {
         if (url == null || url.isEmpty()) return false;
-        if (url.startsWith("mailto:") || url.startsWith("tel:") || url.startsWith("intent:") || url.startsWith("paypal:") || url.contains("paypal.com")) {
+        Uri parsed = Uri.parse(url);
+        String host = parsed.getHost();
+        if (APP_ASSET_HOST.equalsIgnoreCase(host) || LOCAL_BOOK_HOST.equalsIgnoreCase(host)) {
+            return false;
+        }
+        if (url.startsWith("mailto:")
+            || url.startsWith("tel:")
+            || url.startsWith("whatsapp:")
+            || url.startsWith("paypal:")
+            || url.startsWith("https://")
+            || url.startsWith("http://")) {
             openInExternalApp(url);
             return true;
         }
-        return false;
+        return true;
     }
 
     private void openInExternalApp(String url) {
+        if (url == null || url.isEmpty()) return;
+        if (!(url.startsWith("https://")
+            || url.startsWith("http://")
+            || url.startsWith("mailto:")
+            || url.startsWith("tel:")
+            || url.startsWith("whatsapp:")
+            || url.startsWith("paypal:"))) {
+            return;
+        }
         try {
             Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            intent.addCategory(Intent.CATEGORY_BROWSABLE);
             startActivity(intent);
         } catch (Exception ignored) {
         }
     }
-
-    @Override
-    public void onBackPressed() {
-        if (webView != null && webView.canGoBack()) {
-            webView.goBack();
-        } else {
-            super.onBackPressed();
-        }
-    }
 }
-

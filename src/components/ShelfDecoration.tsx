@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useId, memo } from 'react';
+import React, { useState, useRef, useEffect, memo } from 'react';
 import {
   ShelfBookendId,
   ShelfDecorConfig,
@@ -202,200 +202,53 @@ export const ShelfDecoration: React.FC<ShelfDecorationProps> = memo(({
 /* ==========================================================================
    Bookends (Sujetalibros Izquierdo & Derecho descansando sobre la repisa)
    ========================================================================== */
+const BOOKEND_IMAGE_PATHS: Record<
+  Exclude<ShelfBookendId, 'none' | 'dark-dynamic' | 'readers-silhouette'>,
+  string
+> = {
+  'fairy-wings': '/decorations/bookends/fairy-wings.png',
+  'gothic-raven-skull': '/decorations/bookends/gothic-raven-skull.png',
+  'dark-rose-sword': '/decorations/bookends/dark-rose-sword.png',
+};
+
 export const ShelfBookendArt: React.FC<{
   id: Exclude<ShelfBookendId, 'none'>;
   side: 'left' | 'right';
   className?: string;
 }> = memo(({ id, side, className = 'w-full h-full' }) => {
-  const uid = useId().replace(/:/g, '');
   const isRight = side === 'right';
+  const resolvedId: Exclude<ShelfBookendId, 'none' | 'dark-dynamic'> =
+    id === 'dark-dynamic'
+      ? isRight
+        ? 'dark-rose-sword'
+        : 'gothic-raven-skull'
+      : id;
 
-  switch (id) {
-    // 0. DARK CAMBIANTE (Vista combinada en miniatura)
-    case 'dark-dynamic':
-      return (
-        <ShelfBookendArt
-          id={isRight ? 'dark-rose-sword' : 'gothic-raven-skull'}
-          side={side}
-          className={className}
-        />
-      );
-    // 1. SUJETALIBROS LECTORES EN SILUETA (Chica a la izq., Chico a la der.)
-    case 'readers-silhouette':
-      return (
-        <svg viewBox="0 10 80 110" preserveAspectRatio="xMidYMax meet" className={className} aria-hidden="true">
-          <ellipse cx="40" cy="117.5" rx="34" ry="2.2" fill="rgba(0,0,0,0.65)" />
-          {/* Metal L-plate base & book spine wall */}
-          {isRight ? (
-            <>
-              <rect x="2" y="42" width="4" height="75" rx="1" fill="#18181b" stroke="#3f3f46" strokeWidth="0.9" />
-              <path d="M2 113 H75 L78 117 H2 Z" fill="#09090b" stroke="#3f3f46" strokeWidth="0.9" />
-              {/* Seated Boy Silhouette facing books */}
-              <g transform="translate(8, 0)">
-                <circle cx="24" cy="52" r="9.5" fill="#09090b" />
-                <path d="M19 44 Q28 40 34 45 L30 49 Z" fill="#09090b" />
-                <path
-                  d="M12 66 C12 61 24 60 28 67 L32 89 L49 79 L62 110 L51 114 L44 96 L28 114 L10 113 C7 98 10 78 12 66 Z"
-                  fill="#09090b"
-                  stroke="#27272a"
-                  strokeWidth="0.8"
-                />
-                {/* Open book held outward */}
-                <path d="M40 73 L56 64 L60 72 L45 81 Z" fill="#09090b" />
-              </g>
-            </>
-          ) : (
-            <>
-              <rect x="74" y="42" width="4" height="75" rx="1" fill="#18181b" stroke="#3f3f46" strokeWidth="0.9" />
-              <path d="M78 113 H5 L2 117 H78 Z" fill="#09090b" stroke="#3f3f46" strokeWidth="0.9" />
-              {/* Seated Girl Silhouette with ponytail */}
-              <circle cx="52" cy="53" r="9.5" fill="#09090b" />
-              <path d="M58 46 Q68 42 70 57 Q64 56 61 52 Z" fill="#09090b" />
-              <path
-                d="M64 67 C64 61 52 61 48 68 L44 89 L29 79 L14 111 L26 114 L34 97 L50 114 L66 113 C69 98 67 78 64 67 Z"
-                fill="#09090b"
-                stroke="#27272a"
-                strokeWidth="0.8"
-              />
-              {/* Open book */}
-              <path d="M36 73 L20 64 L16 72 L31 81 Z" fill="#09090b" />
-            </>
-          )}
-        </svg>
-      );
+  let src: string;
+  let flipRight = false;
 
-    // 2. SUJETALIBROS ALAS DE HADA (Madera de nogal + vitral ámbar)
-    case 'fairy-wings': {
-      const wingGradId = `nlWingStained-${side}-${uid}`;
-      return (
-        <svg viewBox="0 6 82 114" preserveAspectRatio="xMidYMax meet" className={className} aria-hidden="true">
-          <defs>
-            <linearGradient id={wingGradId} x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#fde68a" stopOpacity="0.9" />
-              <stop offset="55%" stopColor="#fb923c" stopOpacity="0.82" />
-              <stop offset="100%" stopColor="#f43f5e" stopOpacity="0.72" />
-            </linearGradient>
-          </defs>
-          <ellipse cx="41" cy="117.5" rx="36" ry="2.2" fill="rgba(0,0,0,0.62)" />
-          <g transform={isRight ? 'translate(82,0) scale(-1,1)' : undefined}>
-            {/* Walnut L-frame bracket */}
-            <rect x="68" y="14" width="11" height="101" rx="2" fill="#5c3a21" stroke="#3b2313" strokeWidth="1.2" />
-            <rect x="6" y="108" width="73" height="9" rx="2" fill="#452714" stroke="#29170b" strokeWidth="1.2" />
-            {/* Upper Stained-Glass Fairy Wing */}
-            <path
-              d="M68 72 C46 56 20 38 14 14 C32 22 52 34 68 54 Z"
-              fill={`url(#${wingGradId})`}
-              stroke="#78350f"
-              strokeWidth="1.6"
-            />
-            <path d="M68 62 L24 27 M68 67 L32 45 M50 40 L45 55" stroke="#92400e" strokeWidth="1" opacity="0.7" />
-            {/* Lower Fairy Wing */}
-            <path
-              d="M68 74 C44 68 18 76 12 96 C26 105 52 104 68 92 Z"
-              fill={`url(#${wingGradId})`}
-              stroke="#78350f"
-              strokeWidth="1.6"
-            />
-            <path d="M68 82 L22 92 M50 76 L40 99" stroke="#92400e" strokeWidth="1" opacity="0.7" />
-          </g>
-        </svg>
-      );
-    }
-
-    // 3. SUJETALIBROS CRÁNEO Y CUERVO GÓTICO (Dark gratis)
-    case 'gothic-raven-skull':
-      return (
-        <svg viewBox="0 6 80 114" preserveAspectRatio="xMidYMax meet" className={className} aria-hidden="true">
-          <defs>
-            <linearGradient id={`nlBoneSkull-${uid}`} x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#f5f5f4" />
-              <stop offset="60%" stopColor="#d6d3d1" />
-              <stop offset="100%" stopColor="#78716c" />
-            </linearGradient>
-          </defs>
-          <ellipse cx="40" cy="117.5" rx="34" ry="2.2" fill="rgba(0,0,0,0.72)" />
-          <g transform={isRight ? 'translate(80,0) scale(-1,1)' : undefined}>
-            {/* Obsidian Gothic L-bracket */}
-            <rect x="67" y="14" width="9" height="101" rx="2" fill="#18181b" stroke="#3f3f46" strokeWidth="1.2" />
-            <rect x="8" y="109" width="68" height="8" rx="2" fill="#09090b" stroke="#3f3f46" strokeWidth="1.2" />
-            {/* Carved gothic skull resting on base */}
-            <path
-              d="M23 93 C21 76 34 65 48 68 C58 70 64 78 62 91 C60 98 55 101 53 109 H33 L31 100 C26 98 24 96 23 93 Z"
-              fill={`url(#nlBoneSkull-${uid})`}
-              stroke="#44403c"
-              strokeWidth="1.2"
-            />
-            {/* Skull eye sockets & teeth */}
-            <ellipse cx="36" cy="84" rx="4.8" ry="5.5" fill="#09090b" />
-            <ellipse cx="50" cy="85" rx="4.4" ry="5.2" fill="#09090b" />
-            <circle cx="36" cy="84" r="1.4" fill="#fb7185" opacity="0.7" />
-            <polygon points="42,91 39.5,96 44.5,96" fill="#09090b" />
-            <line x1="37" y1="102" x2="37" y2="108" stroke="#44403c" strokeWidth="1.2" />
-            <line x1="43" y1="102" x2="43" y2="108" stroke="#44403c" strokeWidth="1.2" />
-            <line x1="49" y1="102" x2="49" y2="108" stroke="#44403c" strokeWidth="1.2" />
-            {/* Perched Midnight Raven atop the skull */}
-            <path
-              d="M29 66 C26 52 34 39 47 36 C56 34 62 41 61 52 L53 69 L37 68 Z"
-              fill="#09090b"
-              stroke="#52525b"
-              strokeWidth="1.1"
-            />
-            <path d="M29 63 L14 75 L25 71 L20 79 L35 68 Z" fill="#18181b" stroke="#3f3f46" strokeWidth="0.9" />
-            <circle cx="52" cy="34" r="8" fill="#09090b" stroke="#52525b" strokeWidth="1" />
-            <polygon points="58,32 69,36 58,39" fill="#334155" stroke="#94a3b8" strokeWidth="0.6" />
-            <circle cx="54" cy="33" r="1.5" fill="#fda4af" />
-            <path d="M41 67 L40 72 M48 67 L47 72" stroke="#52525b" strokeWidth="1.5" strokeLinecap="round" />
-          </g>
-        </svg>
-      );
-
-    // 5. SUJETALIBROS ESPADA GÓTICA Y ROSAS CARMESÍ (Dark VIP)
-    case 'dark-rose-sword':
-      return (
-        <svg viewBox="0 6 80 114" preserveAspectRatio="xMidYMax meet" className={className} aria-hidden="true">
-          <defs>
-            <linearGradient id={`nlSwordBlade-${uid}`} x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#64748b" />
-              <stop offset="50%" stopColor="#f8fafc" />
-              <stop offset="100%" stopColor="#475569" />
-            </linearGradient>
-          </defs>
-          <ellipse cx="40" cy="117.5" rx="34" ry="2.2" fill="rgba(0,0,0,0.74)" />
-          <g transform={isRight ? 'translate(80,0) scale(-1,1)' : undefined}>
-            {/* Pointed gothic arch L-bracket */}
-            <path
-              d="M62 115 V30 C62 18 71 10 76 10 V115 Z"
-              fill="#18181b"
-              stroke="#52525b"
-              strokeWidth="1.2"
-            />
-            <rect x="9" y="109" width="67" height="8" rx="2" fill="#09090b" stroke="#52525b" strokeWidth="1.2" />
-            {/* Sword blade rising behind roses */}
-            <polygon points="39,14 44,24 44,109 34,109 34,24" fill={`url(#nlSwordBlade-${uid})`} stroke="#1e293b" strokeWidth="1" />
-            <line x1="39" y1="22" x2="39" y2="104" stroke="#334155" strokeWidth="1" />
-            {/* Ornate dark crossguard & pommel */}
-            <path d="M25 36 Q39 42 53 36 L51 41 Q39 46 27 41 Z" fill="#27272a" stroke="#e2e8f0" strokeWidth="0.9" />
-            <rect x="36.5" y="19" width="5" height="18" rx="1.5" fill="#18181b" stroke="#71717a" strokeWidth="0.8" />
-            <circle cx="39" cy="17" r="3.4" fill="#be123c" stroke="#fda4af" strokeWidth="0.8" />
-            {/* Climbing thorny vine & crimson roses */}
-            <path d="M24 109 Q34 90 48 76 Q32 62 43 44" fill="none" stroke="#3f6212" strokeWidth="2.4" strokeLinecap="round" />
-            <g transform="translate(26,99)">
-              <circle cx="0" cy="0" r="9.5" fill="#881337" stroke="#4c0519" strokeWidth="0.9" />
-              <path d="M-6 -2 C-5 -7 5 -7 5 -1 C4 4 -4 5 -6 -2 Z" fill="#e11d48" />
-              <circle cx="0" cy="-1" r="2.6" fill="#4c0519" />
-            </g>
-            <g transform="translate(46,80)">
-              <circle cx="0" cy="0" r="8.5" fill="#9f1239" stroke="#4c0519" strokeWidth="0.9" />
-              <path d="M-5 -2 C-4 -6 4 -6 4 -1 C4 3 -4 4 -5 -2 Z" fill="#f43f5e" />
-            </g>
-            <g transform="translate(36,61)">
-              <circle cx="0" cy="0" r="7.5" fill="#881337" />
-              <path d="M-4 -1 C-3 -5 4 -5 3 -1 C3 2 -3 3 -4 -1 Z" fill="#e11d48" />
-            </g>
-          </g>
-        </svg>
-      );
+  if (resolvedId === 'readers-silhouette') {
+    src = isRight
+      ? '/decorations/bookends/readers-silhouette-right.png'
+      : '/decorations/bookends/readers-silhouette-left.png';
+  } else {
+    src = BOOKEND_IMAGE_PATHS[resolvedId];
+    flipRight = isRight;
   }
+
+  return (
+    <img
+      src={src}
+      alt=""
+      aria-hidden="true"
+      draggable={false}
+      loading="lazy"
+      decoding="async"
+      className={`${className} object-contain object-bottom drop-shadow-[0_4px_8px_rgba(0,0,0,0.72)] pointer-events-none select-none ${
+        flipRight ? '-scale-x-100' : ''
+      }`}
+    />
+  );
 });
 
 interface ShelfBookendProps {
@@ -453,8 +306,8 @@ export const ShelfBookend: React.FC<ShelfBookendProps> = memo(({
               gridSlot
                 ? 'w-full max-w-[78px] sm:max-w-[96px] md:max-w-[106px] aspect-[2/3] mx-auto'
                 : compact
-                ? 'w-[38px] sm:w-[50px] h-[90px] sm:h-[118px] shrink-0'
-                : 'w-[44px] sm:w-[58px] md:w-[66px] h-[96px] sm:h-[128px] md:h-[142px] shrink-0'
+                ? 'w-[54px] sm:w-[70px] h-[92px] sm:h-[120px] shrink-0'
+                : 'w-[60px] sm:w-[76px] md:w-[86px] h-[100px] sm:h-[130px] md:h-[146px] shrink-0'
             }`
       }`}
     >

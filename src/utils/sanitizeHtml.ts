@@ -37,6 +37,24 @@ const ALLOWED_STYLE_PROPS = new Set([
 
 const SAFE_DATA_IMAGE_RE = /^data:image\/(?:png|jpeg|jpg|gif|webp);base64,[A-Za-z0-9+/=]+$/i;
 const SAFE_HTTPS_URL_RE = /^https:\/\/[^\s"'<>()\\]+$/i;
+const SAFE_FONT_FAMILY_RE = /^['",\-a-zA-Z0-9\s]{1,120}$/;
+const MAX_SANITIZE_HTML_CHARS = 4_000_000;
+
+/**
+ * Validates CSS font-family strings so poisoned storage or backups cannot inject CSS rules.
+ */
+export function sanitizeFontFamily(
+  rawFont?: string | null,
+  fallback = "'Quicksand', sans-serif"
+): string {
+  if (!rawFont || typeof rawFont !== 'string') return fallback;
+  const trimmed = rawFont.trim();
+  if (!trimmed || !SAFE_FONT_FAMILY_RE.test(trimmed)) return fallback;
+  if (/(?:url|expression|var|calc|@import|javascript:|behavior|binding)/i.test(trimmed)) {
+    return fallback;
+  }
+  return trimmed;
+}
 
 /**
  * Validates image URLs (allows only HTTPS image URLs or raster Base64 images,
@@ -45,7 +63,7 @@ const SAFE_HTTPS_URL_RE = /^https:\/\/[^\s"'<>()\\]+$/i;
 export function sanitizeImageUrl(rawUrl?: string | null): string | null {
   if (!rawUrl || typeof rawUrl !== 'string') return null;
   const trimmed = rawUrl.trim();
-  if (!trimmed) return null;
+  if (!trimmed || trimmed.length > 16_000_000) return null;
   if (SAFE_DATA_IMAGE_RE.test(trimmed)) return trimmed;
   if (SAFE_HTTPS_URL_RE.test(trimmed)) return trimmed;
   return null;
@@ -64,20 +82,23 @@ function sanitizeHref(rawHref?: string | null): string | null {
 }
 
 /**
- * Keeps only benign CSS declarations and rejects url(), expression(), etc.
+ * Keeps only benign CSS declarations and rejects url(), expression(), comments, escapes, etc.
  */
 function sanitizeInlineStyle(rawStyle?: string | null): string {
   if (!rawStyle || typeof rawStyle !== 'string') return '';
-  if (/url\s*\(|expression\s*\(|@import|javascript:|behavior\s*:|binding\s*:/i.test(rawStyle)) {
+  const noComments = rawStyle.replace(/\/\*[\s\S]*?\*\//g, '');
+  if (
+    /\\|url\s*\(|expression\s*\(|var\s*\(|@import|javascript:|behavior\s*:|binding\s*:/i.test(noComments)
+  ) {
     return '';
   }
   const safeDeclarations: string[] = [];
-  for (const decl of rawStyle.split(';')) {
+  for (const decl of noComments.split(';')) {
     const colonIdx = decl.indexOf(':');
     if (colonIdx === -1) continue;
     const prop = decl.slice(0, colonIdx).trim().toLowerCase();
     const val = decl.slice(colonIdx + 1).trim();
-    if (!ALLOWED_STYLE_PROPS.has(prop) || !val) continue;
+    if (!ALLOWED_STYLE_PROPS.has(prop) || !val || val.length > 120) continue;
     if (/[<>{}`\\]/.test(val)) continue;
     safeDeclarations.push(`${prop}: ${val}`);
   }
@@ -113,7 +134,14 @@ function cleanElementTree(root: Element): void {
     const attrs = Array.from(el.attributes);
     for (const attr of attrs) {
       const name = attr.name.toLowerCase();
-      if (name.startsWith('on') || name === 'srcdoc' || name === 'formaction' || name === 'action') {
+      if (
+        name.startsWith('on') ||
+        name === 'srcdoc' ||
+        name === 'formaction' ||
+        name === 'action' ||
+        name === 'data-note-id' ||
+        name === 'data-hl-id'
+      ) {
         el.removeAttribute(attr.name);
         continue;
       }
@@ -148,8 +176,13 @@ function cleanElementTree(root: Element): void {
 
       if (name === 'alt' || name === 'title' || name === 'colspan' || name === 'rowspan' || name === 'class') {
         if (name === 'class') {
-          // Allow benign utility classes only
-          const safeClass = attr.value.replace(/[^a-zA-Z0-9_\-\s]/g, '').trim();
+          // Allow benign utility classes only and prevent spoofing internal interactive note classes
+          const safeClass = attr.value
+            .replace(/[^a-zA-Z0-9_\-\s]/g, '')
+            .split(/\s+/)
+            .filter((cls) => cls && cls !== 'nl-inline-note-icon')
+            .join(' ')
+            .trim();
           if (safeClass) el.setAttribute('class', safeClass);
           else el.removeAttribute('class');
         }
@@ -171,11 +204,13 @@ function cleanElementTree(root: Element): void {
  */
 export function sanitizeEpubHtml(rawHtml: string): string {
   if (!rawHtml || typeof rawHtml !== 'string') return '';
+  const boundedHtml =
+    rawHtml.length > MAX_SANITIZE_HTML_CHARS ? rawHtml.slice(0, MAX_SANITIZE_HTML_CHARS) : rawHtml;
   if (typeof DOMParser === 'undefined') {
-    return rawHtml.replace(/<[^>]+>/g, '');
+    return boundedHtml.replace(/<[^>]+>/g, '');
   }
   const parser = new DOMParser();
-  const doc = parser.parseFromString(rawHtml, 'text/html');
+  const doc = parser.parseFromString(boundedHtml, 'text/html');
   const body = doc.body;
   if (!body) return '';
   cleanElementTree(body);

@@ -278,6 +278,7 @@ export type ShelfDecorPropId =
 export interface ShelfDecorConfig {
   theme: ShelfDecorTheme;
   enabledProps: ShelfDecorPropId[];
+  hiddenSlotIds?: string[];
   bookend?: ShelfBookendId;
   ledGlow: boolean;
   hangingVines: boolean;

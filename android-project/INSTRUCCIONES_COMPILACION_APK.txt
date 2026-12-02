@@ -1,33 +1,41 @@
-🐾 NEKOLOVER READ — PAQUETE DE PROYECTO ANDROID / APK 🖤
-============================================================
+NEKOLOVER READ — PAQUETE ANDROID / APK PARA UPTODOWN (v1.1.0 · API 35)
+==========================================================================
 
-Este archivo ZIP contiene el proyecto nativo Android completo configurado con Gradle,
-código Java, iconos, recursos y los archivos compilados de la aplicación web
-para funcionar 100% OFFLINE en cualquier teléfono o tablet Android.
+Este ZIP contiene el proyecto Android nativo completo con Gradle, el puente
+nativo NekoAndroidStorage (escáner automático de PDF/EPUB/TXT en el teléfono),
+seguridad HTTPS estricta (usesCleartextTraffic="false") y la última compilación
+web 100% OFFLINE integrada dentro de app/src/main/assets/dist.
 
-CÓMO GENERAR TU ARCHIVO .APK EN 2 MINUTOS:
+1. GENERAR APK FIRMADO DE PRODUCCIÓN (OBLIGATORIO PARA PUBLICAR EN UPTODOWN)
+--------------------------------------------------------------------------
+Para subir tu app a Uptodown debes compilar un APK en modo "release" firmado con
+tu propia llave (.jks). No subas app-debug.apk a Uptodown.
 
-OPCIÓN 1: CON ANDROID STUDIO (Recomendado)
--------------------------------------------
 1. Descomprime este archivo ZIP en tu computadora.
-2. Abre Android Studio.
-3. Haz clic en "Open" y selecciona la carpeta descomprimida "android-project".
-4. Espera a que Gradle sincronice las dependencias automáticamente.
-5. En el menú superior, ve a:
-   Build > Build Bundle(s) / APK(s) > Build APK(s)
-6. ¡Listo! Android Studio compilará el archivo:
-   app/build/outputs/apk/debug/app-debug.apk
-7. Pásalo a tu celular Android y tócalo para instalar.
+2. Abre Android Studio y haz clic en "Open" sobre la carpeta descomprimida.
+3. Espera a que Gradle termine de sincronizar.
+4. En el menú superior ve a:
+   Build > Generate Signed Bundle / APK...
+5. Selecciona "APK" (NO "Android App Bundle") y pulsa Next.
+6. Haz clic en "Create new..." para crear tu llave (.jks), completa tu contraseña
+   y guarda ese archivo .jks en un lugar seguro (NUNCA lo pierdas; lo necesitarás
+   para todas tus actualizaciones futuras en Uptodown).
+7. En "Build Variants", selecciona "release" y pulsa Create/Finish.
+8. Tu archivo listo para subir a Uptodown estará en:
+   app/release/app-release.apk (o app/build/outputs/apk/release/app-release.apk).
 
-OPCIÓN 2: POR TERMINAL (Línea de comandos)
--------------------------------------------
-En la carpeta del proyecto, ejecuta:
-- En Windows:
-    gradlew.bat assembleDebug
-- En Mac / Linux:
-    ./gradlew assembleDebug
+2. PROBAR RÁPIDO EN TU TELÉFONO (MODO DEBUG)
+--------------------------------------------------------------------------
+- En Android Studio: Build > Build Bundle(s) / APK(s) > Build APK(s)
+- O por terminal:
+  Windows: gradlew.bat assembleDebug
+  Mac/Linux: ./gradlew assembleDebug
+- El APK de prueba se genera en: app/build/outputs/apk/debug/app-debug.apk
 
-El APK se generará en:
-app/build/outputs/apk/debug/app-debug.apk
-
-¡Disfruta de NekoLover Read en tu móvil Android! 🐾📖
+3. CONFIGURACIÓN CLAVE INCLUIDA EN ESTA VERSIÓN
+--------------------------------------------------------------------------
+- Package ID: com.nekolover.read
+- Versión: 1.1.0 (versionCode 2)
+- SDK: minSdk 23 (Android 6.0) / compileSdk 35 / targetSdk 35
+- Rotación libre habilitada para teléfonos, foldables y tablets
+- Escáner local de libros (READ_EXTERNAL_STORAGE <= API 32 / MANAGE_EXTERNAL_STORAGE)

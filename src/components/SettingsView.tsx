@@ -144,33 +144,48 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         ...effectiveDecorConfig,
         theme: 'none',
         enabledProps: [],
+        hiddenSlotIds: [],
         bookend: 'none',
         ledGlow: false,
         hangingVines: false,
       });
       return;
     }
-    onUpdateShelfDecorConfig?.(getPresetConfigForUser(theme, Boolean(isVip)));
+    onUpdateShelfDecorConfig?.({
+      ...getPresetConfigForUser(theme, Boolean(isVip)),
+      hiddenSlotIds: [],
+    });
   };
 
   const handleRandomizeDecor = () => {
-    onUpdateShelfDecorConfig?.(randomizeShelfDecorConfig(Boolean(isVip)));
+    onUpdateShelfDecorConfig?.({
+      ...randomizeShelfDecorConfig(Boolean(isVip)),
+      hiddenSlotIds: [],
+    });
   };
 
   const handleRemoveSingleDecorProp = (propId: ShelfDecorPropId) => {
     const nextProps = effectiveDecorConfig.enabledProps.filter((id) => id !== propId);
+    const nextHidden = (effectiveDecorConfig.hiddenSlotIds || []).filter(
+      (s) => !s.startsWith(`decor:${propId}:`)
+    );
     const hasBookend = Boolean(effectiveDecorConfig.bookend && effectiveDecorConfig.bookend !== 'none');
     onUpdateShelfDecorConfig?.({
       ...effectiveDecorConfig,
       enabledProps: nextProps,
+      hiddenSlotIds: nextHidden,
       theme: nextProps.length === 0 && !hasBookend ? 'none' : effectiveDecorConfig.theme,
     });
   };
 
   const handleRemoveDecorBookend = () => {
+    const nextHidden = (effectiveDecorConfig.hiddenSlotIds || []).filter(
+      (s) => !s.startsWith('bookend:')
+    );
     onUpdateShelfDecorConfig?.({
       ...effectiveDecorConfig,
       bookend: 'none',
+      hiddenSlotIds: nextHidden,
       theme: effectiveDecorConfig.enabledProps.length === 0 ? 'none' : effectiveDecorConfig.theme,
     });
   };

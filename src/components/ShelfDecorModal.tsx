@@ -37,6 +37,7 @@ export const ShelfDecorModal: React.FC<ShelfDecorModalProps> = ({
   const [draft, setDraft] = useState<ShelfDecorConfig>(() => ({
     theme: config.theme,
     enabledProps: [...config.enabledProps],
+    hiddenSlotIds: config.hiddenSlotIds ? [...config.hiddenSlotIds] : [],
     bookend: config.bookend ?? 'none',
     ledGlow: config.ledGlow,
     hangingVines: config.hangingVines,
@@ -50,6 +51,7 @@ export const ShelfDecorModal: React.FC<ShelfDecorModalProps> = ({
     setDraft({
       theme: config.theme,
       enabledProps: [...config.enabledProps],
+      hiddenSlotIds: config.hiddenSlotIds ? [...config.hiddenSlotIds] : [],
       bookend: config.bookend ?? 'none',
       ledGlow: config.ledGlow,
       hangingVines: config.hangingVines,
@@ -61,13 +63,13 @@ export const ShelfDecorModal: React.FC<ShelfDecorModalProps> = ({
 
   const handleSelectPreset = (presetId: Exclude<ShelfDecorTheme, 'none'>) => {
     const nextCfg = getPresetConfigForUser(presetId, Boolean(isVip));
-    setDraft(nextCfg);
+    setDraft({ ...nextCfg, hiddenSlotIds: [] });
     setFilterCat(presetId);
   };
 
   const handleRandomize = () => {
     const randomCfg = randomizeShelfDecorConfig(Boolean(isVip));
-    setDraft(randomCfg);
+    setDraft({ ...randomCfg, hiddenSlotIds: [] });
     setFilterCat(randomCfg.theme === 'none' ? 'all' : randomCfg.theme);
   };
 
@@ -82,10 +84,12 @@ export const ShelfDecorModal: React.FC<ShelfDecorModalProps> = ({
         bookendId !== 'none' && prev.theme === 'none' && bookendMeta
           ? bookendMeta.category
           : prev.theme;
+      const nextHidden = (prev.hiddenSlotIds || []).filter((s) => !s.startsWith('bookend:'));
       return {
         ...prev,
         theme: nextTheme,
         bookend: bookendId,
+        hiddenSlotIds: nextHidden,
       };
     });
   };
@@ -103,6 +107,10 @@ export const ShelfDecorModal: React.FC<ShelfDecorModalProps> = ({
         ? prev.enabledProps.filter((id) => id !== propId)
         : [...prev.enabledProps, propId];
 
+      const nextHidden = (prev.hiddenSlotIds || []).filter(
+        (s) => !s.startsWith(`decor:${propId}:`)
+      );
+
       const itemMeta = SHELF_DECOR_CATALOG.find((c) => c.id === propId);
       const nextTheme: ShelfDecorTheme =
         nextProps.length === 0 && (prev.bookend ?? 'none') === 'none'
@@ -115,6 +123,7 @@ export const ShelfDecorModal: React.FC<ShelfDecorModalProps> = ({
         ...prev,
         theme: nextTheme,
         enabledProps: nextProps,
+        hiddenSlotIds: nextHidden,
       };
     });
   };
@@ -123,6 +132,7 @@ export const ShelfDecorModal: React.FC<ShelfDecorModalProps> = ({
     setDraft({
       theme: 'none',
       enabledProps: [],
+      hiddenSlotIds: [],
       bookend: 'none',
       ledGlow: false,
       hangingVines: false,

@@ -23,14 +23,14 @@ const resolveEnv = (
 
 const normalizeSupabaseRestUrl = (rawUrl: string): string => {
   const trimmed = rawUrl.trim().replace(/\/+$/, '');
-  if (!trimmed || !/^https?:\/\//i.test(trimmed)) return DEFAULT_SUPABASE_URL;
+  if (!trimmed || !/^https:\/\//i.test(trimmed)) return DEFAULT_SUPABASE_URL;
   if (/\/rest\/v1$/i.test(trimmed)) return `${trimmed}/`;
   return `${trimmed}/rest/v1/`;
 };
 
 const normalizeSupabaseFunctionsUrl = (rawFnUrl: string, restUrl: string): string => {
   const trimmed = rawFnUrl.trim().replace(/\/+$/, '');
-  if (trimmed && /^https?:\/\//i.test(trimmed)) {
+  if (trimmed && /^https:\/\//i.test(trimmed)) {
     return /\/functions\/v1$/i.test(trimmed) ? `${trimmed}/` : `${trimmed}/functions/v1/`;
   }
   if (/\/rest\/v1\/?$/i.test(restUrl)) {
@@ -267,16 +267,10 @@ export async function verificarCodigo(codigo: string): Promise<VerificarCodigoRe
       message: 'Este código VIP ya venció. Renueva tu suscripción para recibir un código activo.'
     };
   }
-  if (rpcResult.state === 'inactive') {
+  if (rpcResult.state === 'inactive' || rpcResult.state === 'not_found') {
     return {
       success: false,
-      message: 'El código existe en Supabase, pero su estado actual no está "activo".'
-    };
-  }
-  if (rpcResult.state === 'not_found') {
-    return {
-      success: false,
-      message: 'El código ingresado no existe o no tiene estado "activo" en la base de datos de Supabase.'
+      message: 'El código ingresado no es válido o no se encuentra activo.'
     };
   }
   if (rpcResult.state === 'network_error') {
@@ -354,15 +348,10 @@ export async function verificarCodigo(codigo: string): Promise<VerificarCodigoRe
       expiresAt: fallbackExpiry,
       data: foundRecord
     };
-  } else if (inactiveRecord) {
-    return {
-      success: false,
-      message: `El código existe en Supabase, pero su estado actual no está "activo".`
-    };
   } else {
     return {
       success: false,
-      message: 'El código ingresado no existe o no tiene estado "activo" en la base de datos de Supabase.'
+      message: 'El código ingresado no es válido o no se encuentra activo.'
     };
   }
 }
@@ -477,6 +466,20 @@ export interface ConsentimientoPayload {
  */
 export async function registrarConsentimientoEnSupabase(payload: ConsentimientoPayload): Promise<boolean> {
   try {
+    const cleanPayload: ConsentimientoPayload = {
+      consent_id: String(payload.consent_id || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64),
+      consent_type: payload.consent_type,
+      terms_accepted: Boolean(payload.terms_accepted),
+      privacy_accepted: Boolean(payload.privacy_accepted),
+      refund_policy_accepted: Boolean(payload.refund_policy_accepted),
+      legal_version: String(payload.legal_version || '1.1.0').slice(0, 24),
+      accepted_at: String(payload.accepted_at || new Date().toISOString()).slice(0, 40),
+      user_agent: typeof payload.user_agent === 'string' ? payload.user_agent.slice(0, 220) : undefined,
+      codigo_activacion:
+        typeof payload.codigo_activacion === 'string'
+          ? payload.codigo_activacion.replace(/[^A-Za-z0-9._:/+#-]/g, '').slice(0, 64)
+          : undefined
+    };
     const response = await fetch(`${SUPABASE_URL}consentimientos`, {
       method: 'POST',
       headers: {
@@ -486,7 +489,7 @@ export async function registrarConsentimientoEnSupabase(payload: ConsentimientoP
         'Prefer': 'return=minimal'
       },
       referrerPolicy: 'no-referrer',
-      body: JSON.stringify(payload)
+      body: JSON.stringify(cleanPayload)
     });
 
     return response.ok;
@@ -560,6 +563,14 @@ export async function registrarPagoMovilEnSupabase(
 
   const reportId = `PM-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
 
+  const safeBcvRate =
+    typeof payload.tasaBcvReferencia === 'number' &&
+    Number.isFinite(payload.tasaBcvReferencia) &&
+    payload.tasaBcvReferencia > 1 &&
+    payload.tasaBcvReferencia < 100000
+      ? Number(payload.tasaBcvReferencia.toFixed(4))
+      : null;
+
   const body = {
     reporte_id: reportId,
     referencia: cleanRef,
@@ -567,7 +578,7 @@ export async function registrarPagoMovilEnSupabase(
     telefono_emisor: cleanPhone,
     monto_bs: cleanAmount || 'Tasa BCV del día ($2 USD)',
     monto_usd: 2.0,
-    tasa_bcv: payload.tasaBcvReferencia ?? null,
+    tasa_bcv: safeBcvRate,
     contacto_usuario: cleanContact,
     banco_destino: 'Banesco',
     estado: 'pendiente',
@@ -600,27 +611,11 @@ export async function registrarPagoMovilEnSupabase(
       };
     }
 
-    let detail = `HTTP ${response.status}`;
-    try {
-      const errText = await response.text();
-      if (errText) {
-        console.warn('Error de Supabase al guardar Pago Móvil:', response.status, errText);
-        try {
-          const parsedErr = JSON.parse(errText);
-          if (parsedErr?.message) {
-            detail = `${detail}: ${String(parsedErr.message).slice(0, 120)}`;
-          }
-        } catch {
-          // Ignore non-JSON error body
-        }
-      }
-    } catch {}
-
     return {
       success: true,
       savedToSupabase: false,
       reportId,
-      message: `Comprobante [${reportId}] generado (Supabase respondió ${detail}). Envíalo por WhatsApp con el botón verde para validar tu referencia y recibir tu código VIP.`
+      message: `Comprobante [${reportId}] generado. Envíalo por WhatsApp con el botón verde para validar tu referencia y recibir tu código VIP.`
     };
   } catch (err) {
     console.warn('Error de red al conectar con Supabase Pago Móvil:', err);

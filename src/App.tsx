@@ -39,7 +39,7 @@ import {
   extractTxtDescription
 } from './utils/bookMetadata';
 import { OfflineIndicator } from './components/PWAInstallButton';
-import { safeJsonParse, sanitizeImageUrl } from './utils/sanitizeHtml';
+import { safeJsonParse, sanitizeEpubHtml, sanitizeFontFamily, sanitizeImageUrl } from './utils/sanitizeHtml';
 
 const Reader = lazy(() => import('./components/Reader').then((m) => ({ default: m.Reader })));
 const QuotesVault = lazy(() => import('./components/QuotesVault').then((m) => ({ default: m.QuotesVault })));
@@ -120,11 +120,22 @@ export default function App() {
   });
 
   const [currentTheme, setCurrentTheme] = useState<ThemeId>(() => {
-    return (localStorage.getItem('nl_theme') as ThemeId) || 'kawaii-dark';
+    const validThemes: ThemeId[] = [
+      'kawaii-dark',
+      'vanilla-fresa',
+      'vanilla-fresa-claro',
+      'azul-cielo-claro',
+      'lila-claro',
+      'nocturno',
+      'brujita-lavanda',
+      'carmesi-vampiro'
+    ];
+    const saved = localStorage.getItem('nl_theme') as ThemeId;
+    return validThemes.includes(saved) ? saved : 'kawaii-dark';
   });
 
   const [currentFont, setCurrentFont] = useState<string>(() => {
-    return localStorage.getItem('nl_font') || "'Quicksand', sans-serif";
+    return sanitizeFontFamily(localStorage.getItem('nl_font'), "'Quicksand', sans-serif");
   });
 
   const [readingStats, setReadingStats] = useState<ReadingStatsData>(() => {
@@ -133,21 +144,24 @@ export default function App() {
 
   // Reading Configurations & Settings
   const [readerMode, setReaderMode] = useState<ReaderModeId>(() => {
-    return (localStorage.getItem('nl_reader_mode') as ReaderModeId) || 'dark-oled';
+    const validReaderModes: ReaderModeId[] = ['dark-oled', 'vanilla-fresa', 'sepia-pergamino', 'azul-abisal', 'papel-dia'];
+    const saved = localStorage.getItem('nl_reader_mode') as ReaderModeId;
+    return validReaderModes.includes(saved) ? saved : 'dark-oled';
   });
 
   const [containerWidth, setContainerWidth] = useState<'normal' | 'wide' | 'narrow'>(() => {
-    return (localStorage.getItem('nl_container_width') as any) || 'normal';
+    const saved = localStorage.getItem('nl_container_width');
+    return saved === 'normal' || saved === 'wide' || saved === 'narrow' ? saved : 'normal';
   });
 
   const [lineHeight, setLineHeight] = useState<number>(() => {
-    const saved = localStorage.getItem('nl_line_height');
-    return saved ? Number(saved) : 1.8;
+    const saved = Number(localStorage.getItem('nl_line_height'));
+    return Number.isFinite(saved) && saved >= 1.1 && saved <= 3.0 ? saved : 1.8;
   });
 
   const [fontSize, setFontSize] = useState<number>(() => {
-    const saved = localStorage.getItem('nl_font_size');
-    return saved ? Number(saved) : 18;
+    const saved = Number(localStorage.getItem('nl_font_size'));
+    return Number.isFinite(saved) && saved >= 12 && saved <= 36 ? saved : 18;
   });
 
   const DEFAULT_HEADER_CONFIG: HeaderButtonsConfig = {
@@ -232,9 +246,17 @@ export default function App() {
       typeof parsed.bookend === 'string' && isValidShelfBookend(parsed.bookend)
         ? parsed.bookend
         : DEFAULT_SHELF_DECOR.bookend;
+    const hiddenSlotIds = Array.isArray(parsed.hiddenSlotIds)
+      ? Array.from(
+          new Set(
+            parsed.hiddenSlotIds.filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
+          )
+        )
+      : [];
     return {
       theme,
       enabledProps: enabledProps.length > 0 || theme === 'none' ? enabledProps : DEFAULT_SHELF_DECOR.enabledProps,
+      hiddenSlotIds,
       bookend,
       ledGlow: typeof parsed.ledGlow === 'boolean' ? parsed.ledGlow : true,
       hangingVines: typeof parsed.hangingVines === 'boolean' ? parsed.hangingVines : true,
@@ -253,9 +275,17 @@ export default function App() {
           )
         )
       : [];
+    const hiddenSlotIds = Array.isArray(cfg.hiddenSlotIds)
+      ? Array.from(
+          new Set(
+            cfg.hiddenSlotIds.filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
+          )
+        )
+      : [];
     const sanitizedCfg: ShelfDecorConfig = {
       theme,
       enabledProps: normalizedProps,
+      hiddenSlotIds,
       bookend: typeof cfg.bookend === 'string' && isValidShelfBookend(cfg.bookend) ? cfg.bookend : 'none',
       ledGlow: typeof cfg.ledGlow === 'boolean' ? cfg.ledGlow : true,
       hangingVines: typeof cfg.hangingVines === 'boolean' ? cfg.hangingVines : true,
@@ -272,7 +302,9 @@ export default function App() {
   const [currentView, setCurrentView] = useState<'library' | 'quotes' | 'bookmarks' | 'stats' | 'reader' | 'settings' | 'vip'>(() => {
     try {
       const params = new URLSearchParams(window.location.search);
-      if (params.get('view') === 'vip') return 'vip';
+      const viewParam = params.get('view');
+      const path = window.location.pathname.toLowerCase();
+      if (viewParam === 'vip' || path === '/vip') return 'vip';
       return 'library';
     } catch {
       return 'library';
@@ -298,8 +330,41 @@ export default function App() {
   const [vipFeatureReason, setVipFeatureReason] = useState<'music' | 'fonts' | 'shelf_bg' | 'stickers' | 'highlights' | 'notes' | 'shelf_decor' | null>(null);
 
   // Legal Modal State (Términos, Privacidad, Cookies, Reembolso, Auditoría)
-  const [isLegalModalOpen, setIsLegalModalOpen] = useState<boolean>(false);
-  const [legalModalTab, setLegalModalTab] = useState<LegalTab>('terms');
+  const [isLegalModalOpen, setIsLegalModalOpen] = useState<boolean>(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const pageParam = params.get('page');
+      const path = window.location.pathname.toLowerCase();
+      return (
+        path === '/privacidad' ||
+        path === '/terminos' ||
+        path === '/reembolso' ||
+        path === '/eliminar-datos' ||
+        pageParam === 'privacidad' ||
+        pageParam === 'terminos' ||
+        pageParam === 'reembolso' ||
+        pageParam === 'eliminar-datos'
+      );
+    } catch {
+      return false;
+    }
+  });
+  const [legalModalTab, setLegalModalTab] = useState<LegalTab>(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const pageParam = params.get('page');
+      const path = window.location.pathname.toLowerCase();
+      if (path === '/privacidad' || path === '/eliminar-datos' || pageParam === 'privacidad' || pageParam === 'eliminar-datos') {
+        return 'privacy';
+      }
+      if (path === '/reembolso' || pageParam === 'reembolso') {
+        return 'refund';
+      }
+      return 'terms';
+    } catch {
+      return 'terms';
+    }
+  });
 
   const handleOpenLegalModal = (tab: LegalTab = 'terms') => {
     setLegalModalTab(tab);
@@ -1094,8 +1159,18 @@ export default function App() {
 
         const pendingItems = scanned
           .filter((item) => {
-            if (!item?.name || !item?.path) return false;
-            const key = `${item.name.toLowerCase()}|${formatBookFileSize(Number(item.size) || 0)}`;
+            if (!item || typeof item.name !== 'string' || typeof item.path !== 'string') return false;
+            const nameLower = item.name.toLowerCase();
+            if (
+              !nameLower.endsWith('.pdf') &&
+              !nameLower.endsWith('.epub') &&
+              !nameLower.endsWith('.txt') &&
+              !nameLower.endsWith('.md')
+            ) {
+              return false;
+            }
+            if (item.path.includes('\0') || item.path.length > 2048) return false;
+            const key = `${nameLower}|${formatBookFileSize(Number(item.size) || 0)}`;
             if (existingKeys.has(key)) return false;
             existingKeys.add(key);
             return true;
@@ -1754,6 +1829,11 @@ export default function App() {
 
   const handleImportBackup = useCallback(async (file: File) => {
     try {
+      const MAX_BACKUP_BYTES = 25 * 1024 * 1024;
+      if (file.size > MAX_BACKUP_BYTES) {
+        showToast('⚠️ El archivo de respaldo supera el tamaño máximo seguro (25 MB).');
+        return;
+      }
       const text = await file.text();
       const parsed = safeJsonParse<Record<string, any> | null>(text, null, isPlainRecord);
       if (!parsed || (!Array.isArray(parsed.quotes) && !Array.isArray(parsed.collections) && !isPlainRecord(parsed.pageNotes))) {
@@ -1761,13 +1841,153 @@ export default function App() {
         return;
       }
 
-      if (Array.isArray(parsed.collections)) setCollections(parsed.collections);
-      if (Array.isArray(parsed.quotes)) setQuotes(parsed.quotes);
-      if (isPlainRecord(parsed.highlights)) setHighlights(parsed.highlights);
-      if (Array.isArray(parsed.bookmarks)) setBookmarks(parsed.bookmarks);
-      if (Array.isArray(parsed.savedBookmarkDesigns)) setSavedBookmarkDesigns(parsed.savedBookmarkDesigns);
-      if (isPlainRecord(parsed.stickers)) setStickers(parsed.stickers);
-      if (isPlainRecord(parsed.pageNotes)) setPageNotes(parsed.pageNotes);
+      if (Array.isArray(parsed.collections)) {
+        const cleanCols: BookCollection[] = parsed.collections
+          .filter((c: any) => isPlainRecord(c) && typeof c.id === 'string' && typeof c.name === 'string')
+          .slice(0, 200)
+          .map((c: any) => ({
+            id: String(c.id).slice(0, 80),
+            name: String(c.name).trim().slice(0, 80),
+            emoji: typeof c.emoji === 'string' ? c.emoji.slice(0, 12) : '📚',
+            createdAt: typeof c.createdAt === 'number' && Number.isFinite(c.createdAt) ? c.createdAt : Date.now()
+          }));
+        setCollections(cleanCols);
+      }
+
+      if (Array.isArray(parsed.quotes)) {
+        const cleanQuotes: Quote[] = parsed.quotes
+          .filter((q: any) => isPlainRecord(q) && typeof q.id === 'string' && typeof q.text === 'string')
+          .slice(0, 5000)
+          .map((q: any) => ({
+            id: String(q.id).slice(0, 80),
+            bookId: typeof q.bookId === 'string' ? q.bookId.slice(0, 80) : '',
+            bookTitle: typeof q.bookTitle === 'string' ? q.bookTitle.slice(0, 200) : 'Libro',
+            chapter: typeof q.chapter === 'string' ? q.chapter.slice(0, 140) : '',
+            page: typeof q.page === 'number' && Number.isFinite(q.page) ? Math.max(1, q.page) : undefined,
+            emotion: typeof q.emotion === 'string' ? q.emotion.slice(0, 40) : '✨',
+            text: String(q.text).slice(0, 4000),
+            comment: typeof q.comment === 'string' ? q.comment.slice(0, 2000) : undefined,
+            createdAt: typeof q.createdAt === 'number' && Number.isFinite(q.createdAt) ? q.createdAt : Date.now()
+          }));
+        setQuotes(cleanQuotes);
+      }
+
+      if (isPlainRecord(parsed.highlights)) {
+        const cleanHighlights: Record<string, TextHighlight[]> = {};
+        const validColors = new Set(['pink', 'purple', 'lila', 'gris', 'rosa-pastel', 'rojo', 'gold', 'emerald']);
+        for (const [k, list] of Object.entries(parsed.highlights).slice(0, 5000)) {
+          if (!Array.isArray(list)) continue;
+          const items: TextHighlight[] = list
+            .filter((h: any) => isPlainRecord(h) && typeof h.id === 'string' && typeof h.text === 'string')
+            .slice(0, 200)
+            .map((h: any) => ({
+              id: String(h.id).slice(0, 80),
+              bookId: typeof h.bookId === 'string' ? h.bookId.slice(0, 80) : '',
+              page: typeof h.page === 'number' && Number.isFinite(h.page) ? Math.max(1, Math.round(h.page)) : 1,
+              text: String(h.text).slice(0, 1500),
+              color: (validColors.has(String(h.color)) ? String(h.color) : 'gold') as TextHighlight['color'],
+              createdAt: typeof h.createdAt === 'number' && Number.isFinite(h.createdAt) ? h.createdAt : Date.now()
+            }));
+          if (items.length > 0) cleanHighlights[String(k).slice(0, 120)] = items;
+        }
+        setHighlights(cleanHighlights);
+      }
+
+      const validBookmarkStyles = new Set<BookmarkStyleId>([
+        'dark-romance-art',
+        'fantasia-art',
+        'kawaii-dark-art',
+        'vainilla-fresa',
+        'dark-reborn',
+        'lila-pastel',
+        'azul-cielo',
+        'fantasia-dorada'
+      ]);
+
+      if (Array.isArray(parsed.bookmarks)) {
+        const cleanBookmarks: Bookmark[] = parsed.bookmarks
+          .filter((b: any) => isPlainRecord(b) && typeof b.id === 'string' && typeof b.bookId === 'string')
+          .slice(0, 3000)
+          .map((b: any) => ({
+            id: String(b.id).slice(0, 80),
+            bookId: String(b.bookId).slice(0, 80),
+            bookTitle: typeof b.bookTitle === 'string' ? b.bookTitle.slice(0, 200) : 'Libro',
+            page: typeof b.page === 'number' && Number.isFinite(b.page) ? Math.max(1, b.page) : 1,
+            note: typeof b.note === 'string' ? b.note.slice(0, 500) : undefined,
+            styleId:
+              typeof b.styleId === 'string' && validBookmarkStyles.has(b.styleId as BookmarkStyleId)
+                ? (b.styleId as BookmarkStyleId)
+                : undefined,
+            customDesignId: typeof b.customDesignId === 'string' ? b.customDesignId.slice(0, 80) : undefined,
+            quoteText: typeof b.quoteText === 'string' ? b.quoteText.slice(0, 500) : undefined,
+            label: typeof b.label === 'string' ? b.label.slice(0, 120) : undefined,
+            createdAt: typeof b.createdAt === 'number' && Number.isFinite(b.createdAt) ? b.createdAt : Date.now()
+          }));
+        setBookmarks(cleanBookmarks);
+      }
+
+      if (Array.isArray(parsed.savedBookmarkDesigns)) {
+        const cleanDesigns: SavedBookmarkDesign[] = parsed.savedBookmarkDesigns
+          .filter((d: any) => isPlainRecord(d) && typeof d.id === 'string' && typeof d.styleId === 'string')
+          .slice(0, 200)
+          .map((d: any) => ({
+            id: String(d.id).slice(0, 80),
+            title: typeof d.title === 'string' ? d.title.slice(0, 100) : typeof d.name === 'string' ? d.name.slice(0, 100) : 'Diseño',
+            quoteText: typeof d.quoteText === 'string' ? d.quoteText.slice(0, 500) : '',
+            author: typeof d.author === 'string' ? d.author.slice(0, 120) : undefined,
+            referenceLabel: typeof d.referenceLabel === 'string' ? d.referenceLabel.slice(0, 120) : undefined,
+            comment: typeof d.comment === 'string' ? d.comment.slice(0, 500) : undefined,
+            styleId: validBookmarkStyles.has(d.styleId as BookmarkStyleId)
+              ? (d.styleId as BookmarkStyleId)
+              : 'dark-reborn',
+            includeComment: Boolean(d.includeComment),
+            createdAt: typeof d.createdAt === 'number' && Number.isFinite(d.createdAt) ? d.createdAt : Date.now()
+          }));
+        setSavedBookmarkDesigns(cleanDesigns);
+      }
+
+      if (isPlainRecord(parsed.stickers)) {
+        const cleanStickers: Record<string, PageSticker[]> = {};
+        for (const [k, list] of Object.entries(parsed.stickers).slice(0, 3000)) {
+          if (!Array.isArray(list)) continue;
+          const items: PageSticker[] = list
+            .filter((s: any) => isPlainRecord(s) && typeof s.id === 'string' && typeof s.emoji === 'string')
+            .slice(0, 60)
+            .map((s: any) => ({
+              id: String(s.id).slice(0, 80),
+              emoji: String(s.emoji).slice(0, 16),
+              x: typeof s.x === 'number' && Number.isFinite(s.x) ? Math.max(0, Math.min(100, s.x)) : 50,
+              y: typeof s.y === 'number' && Number.isFinite(s.y) ? Math.max(0, Math.min(100, s.y)) : 50,
+              scale: typeof s.scale === 'number' && Number.isFinite(s.scale) ? Math.max(0.3, Math.min(3.5, s.scale)) : 1,
+              rotation: typeof s.rotation === 'number' && Number.isFinite(s.rotation) ? Math.max(-360, Math.min(360, s.rotation)) : undefined,
+              isLocked: Boolean(s.isLocked ?? s.locked)
+            }));
+          if (items.length > 0) cleanStickers[String(k).slice(0, 120)] = items;
+        }
+        setStickers(cleanStickers);
+      }
+
+      if (isPlainRecord(parsed.pageNotes)) {
+        const cleanNotes: Record<string, PageNote[]> = {};
+        for (const [k, list] of Object.entries(parsed.pageNotes).slice(0, 5000)) {
+          if (!Array.isArray(list)) continue;
+          const items: PageNote[] = list
+            .filter((n: any) => isPlainRecord(n) && typeof n.id === 'string' && typeof n.note === 'string')
+            .slice(0, 100)
+            .map((n: any) => ({
+              id: String(n.id).slice(0, 80),
+              bookId: typeof n.bookId === 'string' ? n.bookId.slice(0, 80) : '',
+              page: typeof n.page === 'number' && Number.isFinite(n.page) ? Math.max(1, Math.round(n.page)) : 1,
+              lineText: typeof n.lineText === 'string' ? n.lineText.slice(0, 500) : '',
+              note: String(n.note).slice(0, 4000),
+              createdAt: typeof n.createdAt === 'number' && Number.isFinite(n.createdAt) ? n.createdAt : Date.now(),
+              updatedAt: typeof n.updatedAt === 'number' && Number.isFinite(n.updatedAt) ? n.updatedAt : undefined
+            }));
+          if (items.length > 0) cleanNotes[String(k).slice(0, 120)] = items;
+        }
+        setPageNotes(cleanNotes);
+      }
+
       if (isPlainRecord(parsed.readingStats) && isPlainRecord(parsed.readingStats.dailyRecords) && Array.isArray(parsed.readingStats.sessions)) {
         const importedStats = parsed.readingStats as ReadingStatsData;
         saveReadingStats(importedStats);
@@ -1776,24 +1996,41 @@ export default function App() {
 
       if (isPlainRecord(parsed.preferences)) {
         const p = parsed.preferences;
-        if (typeof p.theme === 'string') setCurrentTheme(p.theme as ThemeId);
-        if (typeof p.font === 'string') setCurrentFont(p.font);
+        const validThemes: ThemeId[] = [
+          'kawaii-dark',
+          'vanilla-fresa',
+          'vanilla-fresa-claro',
+          'azul-cielo-claro',
+          'lila-claro',
+          'nocturno',
+          'brujita-lavanda',
+          'carmesi-vampiro'
+        ];
+        if (typeof p.theme === 'string' && validThemes.includes(p.theme as ThemeId)) {
+          setCurrentTheme(p.theme as ThemeId);
+        }
+        if (typeof p.font === 'string') {
+          setCurrentFont(sanitizeFontFamily(p.font, "'Quicksand', sans-serif"));
+        }
         if (typeof p.isNightMode === 'boolean') setIsNightMode(p.isNightMode);
-        if (typeof p.readerMode === 'string') {
+        const validReaderModes: ReaderModeId[] = ['dark-oled', 'vanilla-fresa', 'sepia-pergamino', 'azul-abisal', 'papel-dia'];
+        if (typeof p.readerMode === 'string' && validReaderModes.includes(p.readerMode as ReaderModeId)) {
           setReaderMode(p.readerMode as ReaderModeId);
           localStorage.setItem('nl_reader_mode', p.readerMode);
         }
-        if (typeof p.containerWidth === 'string') {
-          setContainerWidth(p.containerWidth as 'normal' | 'wide' | 'narrow');
+        if (p.containerWidth === 'normal' || p.containerWidth === 'wide' || p.containerWidth === 'narrow') {
+          setContainerWidth(p.containerWidth);
           localStorage.setItem('nl_container_width', p.containerWidth);
         }
-        if (typeof p.lineHeight === 'number') {
-          setLineHeight(p.lineHeight);
-          localStorage.setItem('nl_line_height', String(p.lineHeight));
+        if (typeof p.lineHeight === 'number' && Number.isFinite(p.lineHeight)) {
+          const clampedLh = Math.max(1.1, Math.min(3.0, p.lineHeight));
+          setLineHeight(clampedLh);
+          localStorage.setItem('nl_line_height', String(clampedLh));
         }
-        if (typeof p.fontSize === 'number') {
-          setFontSize(p.fontSize);
-          localStorage.setItem('nl_font_size', String(p.fontSize));
+        if (typeof p.fontSize === 'number' && Number.isFinite(p.fontSize)) {
+          const clampedFs = Math.max(12, Math.min(36, Math.round(p.fontSize)));
+          setFontSize(clampedFs);
+          localStorage.setItem('nl_font_size', String(clampedFs));
         }
         if (typeof p.shelfStyle === 'string') {
           const validStyles: ShelfStyle[] = ['kawaii-bat', 'fantasy-gold', 'dark-gothic', 'wood-oak', 'digital-neon'];
@@ -1813,7 +2050,15 @@ export default function App() {
         }
         if (isPlainRecord(p.headerConfig)) {
           setHeaderConfig((prev) => {
-            const next = { ...prev, ...p.headerConfig };
+            const hc = p.headerConfig;
+            const next: HeaderButtonsConfig = {
+              showNightMode: typeof hc.showNightMode === 'boolean' ? hc.showNightMode : prev.showNightMode,
+              showMusic: typeof hc.showMusic === 'boolean' ? hc.showMusic : prev.showMusic,
+              showTheme: typeof hc.showTheme === 'boolean' ? hc.showTheme : prev.showTheme,
+              showStats: typeof hc.showStats === 'boolean' ? hc.showStats : prev.showStats,
+              showQuotes: typeof hc.showQuotes === 'boolean' ? hc.showQuotes : prev.showQuotes,
+              showBookmarks: typeof hc.showBookmarks === 'boolean' ? hc.showBookmarks : prev.showBookmarks
+            };
             localStorage.setItem('nl_header_config', JSON.stringify(next));
             return next;
           });
@@ -1828,11 +2073,13 @@ export default function App() {
 
       // Merge reading progress, favorites, categories & collections onto matching books
       if (Array.isArray(parsed.booksMeta)) {
+        const validCats = new Set(['reading', 'unread', 'completed', 'abandoned']);
         const metaById = new Map<string, any>();
         const metaByFileKey = new Map<string, any>();
-        parsed.booksMeta.forEach((m: any) => {
-          if (m?.id) metaById.set(String(m.id), m);
-          if (m?.fileName) {
+        parsed.booksMeta.slice(0, 5000).forEach((m: any) => {
+          if (!isPlainRecord(m)) return;
+          if (m.id) metaById.set(String(m.id), m);
+          if (m.fileName) {
             metaByFileKey.set(`${String(m.fileName).toLowerCase()}|${m.fileSize || ''}`, m);
           }
         });
@@ -1845,16 +2092,29 @@ export default function App() {
             if (!m) return b;
             return {
               ...b,
-              category: m.category || b.category,
+              category: typeof m.category === 'string' && validCats.has(m.category) ? (m.category as Book['category']) : b.category,
               favorite: typeof m.favorite === 'boolean' ? m.favorite : b.favorite,
-              collectionIds: Array.isArray(m.collectionIds) ? m.collectionIds : b.collectionIds,
-              currentPage: typeof m.currentPage === 'number' ? m.currentPage : b.currentPage,
-              totalPages: typeof m.totalPages === 'number' ? m.totalPages : b.totalPages,
-              progressPercent: typeof m.progressPercent === 'number' ? m.progressPercent : b.progressPercent,
-              genres: Array.isArray(m.genres) ? m.genres : b.genres,
-              description: typeof m.description === 'string' ? m.description : b.description,
-              publisher: typeof m.publisher === 'string' ? m.publisher : b.publisher,
-              publishedYear: typeof m.publishedYear === 'string' ? m.publishedYear : b.publishedYear
+              collectionIds: Array.isArray(m.collectionIds)
+                ? m.collectionIds.filter((cid: unknown): cid is string => typeof cid === 'string').slice(0, 50)
+                : b.collectionIds,
+              currentPage:
+                typeof m.currentPage === 'number' && Number.isFinite(m.currentPage)
+                  ? Math.max(1, Math.round(m.currentPage))
+                  : b.currentPage,
+              totalPages:
+                typeof m.totalPages === 'number' && Number.isFinite(m.totalPages)
+                  ? Math.max(1, Math.round(m.totalPages))
+                  : b.totalPages,
+              progressPercent:
+                typeof m.progressPercent === 'number' && Number.isFinite(m.progressPercent)
+                  ? Math.max(0, Math.min(100, Math.round(m.progressPercent)))
+                  : b.progressPercent,
+              genres: Array.isArray(m.genres)
+                ? m.genres.filter((g: unknown): g is string => typeof g === 'string').map((g: string) => g.slice(0, 48)).slice(0, 10)
+                : b.genres,
+              description: typeof m.description === 'string' ? sanitizeEpubHtml(m.description).slice(0, 4000) : b.description,
+              publisher: typeof m.publisher === 'string' ? m.publisher.slice(0, 120) : b.publisher,
+              publishedYear: typeof m.publishedYear === 'string' ? m.publishedYear.slice(0, 12) : b.publishedYear
             };
           });
           saveBooksToDB(updated);

@@ -11,6 +11,7 @@ export interface VipSubscriptionData {
   autoRenew: boolean;
   activationCode?: string;
   integrityTag?: string;
+  cryptoTag?: string;
 }
 
 export interface ConsentLogRecord {
@@ -32,7 +33,10 @@ const STORAGE_KEY = 'nl_vip_subscription';
 const LEGACY_PREMIUM_KEY = 'usuario_premium';
 const CONSENT_LOGS_KEY = 'nl_legal_consent_logs';
 const COOKIE_CONSENT_KEY = 'consentimiento_privacidad';
+const RATE_LIMIT_KEY = 'nl_vip_rl';
 const INTEGRITY_SALT = 'NL-VIP-CORE-2026-DARK-REBORN';
+const MAX_CODE_ATTEMPTS = 5;
+const BASE_LOCKOUT_MS = 60_000;
 
 const FREE_PLAN_DATA: VipSubscriptionData = {
   isVip: false,
@@ -43,15 +47,17 @@ const FREE_PLAN_DATA: VipSubscriptionData = {
   autoRenew: false
 };
 
-function computeVipIntegrityTag(sub: {
+function buildIntegrityPayload(sub: {
   isVip: boolean;
   subscribedAt: number | null;
   expiresAt: number | null;
   paymentMethod: string;
   activationCode?: string;
 }): string {
-  const payload = [
+  const origin = typeof window !== 'undefined' && window.location ? window.location.origin : 'neko-local';
+  return [
     INTEGRITY_SALT,
+    origin,
     getOrCreateDeviceId(),
     sub.isVip ? '1' : '0',
     String(sub.subscribedAt ?? 0),
@@ -59,6 +65,16 @@ function computeVipIntegrityTag(sub: {
     sub.paymentMethod || '',
     (sub.activationCode || '').toUpperCase()
   ].join('|');
+}
+
+function computeVipIntegrityTag(sub: {
+  isVip: boolean;
+  subscribedAt: number | null;
+  expiresAt: number | null;
+  paymentMethod: string;
+  activationCode?: string;
+}): string {
+  const payload = buildIntegrityPayload(sub);
 
   let h1 = 0x811c9dc5;
   let h2 = 0x9e3779b9;
@@ -70,6 +86,27 @@ function computeVipIntegrityTag(sub: {
     h2 = Math.imul(h2, 0x85ebca6b) >>> 0;
   }
   return `${h1.toString(36)}-${h2.toString(36)}`;
+}
+
+async function computeVipCryptoTag(sub: {
+  isVip: boolean;
+  subscribedAt: number | null;
+  expiresAt: number | null;
+  paymentMethod: string;
+  activationCode?: string;
+}): Promise<string | undefined> {
+  try {
+    if (typeof crypto === 'undefined' || !crypto.subtle || typeof TextEncoder === 'undefined') {
+      return undefined;
+    }
+    const payload = buildIntegrityPayload(sub);
+    const bytes = new TextEncoder().encode(payload);
+    const hashBuf = await crypto.subtle.digest('SHA-256', bytes);
+    const arr = Array.from(new Uint8Array(hashBuf));
+    return arr.map((b) => b.toString(16).padStart(2, '0')).join('');
+  } catch {
+    return undefined;
+  }
 }
 
 function isValidVipObject(val: unknown): val is VipSubscriptionData {
@@ -86,15 +123,30 @@ class VipManager {
   private listeners: Set<(isVip: boolean) => void> = new Set();
   private approvedPayPalIds: Set<string> = new Set();
   private memorySubscription: VipSubscriptionData | null = null;
+  private failedAttempts = 0;
+  private lockoutUntil = 0;
 
   constructor() {
     if (typeof window !== 'undefined') {
+      // Cargar estado de bloqueo temporal contra fuerza bruta si existe
+      try {
+        const rawRl = localStorage.getItem(RATE_LIMIT_KEY);
+        const parsedRl = safeJsonParse<{ attempts?: number; until?: number } | null>(rawRl, null);
+        if (parsedRl && typeof parsedRl.attempts === 'number' && typeof parsedRl.until === 'number') {
+          this.failedAttempts = Math.max(0, parsedRl.attempts);
+          this.lockoutUntil = Math.max(0, parsedRl.until);
+        }
+      } catch {}
+
       // Siempre recalcular desde el estado verificado e ignorar cualquier payload arbitrario del evento
       window.addEventListener('vip_status_changed', () => {
         this.notify(this.isVip());
       });
       window.addEventListener('storage', (e: StorageEvent) => {
         if (e.key === LEGACY_PREMIUM_KEY || e.key === STORAGE_KEY) {
+          if (e.key === LEGACY_PREMIUM_KEY && localStorage.getItem(LEGACY_PREMIUM_KEY)) {
+            localStorage.removeItem(LEGACY_PREMIUM_KEY);
+          }
           this.notify(this.isVip());
         }
       });
@@ -124,10 +176,24 @@ class VipManager {
         return { ...FREE_PLAN_DATA };
       }
 
-      // Verificar fecha de expiración válida (no expirada ni manipulada con un horizonte irreal > 400 días)
+      // Verificar fechas coherentes (no expirada, no creada en el futuro ni manipulada > 395 días)
       const now = Date.now();
-      const maxFutureMs = 400 * 24 * 60 * 60 * 1000;
-      if (!data.expiresAt || typeof data.expiresAt !== 'number' || now > data.expiresAt || data.expiresAt - now > maxFutureMs) {
+      const maxFutureMs = 395 * 24 * 60 * 60 * 1000;
+      if (
+        !data.subscribedAt ||
+        typeof data.subscribedAt !== 'number' ||
+        data.subscribedAt > now + 60_000 ||
+        !data.expiresAt ||
+        typeof data.expiresAt !== 'number' ||
+        data.expiresAt <= data.subscribedAt ||
+        now > data.expiresAt ||
+        data.expiresAt - now > maxFutureMs
+      ) {
+        localStorage.removeItem(LEGACY_PREMIUM_KEY);
+        return { ...FREE_PLAN_DATA };
+      }
+
+      if (!data.activationCode || !/^[A-Za-z0-9._:/+#-]{4,64}$/.test(data.activationCode)) {
         localStorage.removeItem(LEGACY_PREMIUM_KEY);
         return { ...FREE_PLAN_DATA };
       }
@@ -171,7 +237,7 @@ class VipManager {
     return this.getSubscription();
   }
 
-  private persistVerifiedSubscription(subInput: Omit<VipSubscriptionData, 'integrityTag'>): VipSubscriptionData {
+  private persistVerifiedSubscription(subInput: Omit<VipSubscriptionData, 'integrityTag' | 'cryptoTag'>): VipSubscriptionData {
     const integrityTag = computeVipIntegrityTag({
       isVip: subInput.isVip,
       subscribedAt: subInput.subscribedAt,
@@ -188,22 +254,86 @@ class VipManager {
     this.memorySubscription = signedData;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(signedData));
-      localStorage.setItem(LEGACY_PREMIUM_KEY, 'true');
+      localStorage.removeItem(LEGACY_PREMIUM_KEY);
     } catch (e) {
       console.warn('No se pudo persistir VIP en localStorage, manteniendo sesión en memoria:', e);
     }
+
+    // Calcular y adjuntar sello criptográfico SHA-256 de forma asíncrona
+    void computeVipCryptoTag({
+      isVip: subInput.isVip,
+      subscribedAt: subInput.subscribedAt,
+      expiresAt: subInput.expiresAt,
+      paymentMethod: subInput.paymentMethod,
+      activationCode: subInput.activationCode
+    }).then((cryptoTag) => {
+      if (!cryptoTag) return;
+      if (this.memorySubscription?.integrityTag === integrityTag) {
+        const hardened = { ...signedData, cryptoTag };
+        this.memorySubscription = hardened;
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(hardened));
+        } catch {}
+      }
+    });
+
     this.notify(true);
     return signedData;
   }
 
+  private recordFailedAttempt(): void {
+    this.failedAttempts += 1;
+    if (this.failedAttempts >= MAX_CODE_ATTEMPTS) {
+      const multiplier = Math.min(4, Math.max(1, this.failedAttempts - MAX_CODE_ATTEMPTS + 1));
+      this.lockoutUntil = Date.now() + BASE_LOCKOUT_MS * multiplier;
+    }
+    try {
+      localStorage.setItem(
+        RATE_LIMIT_KEY,
+        JSON.stringify({ attempts: this.failedAttempts, until: this.lockoutUntil })
+      );
+    } catch {}
+  }
+
+  private resetFailedAttempts(): void {
+    this.failedAttempts = 0;
+    this.lockoutUntil = 0;
+    try {
+      localStorage.removeItem(RATE_LIMIT_KEY);
+    } catch {}
+  }
+
   /**
-   * Revalidación silenciosa al arrancar para revocar códigos desactivados en Supabase.
+   * Revalidación silenciosa al arrancar para revocar códigos alterados o desactivados en Supabase.
    */
   public async revalidateWithServer(): Promise<void> {
     const current = this.getSubscription();
     if (!current.isVip || !current.activationCode) return;
-    // Solo revalidar códigos provenientes de Supabase (no IDs locales de sesión PayPal si no empiezan como código)
-    if (current.paymentMethod.startsWith('Código Activación')) return;
+
+    // Verificar firma SHA-256 si está presente en el registro guardado
+    if (current.cryptoTag) {
+      const expectedCrypto = await computeVipCryptoTag({
+        isVip: current.isVip,
+        subscribedAt: current.subscribedAt,
+        expiresAt: current.expiresAt,
+        paymentMethod: current.paymentMethod,
+        activationCode: current.activationCode
+      });
+      if (expectedCrypto && current.cryptoTag !== expectedCrypto) {
+        this.cancel();
+        return;
+      }
+    }
+
+    // Si proviene de aprobación directa de PayPal en esta sesión hace < 24h, mantener gracia temporal mientras sincroniza
+    if (
+      current.paymentMethod.startsWith('Código Activación') &&
+      this.approvedPayPalIds.has(current.activationCode.toUpperCase()) &&
+      current.subscribedAt &&
+      Date.now() - current.subscribedAt < 24 * 60 * 60 * 1000
+    ) {
+      return;
+    }
 
     const status = await revalidarCodigoSilencioso(current.activationCode);
     if (status === 'invalid') {
@@ -213,9 +343,18 @@ class VipManager {
 
   /**
    * Validación asíncrona de código de activación:
-   * Consulta en tiempo real la base de datos de Supabase mediante GET fetch en la tabla "suscripciones".
+   * Consulta en tiempo real la base de datos de Supabase mediante RPC/REST con límite anti-fuerza bruta.
    */
   public async activateWithCodeAsync(code: string, email?: string): Promise<{ success: boolean; message: string; sub?: VipSubscriptionData }> {
+    const now = Date.now();
+    if (this.lockoutUntil > now) {
+      const waitSec = Math.max(1, Math.ceil((this.lockoutUntil - now) / 1000));
+      return {
+        success: false,
+        message: `Demasiados intentos fallidos. Por seguridad, espera ${waitSec} segundos antes de intentar otro código.`
+      };
+    }
+
     const cleanCode = code.replace(/\s+/g, '').trim();
     if (!cleanCode) {
       return { 
@@ -234,17 +373,18 @@ class VipManager {
     try {
       const supRes = await verificarCodigo(cleanCode);
       if (supRes.success) {
+        this.resetFailedAttempts();
         const matchedCode = supRes.matchedCode || cleanCode;
-        const now = Date.now();
+        const tsNow = Date.now();
         const thirtyDays = 30 * 24 * 60 * 60 * 1000;
         const maxFutureMs = 395 * 24 * 60 * 60 * 1000;
         const resolvedExpiresAt =
-          supRes.expiresAt && supRes.expiresAt > now
-            ? Math.min(supRes.expiresAt, now + maxFutureMs)
-            : now + thirtyDays;
+          supRes.expiresAt && supRes.expiresAt > tsNow
+            ? Math.min(supRes.expiresAt, tsNow + maxFutureMs)
+            : tsNow + thirtyDays;
         const subData = this.persistVerifiedSubscription({
           isVip: true,
-          subscribedAt: now,
+          subscribedAt: tsNow,
           expiresAt: resolvedExpiresAt,
           planName: 'Suscripción Mensual VIP ($2 USD/mes)',
           paymentMethod: `Supabase [${matchedCode}]`,
@@ -269,16 +409,19 @@ class VipManager {
 
       // Si acaba de completar el pago oficial de PayPal en esta sesión, permitir su ID aprobado
       if (this.approvedPayPalIds.has(cleanCode.toUpperCase())) {
+        this.resetFailedAttempts();
         return this.activateWithCode(cleanCode, email);
       }
 
+      this.recordFailedAttempt();
       return {
         success: false,
-        message: supRes.message || 'El código ingresado no existe o no tiene estado "activo" en Supabase.'
+        message: supRes.message || 'El código ingresado no es válido o no se encuentra activo.'
       };
     } catch (e) {
       console.warn('Error consultando Supabase:', e);
       if (this.approvedPayPalIds.has(cleanCode.toUpperCase())) {
+        this.resetFailedAttempts();
         return this.activateWithCode(cleanCode, email);
       }
       return {
