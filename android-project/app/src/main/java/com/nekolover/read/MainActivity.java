@@ -4,13 +4,19 @@ import android.Manifest;
 import android.annotation.SuppressLint;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.Message;
+import android.provider.OpenableColumns;
 import android.provider.Settings;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
+import android.view.KeyEvent;
 import android.view.View;
+import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -30,13 +36,17 @@ import androidx.core.view.WindowInsetsCompat;
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -45,9 +55,22 @@ public class MainActivity extends AppCompatActivity {
     private static final String LOCAL_BOOK_HOST = "neko-local.book";
     private static final int MAX_SCAN_DEPTH = 10;
     private static final int MAX_SCAN_BOOKS = 2000;
+    private static final long MAX_INCOMING_BOOK_BYTES = 100L * 1024L * 1024L;
 
     private WebView webView;
     private ValueCallback<Uri[]> filePathCallback;
+
+    // Native offline Text-to-Speech engine
+    private TextToSpeech textToSpeech;
+    private volatile boolean ttsReady = false;
+    private volatile boolean ttsSpeaking = false;
+
+    // Native reading hardware controls
+    private volatile boolean volumePageTurnEnabled = false;
+
+    // Pending incoming file ("Abrir con NekoLover Read") & shortcut actions
+    private volatile String pendingOpenedBookJson = null;
+    private volatile String pendingShortcutAction = null;
 
     private final ActivityResultLauncher<Intent> fileChooserLauncher =
         registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
@@ -72,6 +95,9 @@ public class MainActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
+
+        cleanupStaleIncomingBooks();
+        initNativeTextToSpeech();
 
         View rootContainer = findViewById(R.id.root_container);
         ViewCompat.setOnApplyWindowInsetsListener(rootContainer, (view, windowInsets) -> {
@@ -183,8 +209,271 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
+        handleIncomingIntent(getIntent());
+
         // Load offline bundled application over virtual HTTPS origin so root /assets/ & ES modules resolve cleanly
         webView.loadUrl("https://" + APP_ASSET_HOST + "/index.html");
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleIncomingIntent(intent);
+    }
+
+    @Override
+    protected void onDestroy() {
+        try {
+            if (textToSpeech != null) {
+                textToSpeech.stop();
+                textToSpeech.shutdown();
+                textToSpeech = null;
+            }
+        } catch (Exception ignored) {
+        }
+        ttsReady = false;
+        ttsSpeaking = false;
+        super.onDestroy();
+    }
+
+    @Override
+    public boolean onKeyDown(int keyCode, KeyEvent event) {
+        if (volumePageTurnEnabled && webView != null) {
+            if (keyCode == KeyEvent.KEYCODE_VOLUME_UP) {
+                dispatchJsEvent("neko-android-volume-nav", "{\"direction\":\"prev\"}");
+                return true;
+            }
+            if (keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
+                dispatchJsEvent("neko-android-volume-nav", "{\"direction\":\"next\"}");
+                return true;
+            }
+        }
+        return super.onKeyDown(keyCode, event);
+    }
+
+    private void dispatchJsEvent(String eventName, String detailJson) {
+        if (webView == null) return;
+        final String safeDetail = (detailJson != null && !detailJson.isEmpty()) ? detailJson : "{}";
+        final String script = "window.dispatchEvent(new CustomEvent(" + JSONObject.quote(eventName)
+            + ", { detail: " + safeDetail + " }));";
+        webView.post(() -> {
+            if (webView != null) {
+                webView.evaluateJavascript(script, null);
+            }
+        });
+    }
+
+    private void initNativeTextToSpeech() {
+        try {
+            textToSpeech = new TextToSpeech(this, status -> {
+                if (status == TextToSpeech.SUCCESS && textToSpeech != null) {
+                    Locale esLocale = new Locale("es", "ES");
+                    int langResult = textToSpeech.isLanguageAvailable(esLocale);
+                    if (langResult == TextToSpeech.LANG_AVAILABLE
+                        || langResult == TextToSpeech.LANG_COUNTRY_AVAILABLE
+                        || langResult == TextToSpeech.LANG_COUNTRY_VAR_AVAILABLE) {
+                        textToSpeech.setLanguage(esLocale);
+                    } else {
+                        textToSpeech.setLanguage(Locale.getDefault());
+                    }
+                    textToSpeech.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                        @Override
+                        public void onStart(String utteranceId) {
+                            ttsSpeaking = true;
+                            dispatchJsEvent("neko-android-tts-state", "{\"speaking\":true}");
+                        }
+
+                        @Override
+                        public void onDone(String utteranceId) {
+                            if ("neko_tts_final".equals(utteranceId)) {
+                                ttsSpeaking = false;
+                                dispatchJsEvent("neko-android-tts-state", "{\"speaking\":false,\"completed\":true}");
+                            }
+                        }
+
+                        @Override
+                        @SuppressWarnings("deprecation")
+                        public void onError(String utteranceId) {
+                            ttsSpeaking = false;
+                            dispatchJsEvent("neko-android-tts-state", "{\"speaking\":false,\"error\":true}");
+                        }
+
+                        @Override
+                        public void onError(String utteranceId, int errorCode) {
+                            ttsSpeaking = false;
+                            dispatchJsEvent("neko-android-tts-state", "{\"speaking\":false,\"error\":true}");
+                        }
+                    });
+                    ttsReady = true;
+                } else {
+                    ttsReady = false;
+                }
+            });
+        } catch (Exception ignored) {
+            ttsReady = false;
+        }
+    }
+
+    private void cleanupStaleIncomingBooks() {
+        new Thread(() -> {
+            try {
+                File dir = new File(getCacheDir(), "incoming_books");
+                if (!dir.exists() || !dir.isDirectory()) return;
+                File[] files = dir.listFiles();
+                if (files == null) return;
+                long cutoff = System.currentTimeMillis() - (2L * 60L * 60L * 1000L);
+                for (File f : files) {
+                    if (f.isFile() && f.lastModified() < cutoff) {
+                        //noinspection ResultOfMethodCallIgnored
+                        f.delete();
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+        }).start();
+    }
+
+    @SuppressWarnings("deprecation")
+    private void handleIncomingIntent(Intent intent) {
+        if (intent == null) return;
+
+        String actionExtra = intent.getStringExtra("neko_action");
+        if (actionExtra != null && !actionExtra.trim().isEmpty()) {
+            String normalized = actionExtra.trim();
+            pendingShortcutAction = normalized;
+            try {
+                JSONObject detail = new JSONObject();
+                detail.put("action", normalized);
+                dispatchJsEvent("neko-android-action", detail.toString());
+            } catch (Exception ignored) {
+            }
+        }
+
+        String action = intent.getAction();
+        Uri targetUri = null;
+        if (Intent.ACTION_VIEW.equals(action)) {
+            targetUri = intent.getData();
+        } else if (Intent.ACTION_SEND.equals(action)) {
+            Object extraStream = intent.getParcelableExtra(Intent.EXTRA_STREAM);
+            if (extraStream instanceof Uri) {
+                targetUri = (Uri) extraStream;
+            }
+        }
+
+        if (targetUri == null) return;
+        final Uri incomingUri = targetUri;
+        final String resolvedMime = intent.getType();
+
+        new Thread(() -> {
+            String jsonPayload = cacheIncomingBookUri(incomingUri, resolvedMime);
+            if (jsonPayload != null) {
+                pendingOpenedBookJson = jsonPayload;
+                dispatchJsEvent("neko-android-open-book", jsonPayload);
+            }
+        }).start();
+    }
+
+    private String resolveDisplayName(Uri uri) {
+        String name = null;
+        if ("content".equalsIgnoreCase(uri.getScheme())) {
+            try (Cursor cursor = getContentResolver().query(uri, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+                if (cursor != null && cursor.moveToFirst()) {
+                    int idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                    if (idx >= 0) {
+                        name = cursor.getString(idx);
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        if (name == null || name.trim().isEmpty()) {
+            String lastSeg = uri.getLastPathSegment();
+            if (lastSeg != null) {
+                int slash = lastSeg.lastIndexOf('/');
+                name = slash >= 0 ? lastSeg.substring(slash + 1) : lastSeg;
+            }
+        }
+        if (name == null || name.trim().isEmpty()) {
+            name = "Libro.epub";
+        }
+        return name.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "_").trim();
+    }
+
+    private String cacheIncomingBookUri(Uri uri, String fallbackMime) {
+        String rawName = resolveDisplayName(uri);
+        String mime = getContentResolver().getType(uri);
+        if (mime == null || mime.isEmpty()) mime = fallbackMime;
+        if (mime == null) mime = "";
+        String lowerName = rawName.toLowerCase(Locale.ROOT);
+
+        if (!isSupportedBookExtension(lowerName)) {
+            if ("application/pdf".equalsIgnoreCase(mime)) {
+                rawName = rawName + ".pdf";
+            } else if ("application/epub+zip".equalsIgnoreCase(mime)) {
+                rawName = rawName + ".epub";
+            } else if ("text/markdown".equalsIgnoreCase(mime)) {
+                rawName = rawName + ".md";
+            } else if ("text/plain".equalsIgnoreCase(mime)) {
+                rawName = rawName + ".txt";
+            } else {
+                return null;
+            }
+            lowerName = rawName.toLowerCase(Locale.ROOT);
+        }
+
+        File incomingDir = new File(getCacheDir(), "incoming_books");
+        if (!incomingDir.exists() && !incomingDir.mkdirs()) {
+            return null;
+        }
+
+        String ext = ".epub";
+        if (lowerName.endsWith(".pdf")) ext = ".pdf";
+        else if (lowerName.endsWith(".txt")) ext = ".txt";
+        else if (lowerName.endsWith(".md")) ext = ".md";
+
+        String cacheFileName = UUID.randomUUID().toString() + ext;
+        File outFile = new File(incomingDir, cacheFileName);
+
+        long totalBytes = 0;
+        try (InputStream in = getContentResolver().openInputStream(uri);
+             FileOutputStream out = new FileOutputStream(outFile)) {
+            if (in == null) return null;
+            byte[] buf = new byte[16384];
+            int read;
+            while ((read = in.read(buf)) != -1) {
+                totalBytes += read;
+                if (totalBytes > MAX_INCOMING_BOOK_BYTES) {
+                    out.close();
+                    //noinspection ResultOfMethodCallIgnored
+                    outFile.delete();
+                    return null;
+                }
+                out.write(buf, 0, read);
+            }
+            out.flush();
+        } catch (Exception e) {
+            //noinspection ResultOfMethodCallIgnored
+            outFile.delete();
+            return null;
+        }
+
+        if (totalBytes <= 0) {
+            //noinspection ResultOfMethodCallIgnored
+            outFile.delete();
+            return null;
+        }
+
+        try {
+            JSONObject obj = new JSONObject();
+            obj.put("file", cacheFileName);
+            obj.put("name", rawName);
+            obj.put("mime", getMimeTypeForName(lowerName));
+            obj.put("size", totalBytes);
+            return obj.toString();
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     private String getMimeTypeForAsset(String lowerPath) {
@@ -302,46 +591,60 @@ public class MainActivity extends AppCompatActivity {
         }
         if ((originHeader != null && !appOrigin.equalsIgnoreCase(originHeader)) || request.isForMainFrame()) {
             return new WebResourceResponse(
-                "text/plain",
-                "utf-8",
-                403,
-                "Forbidden",
-                corsHeaders,
-                new ByteArrayInputStream(new byte[0])
+                "text/plain", "utf-8", 403, "Forbidden", corsHeaders, new ByteArrayInputStream(new byte[0])
             );
         }
 
         if ("OPTIONS".equalsIgnoreCase(request.getMethod())) {
             return new WebResourceResponse(
-                "text/plain",
-                "utf-8",
-                204,
-                "No Content",
-                corsHeaders,
-                new ByteArrayInputStream(new byte[0])
+                "text/plain", "utf-8", 204, "No Content", corsHeaders, new ByteArrayInputStream(new byte[0])
             );
+        }
+
+        String uriPath = uri.getPath();
+        if ("/incoming".equals(uriPath)) {
+            String safeFile = uri.getQueryParameter("file");
+            if (safeFile == null || safeFile.isEmpty() || safeFile.contains("/") || safeFile.contains("\\") || safeFile.contains("..")) {
+                return new WebResourceResponse(
+                    "text/plain", "utf-8", 400, "Bad Request", corsHeaders, new ByteArrayInputStream(new byte[0])
+                );
+            }
+            try {
+                File incomingDir = new File(getCacheDir(), "incoming_books");
+                String incomingCanonical = incomingDir.getCanonicalPath();
+                File targetFile = new File(incomingDir, safeFile);
+                String targetCanonical = targetFile.getCanonicalPath();
+                if (!targetCanonical.startsWith(incomingCanonical + File.separator)) {
+                    return new WebResourceResponse(
+                        "text/plain", "utf-8", 403, "Forbidden", corsHeaders, new ByteArrayInputStream(new byte[0])
+                    );
+                }
+                String lowerName = targetFile.getName().toLowerCase(Locale.ROOT);
+                if (!isSupportedBookExtension(lowerName) || !targetFile.isFile() || !targetFile.canRead()) {
+                    return new WebResourceResponse(
+                        "text/plain", "utf-8", 404, "Not Found", corsHeaders, new ByteArrayInputStream(new byte[0])
+                    );
+                }
+                corsHeaders.put("Content-Length", String.valueOf(targetFile.length()));
+                FileInputStream fis = new FileInputStream(targetFile);
+                return new WebResourceResponse(getMimeTypeForName(lowerName), null, 200, "OK", corsHeaders, fis);
+            } catch (IOException e) {
+                return new WebResourceResponse(
+                    "text/plain", "utf-8", 500, "Server Error", corsHeaders, new ByteArrayInputStream(new byte[0])
+                );
+            }
         }
 
         if (!hasExternalStoragePermission()) {
             return new WebResourceResponse(
-                "text/plain",
-                "utf-8",
-                403,
-                "Forbidden",
-                corsHeaders,
-                new ByteArrayInputStream(new byte[0])
+                "text/plain", "utf-8", 403, "Forbidden", corsHeaders, new ByteArrayInputStream(new byte[0])
             );
         }
 
         String requestedPath = uri.getQueryParameter("path");
         if (requestedPath == null || requestedPath.isEmpty()) {
             return new WebResourceResponse(
-                "text/plain",
-                "utf-8",
-                400,
-                "Bad Request",
-                corsHeaders,
-                new ByteArrayInputStream(new byte[0])
+                "text/plain", "utf-8", 400, "Bad Request", corsHeaders, new ByteArrayInputStream(new byte[0])
             );
         }
 
@@ -353,24 +656,14 @@ public class MainActivity extends AppCompatActivity {
 
             if (!targetCanonical.startsWith(rootCanonical + File.separator)) {
                 return new WebResourceResponse(
-                    "text/plain",
-                    "utf-8",
-                    403,
-                    "Forbidden",
-                    corsHeaders,
-                    new ByteArrayInputStream(new byte[0])
+                    "text/plain", "utf-8", 403, "Forbidden", corsHeaders, new ByteArrayInputStream(new byte[0])
                 );
             }
 
             String lowerName = targetFile.getName().toLowerCase(Locale.ROOT);
             if (!isSupportedBookExtension(lowerName) || !targetFile.isFile() || !targetFile.canRead()) {
                 return new WebResourceResponse(
-                    "text/plain",
-                    "utf-8",
-                    404,
-                    "Not Found",
-                    corsHeaders,
-                    new ByteArrayInputStream(new byte[0])
+                    "text/plain", "utf-8", 404, "Not Found", corsHeaders, new ByteArrayInputStream(new byte[0])
                 );
             }
 
@@ -379,14 +672,34 @@ public class MainActivity extends AppCompatActivity {
             return new WebResourceResponse(getMimeTypeForName(lowerName), null, 200, "OK", corsHeaders, fis);
         } catch (IOException e) {
             return new WebResourceResponse(
-                "text/plain",
-                "utf-8",
-                500,
-                "Server Error",
-                corsHeaders,
-                new ByteArrayInputStream(new byte[0])
+                "text/plain", "utf-8", 500, "Server Error", corsHeaders, new ByteArrayInputStream(new byte[0])
             );
         }
+    }
+
+    private List<String> chunkSpeechText(String rawText) {
+        List<String> chunks = new ArrayList<>();
+        if (rawText == null) return chunks;
+        String clean = rawText.replaceAll("\\s+", " ").trim();
+        if (clean.isEmpty()) return chunks;
+        int maxLen = 1400;
+        int pos = 0;
+        while (pos < clean.length()) {
+            int end = Math.min(clean.length(), pos + maxLen);
+            if (end < clean.length()) {
+                int split = Math.max(clean.lastIndexOf(". ", end), Math.max(clean.lastIndexOf("! ", end), clean.lastIndexOf("? ", end)));
+                if (split > pos + 200) {
+                    end = split + 1;
+                } else {
+                    int space = clean.lastIndexOf(' ', end);
+                    if (space > pos + 200) end = space;
+                }
+            }
+            String piece = clean.substring(pos, end).trim();
+            if (!piece.isEmpty()) chunks.add(piece);
+            pos = end;
+        }
+        return chunks;
     }
 
     public class NekoAndroidStorageInterface {
@@ -399,6 +712,22 @@ public class MainActivity extends AppCompatActivity {
         public boolean hasStoragePermission() {
             if (!isTrustedAppWebViewUrl()) return false;
             return hasExternalStoragePermission();
+        }
+
+        @JavascriptInterface
+        public String consumePendingOpenedBook() {
+            if (!isTrustedAppWebViewUrl()) return "";
+            String payload = pendingOpenedBookJson;
+            pendingOpenedBookJson = null;
+            return payload != null ? payload : "";
+        }
+
+        @JavascriptInterface
+        public String consumePendingShortcutAction() {
+            if (!isTrustedAppWebViewUrl()) return "";
+            String act = pendingShortcutAction;
+            pendingShortcutAction = null;
+            return act != null ? act : "";
         }
 
         @JavascriptInterface
@@ -427,6 +756,86 @@ public class MainActivity extends AppCompatActivity {
                 } else {
                     notifyStoragePermissionChanged(true);
                 }
+            });
+        }
+
+        // Native offline Android TextToSpeech voice reading
+        @JavascriptInterface
+        public boolean isTtsAvailable() {
+            if (!isTrustedAppWebViewUrl()) return false;
+            return ttsReady && textToSpeech != null;
+        }
+
+        @JavascriptInterface
+        public boolean isSpeaking() {
+            if (!isTrustedAppWebViewUrl()) return false;
+            return ttsSpeaking;
+        }
+
+        @JavascriptInterface
+        public boolean speakText(String text, float rate) {
+            if (!isTrustedAppWebViewUrl() || !ttsReady || textToSpeech == null) return false;
+            List<String> chunks = chunkSpeechText(text);
+            if (chunks.isEmpty()) return false;
+
+            float safeRate = Math.max(0.5f, Math.min(2.0f, Float.isFinite(rate) ? rate : 1.0f));
+            try {
+                textToSpeech.setSpeechRate(safeRate);
+                for (int i = 0; i < chunks.size(); i++) {
+                    int mode = (i == 0) ? TextToSpeech.QUEUE_FLUSH : TextToSpeech.QUEUE_ADD;
+                    String uttId = (i == chunks.size() - 1) ? "neko_tts_final" : ("neko_tts_part_" + i);
+                    textToSpeech.speak(chunks.get(i), mode, null, uttId);
+                }
+                ttsSpeaking = true;
+                return true;
+            } catch (Exception e) {
+                ttsSpeaking = false;
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public void stopSpeaking() {
+            if (!isTrustedAppWebViewUrl()) return;
+            ttsSpeaking = false;
+            try {
+                if (textToSpeech != null) {
+                    textToSpeech.stop();
+                }
+                dispatchJsEvent("neko-android-tts-state", "{\"speaking\":false}");
+            } catch (Exception ignored) {
+            }
+        }
+
+        // Native screen keep-awake while reading
+        @JavascriptInterface
+        public void setKeepScreenOn(boolean enabled) {
+            if (!isTrustedAppWebViewUrl()) return;
+            runOnUiThread(() -> {
+                if (enabled) {
+                    getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                } else {
+                    getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                }
+            });
+        }
+
+        // Native hardware volume buttons turn book pages while inside reader
+        @JavascriptInterface
+        public void setVolumePageTurnEnabled(boolean enabled) {
+            if (!isTrustedAppWebViewUrl()) return;
+            volumePageTurnEnabled = enabled;
+        }
+
+        // Native screen brightness control (-1.0f = system auto, 0.05..1.0 = custom)
+        @JavascriptInterface
+        public void setScreenBrightness(float brightness) {
+            if (!isTrustedAppWebViewUrl()) return;
+            final float clamped = brightness < 0f ? -1.0f : Math.max(0.05f, Math.min(1.0f, brightness));
+            runOnUiThread(() -> {
+                WindowManager.LayoutParams lp = getWindow().getAttributes();
+                lp.screenBrightness = clamped;
+                getWindow().setAttributes(lp);
             });
         }
 

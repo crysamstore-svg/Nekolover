@@ -286,8 +286,7 @@ export async function extractPdfMetadataFromDB(bookId: string): Promise<LocalPdf
     if (!pdfjsLib) return null;
 
     if (pdfjsLib.GlobalWorkerOptions && !pdfjsLib.GlobalWorkerOptions.workerSrc) {
-      pdfjsLib.GlobalWorkerOptions.workerSrc =
-        'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      pdfjsLib.GlobalWorkerOptions.workerSrc = '/vendor/pdfjs/pdf.worker.min.js';
     }
 
     const stored = await getFileFromDB(bookId);

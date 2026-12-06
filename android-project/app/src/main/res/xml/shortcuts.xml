@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="scan_books"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_scan_short"
+        android:shortcutLongLabel="@string/shortcut_scan_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.nekolover.read"
+            android:targetClass="com.nekolover.read.MainActivity">
+            <extra android:name="neko_action" android:value="scan" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="import_book"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_import_short"
+        android:shortcutLongLabel="@string/shortcut_import_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.nekolover.read"
+            android:targetClass="com.nekolover.read.MainActivity">
+            <extra android:name="neko_action" android:value="import" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="open_library"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_library_short"
+        android:shortcutLongLabel="@string/shortcut_library_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.nekolover.read"
+            android:targetClass="com.nekolover.read.MainActivity">
+            <extra android:name="neko_action" android:value="library" />
+        </intent>
+    </shortcut>
+</shortcuts>

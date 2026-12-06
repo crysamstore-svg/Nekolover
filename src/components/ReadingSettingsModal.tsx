@@ -42,6 +42,14 @@ interface ReadingSettingsModalProps {
   // Screen WakeLock illumination
   isWakeLockActive: boolean;
   onToggleWakeLock: () => void;
+  // Native Android hardware controls & voice speed
+  isAndroidNative?: boolean;
+  volumePageTurn?: boolean;
+  onToggleVolumePageTurn?: (enabled: boolean) => void;
+  androidBrightness?: number;
+  onChangeAndroidBrightness?: (val: number) => void;
+  ttsRate?: number;
+  onChangeTtsRate?: (rate: number) => void;
   // Zoom (for PDF page view)
   zoomLevel?: number;
   onSetZoomLevel?: (zoom: number) => void;
@@ -68,6 +76,13 @@ export const ReadingSettingsModal: React.FC<ReadingSettingsModalProps> = ({
   onSelectReaderMode,
   isWakeLockActive,
   onToggleWakeLock,
+  isAndroidNative = false,
+  volumePageTurn = true,
+  onToggleVolumePageTurn,
+  androidBrightness = -1,
+  onChangeAndroidBrightness,
+  ttsRate = 1.0,
+  onChangeTtsRate,
   zoomLevel = 1.0,
   onSetZoomLevel,
   isVip,
@@ -391,6 +406,88 @@ export const ReadingSettingsModal: React.FC<ReadingSettingsModalProps> = ({
               {isWakeLockActive ? 'Encendida 💡' : 'Apagada'}
             </button>
           </div>
+
+          {/* 7. VELOCIDAD DE LECTURA EN VOZ ALTA */}
+          {onChangeTtsRate && (
+            <div className="bg-black/40 border border-[var(--border-color)] p-3 rounded-2xl flex items-center justify-between gap-2">
+              <div>
+                <h5 className="text-xs font-bold text-white">Velocidad de Voz (Audio Offline)</h5>
+                <p className="text-[10px] text-[var(--text-muted)]">Ritmo al narrar la página en voz alta</p>
+              </div>
+              <div className="flex items-center gap-1">
+                {[0.85, 1.0, 1.25, 1.5].map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    onClick={() => onChangeTtsRate(r)}
+                    className={`px-2 py-1 rounded-lg text-[10px] font-bold transition ${
+                      Math.abs(ttsRate - r) < 0.05
+                        ? 'bg-[var(--accent-pink)] text-black shadow'
+                        : 'bg-black/60 border border-white/10 text-[var(--text-muted)] hover:text-white'
+                    }`}
+                  >
+                    {r}x
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* 8. CONTROLES NATIVOS DE HARDWARE ANDROID (Brillo & Botones de Volumen) */}
+          {isAndroidNative && (
+            <div className="bg-black/40 border border-[var(--border-color)] p-3 rounded-2xl space-y-3">
+              {onToggleVolumePageTurn && (
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h5 className="text-xs font-bold text-white">Pasar página con volumen</h5>
+                    <p className="text-[10px] text-[var(--text-muted)]">Usa los botones físicos + / - del teléfono para avanzar</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onToggleVolumePageTurn(!volumePageTurn)}
+                    className={`px-3 py-1 rounded-xl text-xs font-bold transition shrink-0 ${
+                      volumePageTurn
+                        ? 'bg-[var(--accent-pink)] text-black shadow'
+                        : 'bg-black/60 border border-white/10 text-[var(--text-muted)] hover:text-white'
+                    }`}
+                  >
+                    {volumePageTurn ? 'Activo' : 'Desactivado'}
+                  </button>
+                </div>
+              )}
+
+              {onChangeAndroidBrightness && (
+                <div className="pt-2 border-t border-white/5 space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-white flex items-center gap-1.5">
+                      <Sun className="w-3.5 h-3.5 text-amber-300" />
+                      <span>Brillo de Lectura</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => onChangeAndroidBrightness(-1)}
+                      className={`text-[10px] px-2 py-0.5 rounded-lg font-bold transition ${
+                        androidBrightness < 0
+                          ? 'bg-amber-400 text-black'
+                          : 'bg-black/60 border border-white/10 text-[var(--text-muted)] hover:text-white'
+                      }`}
+                    >
+                      {androidBrightness < 0 ? 'Auto del sistema' : 'Restaurar auto'}
+                    </button>
+                  </div>
+                  <input
+                    type="range"
+                    min="0.08"
+                    max="1"
+                    step="0.04"
+                    value={androidBrightness < 0 ? 0.5 : androidBrightness}
+                    onChange={(e) => onChangeAndroidBrightness(parseFloat(e.target.value))}
+                    className="w-full accent-amber-400 cursor-pointer h-1.5 bg-white/20 rounded-lg"
+                  />
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Footer */}

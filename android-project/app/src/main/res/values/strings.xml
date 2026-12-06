@@ -1,3 +1,9 @@
 <resources>
     <string name="app_name">NekoLover Read</string>
+    <string name="shortcut_scan_short">Escanear</string>
+    <string name="shortcut_scan_long">Escanear Mis Libros</string>
+    <string name="shortcut_import_short">Importar</string>
+    <string name="shortcut_import_long">Importar Libro EPUB / PDF</string>
+    <string name="shortcut_library_short">Biblioteca</string>
+    <string name="shortcut_library_long">Abrir Estantería</string>
 </resources>

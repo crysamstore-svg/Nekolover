@@ -576,7 +576,11 @@ export default function App() {
   };
 
   // Batch process files into bookshelf (Capacity up to 2000 books)
-  const processBatchBooks = async (fileList: File[]) => {
+  const processBatchBooks = async (
+    fileList: File[],
+    options: { autoOpenFirst?: boolean } = {}
+  ) => {
+    const { autoOpenFirst = false } = options;
     setFolderFallbackPrompt(null);
 
     const validFiles = fileList.filter((f) => {
@@ -609,11 +613,13 @@ export default function App() {
     }
 
     // Deduplicate against already-imported files (name + formatted size) & within batch
-    const existingKeys = new Set(
-      currentBooksSnapshot
-        .filter((b) => b.fileName)
-        .map((b) => `${b.fileName!.toLowerCase()}|${b.fileSize || ''}`)
-    );
+    const existingBookByKey = new Map<string, Book>();
+    currentBooksSnapshot.forEach((b) => {
+      if (b.fileName) {
+        existingBookByKey.set(`${b.fileName.toLowerCase()}|${b.fileSize || ''}`, b);
+      }
+    });
+    const existingKeys = new Set(existingBookByKey.keys());
     const filesToImport: File[] = [];
     let skippedDuplicates = 0;
 
@@ -630,6 +636,18 @@ export default function App() {
 
     if (filesToImport.length === 0) {
       setSyncState({ isSyncing: false, phase: 'scanning', current: 0, total: 0, currentFile: '' });
+      if (autoOpenFirst && validFiles[0]) {
+        const firstKey = `${validFiles[0].name.toLowerCase()}|${formatBookFileSize(validFiles[0].size)}`;
+        const matchedExisting = existingBookByKey.get(firstKey);
+        if (matchedExisting) {
+          setPreviewBookId(null);
+          setActiveBook(matchedExisting);
+          setCurrentView('reader');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          showToast(`📖 Abriendo "${matchedExisting.title}"...`);
+          return;
+        }
+      }
       showToast(`📚 Esos ${skippedDuplicates} libro(s) ya estaban en tu estantería.`);
       return;
     }
@@ -911,6 +929,14 @@ export default function App() {
         }
       })();
     }
+
+    if (autoOpenFirst && committedBooks.length > 0) {
+      const firstImported = committedBooks[0];
+      setPreviewBookId(null);
+      setActiveBook(firstImported);
+      setCurrentView('reader');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   };
 
   const processBatchBooksRef = useRef(processBatchBooks);
@@ -931,7 +957,7 @@ export default function App() {
         } catch {}
       }
       if (files.length > 0) {
-        await processBatchBooksRef.current(files);
+        await processBatchBooksRef.current(files, { autoOpenFirst: true });
       }
     });
   }, []);
@@ -1241,9 +1267,12 @@ export default function App() {
   const syncFromNativeAndroidStorageRef = useRef(syncFromNativeAndroidStorage);
   syncFromNativeAndroidStorageRef.current = syncFromNativeAndroidStorage;
 
-  // Listen for native Android storage permission grant & auto-scan on startup/resume
+  const handledIncomingFilesRef = useRef<Set<string>>(new Set());
+
+  // Listen for native Android storage permission grant, incoming "Abrir con" books, shortcuts & auto-scan
   useEffect(() => {
     if (!nativeStorageAvailable) return;
+    const bridge = (window as any).NekoAndroidStorage;
 
     const handlePermissionEvent = (ev: Event) => {
       const granted = Boolean((ev as CustomEvent)?.detail?.granted);
@@ -1257,7 +1286,90 @@ export default function App() {
       }
     };
 
+    const importIncomingAndroidBook = async (rawPayload: unknown) => {
+      try {
+        const parsed =
+          typeof rawPayload === 'string'
+            ? (JSON.parse(rawPayload) as { file?: string; name?: string; mime?: string; size?: number })
+            : (rawPayload as { file?: string; name?: string; mime?: string; size?: number } | null);
+        if (!parsed || typeof parsed.file !== 'string' || !parsed.file) return;
+        if (handledIncomingFilesRef.current.has(parsed.file)) return;
+        handledIncomingFilesRef.current.add(parsed.file);
+
+        const safeName = typeof parsed.name === 'string' && parsed.name.trim() ? parsed.name.trim() : parsed.file;
+        const mime =
+          typeof parsed.mime === 'string' && parsed.mime ? parsed.mime : 'application/octet-stream';
+        const resp = await fetch(
+          `https://neko-local.book/incoming?file=${encodeURIComponent(parsed.file)}`
+        );
+        if (!resp.ok) {
+          showToast('⚠️ No se pudo abrir el archivo compartido.');
+          return;
+        }
+        const blob = await resp.blob();
+        const incomingFile = new File([blob], safeName, {
+          type: mime,
+          lastModified: Date.now()
+        });
+        await processBatchBooksRef.current([incomingFile], { autoOpenFirst: true });
+      } catch {
+        showToast('⚠️ No se pudo importar el libro abierto.');
+      }
+    };
+
+    const handleIncomingBookEvent = (ev: Event) => {
+      const detail = (ev as CustomEvent)?.detail;
+      if (detail) {
+        try {
+          bridge?.consumePendingOpenedBook?.();
+        } catch {}
+        void importIncomingAndroidBook(detail);
+      }
+    };
+
+    const runShortcutAction = (actionName: string) => {
+      if (actionName === 'scan') {
+        setCurrentView('library');
+        setActiveBook(null);
+        void syncFromNativeAndroidStorageRef.current({ silent: false });
+      } else if (actionName === 'import') {
+        setCurrentView('library');
+        setActiveBook(null);
+        window.setTimeout(() => {
+          const input = document.getElementById('global-file-input') as HTMLInputElement | null;
+          input?.click();
+        }, 180);
+      } else if (actionName === 'library') {
+        setCurrentView('library');
+        setActiveBook(null);
+      }
+    };
+
+    const handleShortcutEvent = (ev: Event) => {
+      const act = String((ev as CustomEvent)?.detail?.action || '');
+      if (act) {
+        try {
+          bridge?.consumePendingShortcutAction?.();
+        } catch {}
+        runShortcutAction(act);
+      }
+    };
+
     window.addEventListener('neko-android-storage-permission', handlePermissionEvent);
+    window.addEventListener('neko-android-open-book', handleIncomingBookEvent);
+    window.addEventListener('neko-android-action', handleShortcutEvent);
+
+    // Check if Android launched the app with an incoming book or launcher shortcut
+    try {
+      const pendingBook = bridge?.consumePendingOpenedBook?.();
+      if (pendingBook) {
+        void importIncomingAndroidBook(pendingBook);
+      }
+      const pendingAction = bridge?.consumePendingShortcutAction?.();
+      if (pendingAction) {
+        window.setTimeout(() => runShortcutAction(String(pendingAction)), 250);
+      }
+    } catch {}
 
     if (autoSyncFolderEnabled && nativeStorageGranted) {
       const timer = window.setTimeout(() => {
@@ -1267,11 +1379,15 @@ export default function App() {
       return () => {
         window.clearTimeout(timer);
         window.removeEventListener('neko-android-storage-permission', handlePermissionEvent);
+        window.removeEventListener('neko-android-open-book', handleIncomingBookEvent);
+        window.removeEventListener('neko-android-action', handleShortcutEvent);
       };
     }
 
     return () => {
       window.removeEventListener('neko-android-storage-permission', handlePermissionEvent);
+      window.removeEventListener('neko-android-open-book', handleIncomingBookEvent);
+      window.removeEventListener('neko-android-action', handleShortcutEvent);
     };
   }, [nativeStorageAvailable, nativeStorageGranted, autoSyncFolderEnabled, showToast]);
 

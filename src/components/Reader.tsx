@@ -30,7 +30,9 @@ import {
   Edit3,
   BookOpen,
   MoreHorizontal,
-  Upload
+  Upload,
+  Volume2,
+  VolumeX
 } from 'lucide-react';
 import { Book, PageSticker, TextHighlight, HighlightColor, ReaderModeId, PageNote, Quote, Bookmark, BookmarkStyleId, SavedBookmarkDesign } from '../types';
 import { KAWAII_STICKERS, FREE_CAT_STICKERS, READER_MODES } from '../data/defaultBooks';
@@ -288,6 +290,27 @@ export const Reader: React.FC<ReaderProps> = ({
   // Screen WakeLock illumination
   const [isWakeLockActive, setIsWakeLockActive] = useState<boolean>(false);
   const wakeLockRef = useRef<any>(null);
+
+  // Native Android APK Hardware Controls & Offline Voice Narration (TextToSpeech)
+  const nativeAndroidBridge =
+    typeof window !== 'undefined' ? (window as any).NekoAndroidStorage : undefined;
+  const isAndroidNative =
+    Boolean(nativeAndroidBridge) &&
+    typeof nativeAndroidBridge.isAvailable === 'function' &&
+    Boolean(nativeAndroidBridge.isAvailable());
+  const [isReadingAloud, setIsReadingAloud] = useState<boolean>(false);
+  const [ttsRate, setTtsRate] = useState<number>(() => {
+    const saved = Number(localStorage.getItem('nl_tts_rate'));
+    return Number.isFinite(saved) && saved >= 0.5 && saved <= 2.0 ? saved : 1.0;
+  });
+  const [volumePageTurn, setVolumePageTurn] = useState<boolean>(() => {
+    const saved = localStorage.getItem('nl_volume_page_turn');
+    return saved === null ? true : saved === 'true';
+  });
+  const [androidBrightness, setAndroidBrightness] = useState<number>(() => {
+    const saved = Number(localStorage.getItem('nl_android_brightness'));
+    return Number.isFinite(saved) && (saved < 0 || (saved >= 0.05 && saved <= 1.0)) ? saved : -1;
+  });
 
   // References
   const containerRef = useRef<HTMLDivElement>(null);
@@ -826,7 +849,7 @@ export const Reader: React.FC<ReaderProps> = ({
           if (!pdfjs) throw new Error('Librería PDF.js no disponible. Por favor recarga la página.');
 
           if (pdfjs.GlobalWorkerOptions && !pdfjs.GlobalWorkerOptions.workerSrc) {
-            pdfjs.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+            pdfjs.GlobalWorkerOptions.workerSrc = '/vendor/pdfjs/pdf.worker.min.js';
           }
 
           const pdf = await pdfjs.getDocument({ data: arrayBuffer, isEvalSupported: false }).promise;
@@ -1500,9 +1523,15 @@ export const Reader: React.FC<ReaderProps> = ({
     }
   };
 
-  // Screen WakeLock illumination permission
+  // Screen WakeLock illumination (Browser WakeLock + Native Android FLAG_KEEP_SCREEN_ON)
   useEffect(() => {
     let active = true;
+    if (isAndroidNative && typeof nativeAndroidBridge?.setKeepScreenOn === 'function') {
+      try {
+        nativeAndroidBridge.setKeepScreenOn(true);
+        setIsWakeLockActive(true);
+      } catch {}
+    }
     const requestWakeLock = async () => {
       try {
         if ('wakeLock' in navigator) {
@@ -1511,26 +1540,42 @@ export const Reader: React.FC<ReaderProps> = ({
             wakeLockRef.current = lock;
             setIsWakeLockActive(true);
             lock.addEventListener('release', () => {
-              if (active) setIsWakeLockActive(false);
+              if (active && !isAndroidNative) setIsWakeLockActive(false);
             });
           }
         }
       } catch (err) {
-        console.warn('WakeLock not granted or supported:', err);
+        if (!isAndroidNative) {
+          console.warn('WakeLock not granted or supported:', err);
+        }
       }
     };
     requestWakeLock();
 
     return () => {
       active = false;
+      if (isAndroidNative && typeof nativeAndroidBridge?.setKeepScreenOn === 'function') {
+        try {
+          nativeAndroidBridge.setKeepScreenOn(false);
+        } catch {}
+      }
       if (wakeLockRef.current) {
         try { wakeLockRef.current.release(); } catch {}
         wakeLockRef.current = null;
       }
     };
-  }, []);
+  }, [isAndroidNative, nativeAndroidBridge]);
 
   const toggleWakeLock = async () => {
+    if (isAndroidNative && typeof nativeAndroidBridge?.setKeepScreenOn === 'function') {
+      const next = !isWakeLockActive;
+      try {
+        nativeAndroidBridge.setKeepScreenOn(next);
+        setIsWakeLockActive(next);
+        setToastHighlight(next ? '💡 Iluminación fija activa: Pantalla encendida' : '🌙 Iluminación fija desactivada');
+      } catch {}
+      return;
+    }
     try {
       if (isWakeLockActive && wakeLockRef.current) {
         await wakeLockRef.current.release();
@@ -1546,6 +1591,135 @@ export const Reader: React.FC<ReaderProps> = ({
     } catch {
       setToastHighlight('Iluminación fija no disponible en este navegador');
     }
+  };
+
+  // Native Android hardware controls: volume button page turn + reading brightness
+  useEffect(() => {
+    if (!isAndroidNative) return;
+    try {
+      nativeAndroidBridge?.setVolumePageTurnEnabled?.(volumePageTurn);
+    } catch {}
+    const handleVolumeNav = (ev: Event) => {
+      const dir = (ev as CustomEvent)?.detail?.direction;
+      if (dir === 'next') changePageRef.current(1);
+      else if (dir === 'prev') changePageRef.current(-1);
+    };
+    window.addEventListener('neko-android-volume-nav', handleVolumeNav);
+    return () => {
+      window.removeEventListener('neko-android-volume-nav', handleVolumeNav);
+      try {
+        nativeAndroidBridge?.setVolumePageTurnEnabled?.(false);
+      } catch {}
+    };
+  }, [isAndroidNative, nativeAndroidBridge, volumePageTurn]);
+
+  useEffect(() => {
+    if (!isAndroidNative) return;
+    try {
+      nativeAndroidBridge?.setScreenBrightness?.(androidBrightness);
+    } catch {}
+    return () => {
+      try {
+        nativeAndroidBridge?.setScreenBrightness?.(-1);
+      } catch {}
+    };
+  }, [isAndroidNative, nativeAndroidBridge, androidBrightness]);
+
+  // Offline Voice Narration (Native Android TextToSpeech + Web SpeechSynthesis fallback)
+  const stopReadAloud = useCallback(() => {
+    if (isAndroidNative && typeof nativeAndroidBridge?.stopSpeaking === 'function') {
+      try {
+        nativeAndroidBridge.stopSpeaking();
+      } catch {}
+    }
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch {}
+    }
+    setIsReadingAloud(false);
+  }, [isAndroidNative, nativeAndroidBridge]);
+
+  useEffect(() => {
+    const handleTtsState = (ev: Event) => {
+      const speaking = Boolean((ev as CustomEvent)?.detail?.speaking);
+      setIsReadingAloud(speaking);
+    };
+    window.addEventListener('neko-android-tts-state', handleTtsState);
+    return () => {
+      window.removeEventListener('neko-android-tts-state', handleTtsState);
+      stopReadAloud();
+    };
+  }, [stopReadAloud]);
+
+  // Stop active voice narration when turning pages
+  useEffect(() => {
+    if (isReadingAloud) {
+      stopReadAloud();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentPage, book.id]);
+
+  const extractCurrentPagePlainText = (): string => {
+    if (book.type === 'pdf') {
+      return (pdfPageText || '').trim();
+    }
+    if (book.type === 'epub') {
+      const rawHtml =
+        epubPages[currentPage - 1] || (book.content && book.content[currentPage - 1]) || '';
+      if (!rawHtml) return '';
+      try {
+        const doc = new DOMParser().parseFromString(rawHtml, 'text/html');
+        return (doc.body?.textContent || '').replace(/\s+/g, ' ').trim();
+      } catch {
+        return rawHtml.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+      }
+    }
+    return ((book.content && book.content[currentPage - 1]) || '').trim();
+  };
+
+  const toggleReadAloud = () => {
+    if (isReadingAloud) {
+      stopReadAloud();
+      setToastHighlight('🔇 Lectura por voz detenida');
+      return;
+    }
+
+    const text = extractCurrentPagePlainText();
+    if (!text) {
+      setToastHighlight('⚠️ No hay texto legible en esta página para narrar.');
+      return;
+    }
+
+    if (isAndroidNative && typeof nativeAndroidBridge?.isTtsAvailable === 'function') {
+      try {
+        if (nativeAndroidBridge.isTtsAvailable()) {
+          const started = Boolean(nativeAndroidBridge.speakText(text, ttsRate));
+          if (started) {
+            setIsReadingAloud(true);
+            setToastHighlight(`🔊 Leyendo página ${currentPage} en voz alta (${ttsRate}x)`);
+            return;
+          }
+        }
+      } catch {}
+    }
+
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try {
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(text.slice(0, 6000));
+        utterance.lang = 'es-ES';
+        utterance.rate = ttsRate;
+        utterance.onend = () => setIsReadingAloud(false);
+        utterance.onerror = () => setIsReadingAloud(false);
+        setIsReadingAloud(true);
+        window.speechSynthesis.speak(utterance);
+        setToastHighlight(`🔊 Leyendo página ${currentPage} en voz alta (${ttsRate}x)`);
+        return;
+      } catch {}
+    }
+
+    setToastHighlight('⚠️ El motor de voz del dispositivo no está disponible.');
   };
 
   // Get selected text for quoting
@@ -1677,6 +1851,29 @@ export const Reader: React.FC<ReaderProps> = ({
             <span className="hidden sm:inline">
               {isPageMarked ? 'Con marcador' : 'Marcar'}
             </span>
+          </button>
+
+          {/* Lectura en Voz Alta Offline (Android TTS nativo / Web Speech) */}
+          <button
+            type="button"
+            onClick={() => {
+              setIsMoreToolsOpen(false);
+              toggleReadAloud();
+            }}
+            className={`px-2.5 py-1.5 rounded-xl text-xs font-semibold border transition flex items-center gap-1.5 cursor-pointer ${
+              isReadingAloud
+                ? 'bg-[var(--accent-purple)] text-white border-[var(--accent-purple)] shadow-md animate-pulse'
+                : 'bg-black/40 border-[var(--border-color)] text-[var(--text-muted)] hover:text-white hover:border-[var(--accent-pink)]'
+            }`}
+            title={isReadingAloud ? 'Detener narración por voz' : 'Leer esta página en voz alta (sin internet)'}
+            aria-label={isReadingAloud ? 'Detener narración por voz' : 'Leer en voz alta'}
+          >
+            {isReadingAloud ? (
+              <VolumeX className="w-3.5 h-3.5" />
+            ) : (
+              <Volume2 className="w-3.5 h-3.5 text-[var(--accent-purple)]" />
+            )}
+            <span className="hidden sm:inline">{isReadingAloud ? 'Parar' : 'Voz'}</span>
           </button>
 
           {/* Unico Icono Kawaii de Configuración de Lectura */}
@@ -3115,6 +3312,28 @@ export const Reader: React.FC<ReaderProps> = ({
         onSelectReaderMode={(m) => setReaderMode(m)}
         isWakeLockActive={isWakeLockActive}
         onToggleWakeLock={toggleWakeLock}
+        isAndroidNative={isAndroidNative}
+        volumePageTurn={volumePageTurn}
+        onToggleVolumePageTurn={(enabled) => {
+          setVolumePageTurn(enabled);
+          localStorage.setItem('nl_volume_page_turn', String(enabled));
+          setToastHighlight(
+            enabled
+              ? '📖 Botones de volumen activados para pasar páginas'
+              : '🔊 Botones de volumen devueltos a control de audio'
+          );
+        }}
+        androidBrightness={androidBrightness}
+        onChangeAndroidBrightness={(val) => {
+          setAndroidBrightness(val);
+          localStorage.setItem('nl_android_brightness', String(val));
+        }}
+        ttsRate={ttsRate}
+        onChangeTtsRate={(rate) => {
+          setTtsRate(rate);
+          localStorage.setItem('nl_tts_rate', String(rate));
+          setToastHighlight(`🔊 Velocidad de voz ajustada a ${rate}x`);
+        }}
         zoomLevel={zoomLevel}
         onSetZoomLevel={(z) => setZoomLevel(z)}
         isVip={isVip}

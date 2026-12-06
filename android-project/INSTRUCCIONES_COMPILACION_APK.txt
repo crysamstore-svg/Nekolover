@@ -1,15 +1,19 @@
-NEKOLOVER READ — PAQUETE ANDROID / APK PARA UPTODOWN (v1.1.0 · API 35)
-==========================================================================
+NEKOLOVER READ — PAQUETE ANDROID NATIVO / APK PARA UPTODOWN (v1.2.0 · API 35)
+================================================================================
 
-Este ZIP contiene el proyecto Android nativo completo con Gradle, el puente
-nativo NekoAndroidStorage (escáner automático de PDF/EPUB/TXT en el teléfono),
-seguridad HTTPS estricta (usesCleartextTraffic="false") y la última compilación
-web 100% OFFLINE integrada dentro de app/src/main/assets/dist.
+Este ZIP contiene el proyecto Android nativo completo de NekoLover Read (no es un
+webview online). Funciona 100% sin conexión con motor EPUB/PDF integrado y añade
+funciones nativas reales de Android:
+- "Abrir con NekoLover Read" para archivos .epub, .pdf, .txt y .md desde el sistema.
+- Escáner nativo automático de libros almacenados en el teléfono (NekoAndroidStorage).
+- Lectura en voz alta offline usando el motor nativo Android TextToSpeech.
+- Paso de páginas con los botones físicos de volumen, brillo de lectura y pantalla activa.
+- Accesos directos nativos en el lanzador (Escanear, Importar, Abrir Biblioteca).
 
 1. GENERAR APK FIRMADO DE PRODUCCIÓN (OBLIGATORIO PARA PUBLICAR EN UPTODOWN)
---------------------------------------------------------------------------
-Para subir tu app a Uptodown debes compilar un APK en modo "release" firmado con
-tu propia llave (.jks). No subas app-debug.apk a Uptodown.
+--------------------------------------------------------------------------------
+Para subir tu app a Uptodown debes compilar el APK firmado en modo "release".
+NO subas un wrapper online de nekolover.online ni subas app-debug.apk.
 
 1. Descomprime este archivo ZIP en tu computadora.
 2. Abre Android Studio y haz clic en "Open" sobre la carpeta descomprimida.
@@ -24,18 +28,10 @@ tu propia llave (.jks). No subas app-debug.apk a Uptodown.
 8. Tu archivo listo para subir a Uptodown estará en:
    app/release/app-release.apk (o app/build/outputs/apk/release/app-release.apk).
 
-2. PROBAR RÁPIDO EN TU TELÉFONO (MODO DEBUG)
---------------------------------------------------------------------------
-- En Android Studio: Build > Build Bundle(s) / APK(s) > Build APK(s)
-- O por terminal:
-  Windows: gradlew.bat assembleDebug
-  Mac/Linux: ./gradlew assembleDebug
-- El APK de prueba se genera en: app/build/outputs/apk/debug/app-debug.apk
-
-3. CONFIGURACIÓN CLAVE INCLUIDA EN ESTA VERSIÓN
---------------------------------------------------------------------------
+2. CONFIGURACIÓN CLAVE INCLUIDA EN ESTA VERSIÓN
+--------------------------------------------------------------------------------
+- Nombre de la App: NekoLover Read
 - Package ID: com.nekolover.read
-- Versión: 1.1.0 (versionCode 2)
+- Versión: 1.2.0 (versionCode 3)
 - SDK: minSdk 23 (Android 6.0) / compileSdk 35 / targetSdk 35
-- Rotación libre habilitada para teléfonos, foldables y tablets
-- Escáner local de libros (READ_EXTERNAL_STORAGE <= API 32 / MANAGE_EXTERNAL_STORAGE)
+- Motor PDF y EPUB 100% offline incluido dentro del APK
