@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Copy,
   Check,
@@ -9,7 +9,13 @@ import {
   CheckCircle2,
   ShieldCheck
 } from 'lucide-react';
-import { registrarPagoMovilEnSupabase, notificarPagoMovilZoho } from '../utils/supabase';
+import {
+  registrarPagoMovilEnSupabase,
+  notificarPagoMovilZoho,
+  isValidVipEmail,
+  getStoredPendingVipEmail,
+  savePendingVipEmail
+} from '../utils/supabase';
 import { vipManager } from '../utils/vipManager';
 
 const PAGO_MOVIL_ACCOUNT = {
@@ -42,12 +48,16 @@ interface PagoMovilPanelProps {
   onValidateConsent: () => boolean;
   acceptTermsAndRefund: boolean;
   acceptPrivacy: boolean;
+  userEmail?: string;
+  onUserEmailChange?: (email: string) => void;
 }
 
 export const PagoMovilPanel: React.FC<PagoMovilPanelProps> = ({
   onValidateConsent,
   acceptTermsAndRefund,
-  acceptPrivacy
+  acceptPrivacy,
+  userEmail,
+  onUserEmailChange
 }) => {
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [bcvRate, setBcvRate] = useState<number | null>(null);
@@ -57,7 +67,11 @@ export const PagoMovilPanel: React.FC<PagoMovilPanelProps> = ({
   const [telefonoEmisor, setTelefonoEmisor] = useState('');
   const [referencia, setReferencia] = useState('');
   const [montoBs, setMontoBs] = useState('');
-  const [contactoUsuario, setContactoUsuario] = useState('');
+  const [contactoUsuario, setContactoUsuario] = useState(() =>
+    typeof userEmail === 'string' && userEmail.trim() ? userEmail.trim() : getStoredPendingVipEmail()
+  );
+  const [emailError, setEmailError] = useState(false);
+  const emailInputRef = useRef<HTMLInputElement>(null);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -66,7 +80,14 @@ export const PagoMovilPanel: React.FC<PagoMovilPanelProps> = ({
     savedToSupabase: boolean;
     message: string;
     whatsappUrl: string;
+    email: string;
   } | null>(null);
+
+  useEffect(() => {
+    if (typeof userEmail === 'string' && userEmail !== contactoUsuario) {
+      setContactoUsuario(userEmail);
+    }
+  }, [userEmail]);
 
   const fetchBcvRate = async () => {
     setLoadingRate(true);
@@ -110,7 +131,7 @@ export const PagoMovilPanel: React.FC<PagoMovilPanelProps> = ({
 
   const calculatedBs = bcvRate ? (bcvRate * PAGO_MOVIL_ACCOUNT.amountUsd).toFixed(2) : null;
 
-  const buildWhatsAppUrl = (reportId: string) => {
+  const buildWhatsAppUrl = (reportId: string, cleanEmail: string) => {
     const lines = [
       'Hola, reporto mi Pago Móvil para NekoLover Read VIP ($2.00 USD):',
       `• ID Reporte: ${reportId}`,
@@ -118,7 +139,7 @@ export const PagoMovilPanel: React.FC<PagoMovilPanelProps> = ({
       `• Banco emisor: ${bancoEmisor}`,
       `• Teléfono emisor: ${telefonoEmisor.trim()}`,
       `• Monto pagado: ${montoBs.trim() ? `${montoBs.trim()} Bs.` : '$2 USD a tasa BCV'}`,
-      `• Enviar código VIP a: ${contactoUsuario.trim()}`
+      `• Correo para código VIP: ${cleanEmail}`
     ];
     return `https://wa.me/${PAGO_MOVIL_ACCOUNT.whatsappNumber}?text=${encodeURIComponent(lines.join('\n'))}`;
   };
@@ -126,6 +147,15 @@ export const PagoMovilPanel: React.FC<PagoMovilPanelProps> = ({
   const handleSubmitReport = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     setFormError(null);
+    setEmailError(false);
+
+    const cleanEmail = contactoUsuario.trim();
+    if (!isValidVipEmail(cleanEmail)) {
+      setEmailError(true);
+      setFormError('Debes ingresar un correo electrónico válido para que Supabase te envíe tu código VIP directamente.');
+      emailInputRef.current?.focus();
+      return;
+    }
 
     if (!onValidateConsent()) {
       return;
@@ -133,11 +163,13 @@ export const PagoMovilPanel: React.FC<PagoMovilPanelProps> = ({
 
     setIsSubmitting(true);
     try {
+      savePendingVipEmail(cleanEmail);
       vipManager.saveConsentLog({
         consentType: 'vip_checkout_pago_movil',
         termsAccepted: acceptTermsAndRefund,
         privacyAccepted: acceptPrivacy,
-        refundPolicyAccepted: acceptTermsAndRefund
+        refundPolicyAccepted: acceptTermsAndRefund,
+        email: cleanEmail
       });
 
       const res = await registrarPagoMovilEnSupabase({
@@ -145,7 +177,7 @@ export const PagoMovilPanel: React.FC<PagoMovilPanelProps> = ({
         bancoEmisor,
         telefonoEmisor,
         montoBs: montoBs || (calculatedBs ?? ''),
-        contactoUsuario,
+        contactoUsuario: cleanEmail,
         tasaBcvReferencia: bcvRate
       });
 
@@ -162,7 +194,8 @@ export const PagoMovilPanel: React.FC<PagoMovilPanelProps> = ({
         reportId: res.reportId,
         savedToSupabase: res.savedToSupabase,
         message: res.message,
-        whatsappUrl: buildWhatsAppUrl(res.reportId)
+        whatsappUrl: buildWhatsAppUrl(res.reportId, cleanEmail),
+        email: cleanEmail
       });
     } finally {
       setIsSubmitting(false);
@@ -311,8 +344,9 @@ export const PagoMovilPanel: React.FC<PagoMovilPanelProps> = ({
             <span>Enviar Comprobante por WhatsApp</span>
           </a>
 
-          <p className="text-[10px] text-white/70 text-center">
-            Una vez verificada la referencia, recibirás tu código VIP para ingresarlo en la casilla de abajo.
+          <p className="text-[10px] text-white/75 text-center">
+            Una vez verificada la referencia, Supabase enviará tu código VIP directamente a{' '}
+            <strong className="text-emerald-300">{submittedReceipt.email}</strong> para ingresarlo en la casilla de abajo.
           </p>
 
           <button
@@ -394,16 +428,33 @@ export const PagoMovilPanel: React.FC<PagoMovilPanelProps> = ({
           </div>
 
           <div>
-            <label className="text-[10px] text-[var(--text-muted)] block mb-0.5">
-              Tu WhatsApp o Correo (para enviarte el código VIP)
+            <label className="text-[10px] text-emerald-200 font-semibold block mb-0.5">
+              Tu correo electrónico * (obligatorio para recibir tu código VIP)
             </label>
             <input
-              type="text"
-              placeholder="Ej: +58 412... o tucorreo@ejemplo.com"
+              ref={emailInputRef}
+              type="email"
+              required
+              autoComplete="email"
+              placeholder="tucorreo@ejemplo.com"
               value={contactoUsuario}
-              onChange={(e) => setContactoUsuario(e.target.value)}
-              className="w-full bg-black/80 border border-white/15 rounded-xl px-3 py-2 text-xs text-white focus:border-emerald-400 focus:outline-none placeholder-white/30"
+              onChange={(e) => {
+                const val = e.target.value;
+                setContactoUsuario(val);
+                savePendingVipEmail(val);
+                onUserEmailChange?.(val);
+                if (emailError) setEmailError(false);
+                if (formError) setFormError(null);
+              }}
+              className={`w-full bg-black/80 border rounded-xl px-3 py-2 text-xs text-white focus:outline-none placeholder-white/30 ${
+                emailError
+                  ? 'border-red-400 ring-1 ring-red-400/60 focus:border-red-400'
+                  : 'border-white/15 focus:border-emerald-400'
+              }`}
             />
+            <p className="text-[10px] text-white/60 mt-1">
+              Supabase enviará tu código VIP directamente a este correo en cuanto se verifique tu referencia.
+            </p>
           </div>
 
           <button

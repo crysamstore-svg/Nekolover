@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   X, 
   Crown, 
@@ -18,7 +18,12 @@ import {
   KeyRound
 } from 'lucide-react';
 import { vipManager, VipSubscriptionData } from '../utils/vipManager';
-import { sincronizarPayPalConZoho } from '../utils/supabase';
+import {
+  sincronizarPayPalConZoho,
+  isValidVipEmail,
+  getStoredPendingVipEmail,
+  savePendingVipEmail
+} from '../utils/supabase';
 import { LegalTab } from './LegalModal';
 import { PayPalSubscriptionButton } from './PayPalSubscriptionButton';
 import { PagoMovilPanel } from './PagoMovilPanel';
@@ -51,12 +56,21 @@ export const VipSubscriptionModal: React.FC<VipSubscriptionModalProps> = ({
 
   const [paymentMethodTab, setPaymentMethodTab] = useState<'paypal' | 'pago_movil'>('paypal');
   const [payPalNotice, setPayPalNotice] = useState<string | null>(null);
-  const [payPalDeliveryEmail, setPayPalDeliveryEmail] = useState('');
+  const [payPalDeliveryEmail, setPayPalDeliveryEmail] = useState(() => getStoredPendingVipEmail());
+  const [emailMissingError, setEmailMissingError] = useState(false);
+  const payPalEmailInputRef = useRef<HTMLInputElement>(null);
   const [approvedPayPalSubId, setApprovedPayPalSubId] = useState<string | null>(null);
   const [isSyncingZoho, setIsSyncingZoho] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [successAnimation, setSuccessAnimation] = useState(false);
   const [confirmingCancel, setConfirmingCancel] = useState(false);
+
+  const handleDeliveryEmailChange = (val: string) => {
+    setPayPalDeliveryEmail(val);
+    savePendingVipEmail(val);
+    if (emailMissingError) setEmailMissingError(false);
+    if (validationError) setValidationError(null);
+  };
 
   useEffect(() => {
     if (isOpen) {
@@ -77,6 +91,13 @@ export const VipSubscriptionModal: React.FC<VipSubscriptionModalProps> = ({
     e.preventDefault();
     setValidationError(null);
 
+    if (paymentMethodTab === 'paypal' && !isValidVipEmail(payPalDeliveryEmail)) {
+      setEmailMissingError(true);
+      setValidationError('Debes ingresar un correo electrónico válido arriba antes de pagar para que Supabase pueda enviarte tu código VIP.');
+      payPalEmailInputRef.current?.focus();
+      return;
+    }
+
     // Verify both checkboxes are independently checked
     if (!acceptTermsAndRefund || !acceptPrivacy) {
       setValidationError('Debes marcar ambas casillas de verificación por separado para continuar de conformidad con la ley.');
@@ -88,10 +109,11 @@ export const VipSubscriptionModal: React.FC<VipSubscriptionModalProps> = ({
   };
 
   const syncPayPalCodeWithZoho = async (subscriptionId: string, overrideEmail?: string) => {
+    const resolvedEmail = (overrideEmail ?? payPalDeliveryEmail).trim() || getStoredPendingVipEmail();
     setIsSyncingZoho(true);
     setPayPalNotice(`🔄 Pago aprobado en PayPal (${subscriptionId}). Sincronizando con Supabase y enviando código por Zoho Mail...`);
     try {
-      const syncRes = await sincronizarPayPalConZoho(subscriptionId, overrideEmail ?? payPalDeliveryEmail);
+      const syncRes = await sincronizarPayPalConZoho(subscriptionId, resolvedEmail);
       setPayPalNotice(syncRes.message);
     } finally {
       setIsSyncingZoho(false);
@@ -99,6 +121,7 @@ export const VipSubscriptionModal: React.FC<VipSubscriptionModalProps> = ({
   };
 
   const handlePayPalApprove = (subscriptionId: string) => {
+    const resolvedEmail = payPalDeliveryEmail.trim() || getStoredPendingVipEmail();
     vipManager.registerApprovedPayPalId(subscriptionId);
     // Guardar registro legal de consentimiento
     vipManager.saveConsentLog({
@@ -106,13 +129,13 @@ export const VipSubscriptionModal: React.FC<VipSubscriptionModalProps> = ({
       termsAccepted: true,
       privacyAccepted: true,
       refundPolicyAccepted: true,
-      email: payPalDeliveryEmail.trim() || undefined
+      email: resolvedEmail || undefined
     });
 
     setApprovedPayPalSubId(subscriptionId);
     setManualCode(subscriptionId);
     setShowCodeInput(true);
-    void syncPayPalCodeWithZoho(subscriptionId, payPalDeliveryEmail);
+    void syncPayPalCodeWithZoho(subscriptionId, resolvedEmail);
   };
 
   const handleCancelSubscription = () => {
@@ -137,7 +160,8 @@ export const VipSubscriptionModal: React.FC<VipSubscriptionModalProps> = ({
 
     setIsProcessing(true);
     try {
-      const res = await vipManager.activateWithCodeAsync(manualCode);
+      const resolvedEmail = payPalDeliveryEmail.trim() || getStoredPendingVipEmail() || undefined;
+      const res = await vipManager.activateWithCodeAsync(manualCode, resolvedEmail);
       if (res.success && res.sub) {
         setSubscription(res.sub);
         setCodeSuccessMessage(res.message);
@@ -552,16 +576,28 @@ export const VipSubscriptionModal: React.FC<VipSubscriptionModalProps> = ({
                     </p>
 
                     <div className="pt-1 space-y-1">
-                      <label className="block text-[10px] text-blue-200/90 font-semibold">
-                        Correo para recibir tu código por Zoho Mail (opcional si usas el mismo de PayPal):
+                      <label className="block text-[10px] text-blue-200 font-semibold">
+                        Correo electrónico * (obligatorio — Supabase te enviará el código VIP aquí):
                       </label>
                       <input
+                        ref={payPalEmailInputRef}
                         type="email"
+                        required
+                        autoComplete="email"
                         value={payPalDeliveryEmail}
-                        onChange={(e) => setPayPalDeliveryEmail(e.target.value)}
+                        onChange={(e) => handleDeliveryEmailChange(e.target.value)}
                         placeholder="tucorreo@ejemplo.com"
-                        className="w-full bg-black/70 border border-blue-400/30 rounded-xl px-3 py-1.5 text-xs text-white focus:border-blue-400 focus:outline-none placeholder-white/30"
+                        className={`w-full bg-black/70 border rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none placeholder-white/30 ${
+                          emailMissingError
+                            ? 'border-red-400 ring-1 ring-red-400/60 focus:border-red-400'
+                            : 'border-blue-400/40 focus:border-blue-400'
+                        }`}
                       />
+                      <p className={`text-[10px] ${emailMissingError ? 'text-red-300 font-semibold' : 'text-blue-200/75'}`}>
+                        {emailMissingError
+                          ? 'Ingresa un correo válido antes de continuar para recibir tu código automáticamente.'
+                          : 'Obligatorio: al completarse el pago, Supabase enviará tu código VIP directamente a este correo.'}
+                      </p>
                     </div>
                   </div>
                 )}
@@ -651,6 +687,14 @@ export const VipSubscriptionModal: React.FC<VipSubscriptionModalProps> = ({
                 {paymentMethodTab === 'paypal' ? (
                   <div className="pt-1">
                     <PayPalSubscriptionButton 
+                      userEmail={payPalDeliveryEmail.trim()}
+                      emailValid={isValidVipEmail(payPalDeliveryEmail)}
+                      onEmailRequired={() => {
+                        setEmailMissingError(true);
+                        setValidationError('Debes ingresar un correo electrónico válido arriba antes de pagar para que Supabase te envíe tu código VIP directamente.');
+                        payPalEmailInputRef.current?.focus();
+                        payPalEmailInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                      }}
                       consentAccepted={acceptTermsAndRefund && acceptPrivacy}
                       onConsentRequired={() => {
                         setValidationError('Debes marcar ambas casillas legales arriba antes de continuar con PayPal.');
@@ -658,12 +702,14 @@ export const VipSubscriptionModal: React.FC<VipSubscriptionModalProps> = ({
                       onSuccess={handlePayPalApprove}
                       onError={() => setValidationError('La ventana emergente de PayPal fue bloqueada por el navegador. Pulsa el botón azul «Iniciar 3 días gratis con PayPal» arriba para completar la suscripción.')}
                       onCheckoutClick={() => {
+                        const cleanEmail = payPalDeliveryEmail.trim();
+                        savePendingVipEmail(cleanEmail);
                         vipManager.saveConsentLog({
                           consentType: 'vip_checkout_paypal',
                           termsAccepted: acceptTermsAndRefund,
                           privacyAccepted: acceptPrivacy,
                           refundPolicyAccepted: acceptTermsAndRefund,
-                          email: payPalDeliveryEmail.trim() || undefined
+                          email: cleanEmail || undefined
                         });
                       }}
                     />
@@ -672,6 +718,8 @@ export const VipSubscriptionModal: React.FC<VipSubscriptionModalProps> = ({
                   <PagoMovilPanel
                     acceptTermsAndRefund={acceptTermsAndRefund}
                     acceptPrivacy={acceptPrivacy}
+                    userEmail={payPalDeliveryEmail}
+                    onUserEmailChange={handleDeliveryEmailChange}
                     onValidateConsent={() => {
                       if (!acceptTermsAndRefund || !acceptPrivacy) {
                         setValidationError('Debes marcar ambas casillas legales arriba antes de reportar tu Pago Móvil.');
@@ -712,7 +760,7 @@ export const VipSubscriptionModal: React.FC<VipSubscriptionModalProps> = ({
                   </div>
 
                   <p className="text-[10px] text-white/80 leading-relaxed">
-                    De conformidad con nuestras políticas de seguridad, el acceso VIP únicamente se activará cuando insertes tu código de activación. Al suscribirte por PayPal, tu código es entregado a tu correo o puedes usar tu ID de transacción. Si necesitas asistencia, escribe a{' '}
+                    De conformidad con nuestras políticas de seguridad, el acceso VIP únicamente se activará cuando insertes tu código de activación. Tras completar tu pago, Supabase enviará tu código directamente al correo que ingresaste arriba. Si necesitas asistencia, escribe a{' '}
                     <a
                       href="mailto:nekolover.online@nekolover.online"
                       className="text-amber-300 underline font-mono font-bold hover:text-white"

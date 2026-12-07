@@ -65,8 +65,45 @@ export interface VerificarCodigoResult {
 
 const VALID_CODE_REGEX = /^[A-Za-z0-9._:/+#-]{4,64}$/;
 const VALID_DEVICE_ID_REGEX = /^[A-Za-z0-9_-]{12,80}$/;
+const VALID_EMAIL_REGEX = /^[^\s@<>()[\]\\,;:\s"]+@[^\s@<>()[\]\\,;:\s"]+\.[^\s@<>()[\]\\,;:\s"]{2,}$/;
 const DEVICE_ID_STORAGE_KEY = 'nl_device_id';
+export const PENDING_VIP_EMAIL_KEY = 'nl_pending_vip_email';
 let memoryFallbackDeviceId: string | null = null;
+
+export function isValidVipEmail(email: string): boolean {
+  if (typeof email !== 'string') return false;
+  const clean = email.trim();
+  return clean.length > 0 && clean.length <= 120 && VALID_EMAIL_REGEX.test(clean);
+}
+
+export function getStoredPendingVipEmail(): string {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const saved = localStorage.getItem(PENDING_VIP_EMAIL_KEY);
+      if (typeof saved === 'string' && saved.trim()) {
+        return saved.trim().slice(0, 120);
+      }
+    }
+  } catch {
+    // Ignore storage read errors
+  }
+  return '';
+}
+
+export function savePendingVipEmail(email: string): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const clean = typeof email === 'string' ? email.trim().slice(0, 120) : '';
+      if (clean) {
+        localStorage.setItem(PENDING_VIP_EMAIL_KEY, clean);
+      } else {
+        localStorage.removeItem(PENDING_VIP_EMAIL_KEY);
+      }
+    }
+  } catch {
+    // Ignore storage write errors
+  }
+}
 
 /**
  * Obtiene o crea un identificador único persistente para este dispositivo/navegador
@@ -552,12 +589,12 @@ export async function registrarPagoMovilEnSupabase(
       message: 'Introduce un número de teléfono emisor válido.'
     };
   }
-  if (!cleanContact || cleanContact.length < 4) {
+  if (!cleanContact || !VALID_EMAIL_REGEX.test(cleanContact)) {
     return {
       success: false,
       savedToSupabase: false,
       reportId: '',
-      message: 'Indica tu correo o WhatsApp para poder enviarte tu código VIP.'
+      message: 'Debes ingresar un correo electrónico válido para que Supabase te envíe tu código VIP directamente.'
     };
   }
 
@@ -607,7 +644,7 @@ export async function registrarPagoMovilEnSupabase(
         success: true,
         savedToSupabase: true,
         reportId,
-        message: `Reporte [${reportId}] guardado en Supabase correctamente. También puedes enviarlo por WhatsApp para acelerar la entrega de tu código VIP.`
+        message: `Reporte [${reportId}] guardado en Supabase correctamente. En cuanto se verifique el pago, Supabase enviará tu código VIP directamente a ${cleanContact}. También puedes enviarlo por WhatsApp para acelerar la validación.`
       };
     }
 
@@ -639,7 +676,6 @@ export interface ZohoSyncResult {
 }
 
 const VALID_PAYPAL_SUB_REGEX = /^[A-Za-z0-9-]{6,64}$/;
-const VALID_EMAIL_REGEX = /^[^\s@<>()[\]\\,;:\s"]+@[^\s@<>()[\]\\,;:\s"]+\.[^\s@<>()[\]\\,;:\s"]{2,}$/;
 
 /**
  * Sincroniza una suscripción de PayPal recién aprobada con la Edge Function `zoho-vip-sync`
@@ -660,11 +696,11 @@ export async function sincronizarPayPalConZoho(
     };
   }
 
-  if (cleanEmail && !VALID_EMAIL_REGEX.test(cleanEmail)) {
+  if (!cleanEmail || !VALID_EMAIL_REGEX.test(cleanEmail)) {
     return {
       success: false,
       emailSent: false,
-      message: 'Introduce un correo electrónico válido para recibir tu código por Zoho Mail.'
+      message: 'Debes ingresar un correo electrónico válido antes de pagar para que Supabase te envíe tu código VIP directamente.'
     };
   }
 
@@ -685,7 +721,7 @@ export async function sincronizarPayPalConZoho(
       body: JSON.stringify({
         action: 'paypal_checkout_sync',
         subscriptionId: cleanSubId,
-        email: cleanEmail || undefined
+        email: cleanEmail
       })
     });
 
@@ -724,7 +760,7 @@ export async function sincronizarPayPalConZoho(
       emailSent: false,
       maskedEmail: data.maskedEmail ?? null,
       message:
-        '✅ Pago verificado en Supabase. Escribe tu correo arriba y pulsa "Reenviar código por Zoho Mail" si deseas recibirlo en otro email.'
+        `✅ Pago verificado en Supabase. Si no ves el correo en ${cleanEmail}, revisa spam o pulsa "Reenviar código por Zoho Mail".`
     };
   } catch {
     return {

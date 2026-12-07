@@ -500,8 +500,14 @@ async function upsertAndDeliverPayPalCode(params: {
   let emailSent = false;
   let emailError: string | undefined;
 
-  // Evitar duplicar correo en el mismo checkout si ya fue enviado recientemente
+  // Evitar duplicar correo en el mismo checkout si ya fue enviado recientemente al mismo correo
+  const emailChanged = Boolean(
+    targetEmail &&
+      existing?.email &&
+      String(existing.email).trim().toLowerCase() !== targetEmail.trim().toLowerCase()
+  );
   const recentlySent =
+    !emailChanged &&
     existing?.email_enviado_at &&
     Date.now() - Date.parse(String(existing.email_enviado_at)) < 5 * 60 * 1000 &&
     eventType === 'paypal_checkout_sync';
@@ -852,10 +858,14 @@ Deno.serve(async (req: Request) => {
         });
       }
 
-      const subscriberEmail =
+      const paypalSubscriberEmail =
         typeof subDetails?.subscriber?.email_address === 'string' && EMAIL_REGEX.test(subDetails.subscriber.email_address)
           ? subDetails.subscriber.email_address.trim()
-          : clientEmail || null;
+          : null;
+      const subscriberEmail =
+        clientEmail && EMAIL_REGEX.test(clientEmail)
+          ? clientEmail
+          : paypalSubscriberEmail;
 
       const nextBillingRaw = subDetails?.billing_info?.next_billing_time;
       const nextBillingMs = typeof nextBillingRaw === 'string' ? Date.parse(nextBillingRaw) : NaN;
