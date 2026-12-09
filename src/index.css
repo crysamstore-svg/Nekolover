@@ -1335,15 +1335,53 @@ body {
 }
 
 .christmas-twinkle-a {
-  animation: nekoChristmasTwinkle 2.4s ease-in-out infinite;
+  animation: nekoChristmasTwinkle 2.2s ease-in-out infinite;
 }
 
 .christmas-twinkle-b {
-  animation: nekoChristmasTwinkle 2.4s ease-in-out 1.2s infinite;
+  animation: nekoChristmasTwinkle 2.2s ease-in-out 0.75s infinite;
+}
+
+.christmas-twinkle-c {
+  animation: nekoChristmasTwinkle 2.2s ease-in-out 1.5s infinite;
+}
+
+@keyframes nekoGlobeShake {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  20% { transform: translate3d(-3px, -2px, 0) rotate(-7deg); }
+  40% { transform: translate3d(3px, -1px, 0) rotate(7deg); }
+  60% { transform: translate3d(-2px, 1px, 0) rotate(-5deg); }
+  80% { transform: translate3d(2px, 0, 0) rotate(4deg); }
+}
+
+@keyframes nekoGlobeSwirl {
+  0% { transform: translate3d(0, -3px, 0) rotate(0deg); opacity: 0.75; }
+  50% { transform: translate3d(2px, 3px, 0) rotate(12deg); opacity: 1; }
+  100% { transform: translate3d(0, -3px, 0) rotate(0deg); opacity: 0.75; }
+}
+
+.neko-globe-shake {
+  animation: nekoGlobeShake 0.55s ease-in-out 2;
+}
+
+.neko-globe-swirl {
+  transform-origin: 55px 48px;
+  animation: nekoGlobeSwirl 4.2s ease-in-out infinite;
+}
+
+.neko-globe-swirl-fast {
+  transform-origin: 55px 48px;
+  animation: nekoGlobeSwirl 0.65s ease-in-out infinite;
 }
 
 [data-night-mode="true"] .neko-snow-overlay {
   display: none !important;
+}
+
+[data-night-mode="true"] .christmas-twinkle-a,
+[data-night-mode="true"] .christmas-twinkle-b,
+[data-night-mode="true"] .christmas-twinkle-c {
+  opacity: 0.55;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1351,11 +1389,15 @@ body {
     display: none !important;
   }
   .christmas-twinkle-a,
-  .christmas-twinkle-b {
+  .christmas-twinkle-b,
+  .christmas-twinkle-c,
+  .neko-globe-shake,
+  .neko-globe-swirl,
+  .neko-globe-swirl-fast {
     animation: none !important;
-    opacity: 0.9;
   }
 }
+
 
 
 

@@ -40,7 +40,12 @@ import {
   Sparkles,
   Snowflake
 } from 'lucide-react';
-import { BookcaseChristmasGarland } from './ChristmasDecorations';
+import {
+  BookcaseChristmasGarland,
+  BookcasePillarLights,
+  ShelfPlankLights,
+  ChristmasHolidayShelfLedge,
+} from './ChristmasDecorations';
 import { Book, BookCategory, BookCollection, BookShelfOrientation, ShelfStyle, ShelfViewMode, ShelfBackgroundConfig, ShelfDecorConfig, ShelfDecorPropId, ShelfBookendId } from '../types';
 import {
   ShelfDecoration,
@@ -2413,7 +2418,9 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
             {/* Bookcase Body: Left Upright Pillar + Recessed Interior + Right Upright Pillar */}
             <div className="bookcase-body">
               {/* Left Vertical Bookcase Frame Pillar */}
-              <div className="bookcase-pillar" aria-hidden="true" />
+              <div className="bookcase-pillar" aria-hidden="true">
+                {christmasMode && <BookcasePillarLights side="left" />}
+              </div>
 
               {/* Recessed Library Interior */}
               <div
@@ -2638,8 +2645,9 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                             </span>
                             <span className="w-1.5 h-1.5 rounded-full bg-white/55" />
                           </div>
-                          <div className="bookcase-plank-brackets">
+                          <div className="bookcase-plank-brackets relative">
                             <div className="bookcase-plank-shadow" />
+                            {christmasMode && <ShelfPlankLights />}
                             <div className="bookcase-bracket-left" />
                             <div className="bookcase-bracket-right" />
                           </div>
@@ -4188,8 +4196,9 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                     </span>
                     <span className="w-1.5 h-1.5 rounded-full bg-white/55" />
                   </div>
-                  <div className="bookcase-plank-brackets">
+                  <div className="bookcase-plank-brackets relative">
                     <div className="bookcase-plank-shadow" />
+                    {christmasMode && <ShelfPlankLights />}
                     <div className="bookcase-bracket-left" />
                     <div className="bookcase-bracket-right" />
                   </div>
@@ -4249,10 +4258,14 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
               </div>
             </div>
           )}
+          {/* Holiday Mantel Ledge: Interactive Snow Globes, Mini Tree, Krampus & Stockings */}
+          {christmasMode && <ChristmasHolidayShelfLedge />}
             </div>
 
             {/* Right Vertical Bookcase Frame Pillar */}
-            <div className="bookcase-pillar" aria-hidden="true" />
+            <div className="bookcase-pillar" aria-hidden="true">
+              {christmasMode && <BookcasePillarLights side="right" />}
+            </div>
           </div>
 
           {/* Bottom Bookcase Plinth / Base */}
