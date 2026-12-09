@@ -111,17 +111,17 @@ AS $$
 DECLARE
   v_clean_code text := upper(regexp_replace(coalesce(p_codigo, ''), '\s+', '', 'g'));
   v_clean_device text := trim(coalesce(p_device_id, ''));
-  v_row public.suscripciones%ROWTYPE;
+  v_row record;
   v_effective_expiry timestamptz;
 BEGIN
   IF length(v_clean_code) < 4 OR length(v_clean_device) < 12 THEN
     RETURN jsonb_build_object('ok', false, 'reason', 'not_found');
   END IF;
 
-  SELECT *
+  SELECT s.ctid AS _row_ctid, s.*
   INTO v_row
-  FROM public.suscripciones
-  WHERE upper(coalesce(codigo, codigo_activacion, '')) = v_clean_code
+  FROM public.suscripciones s
+  WHERE upper(coalesce(s.codigo, s.codigo_activacion, '')) = v_clean_code
   LIMIT 1
   FOR UPDATE;
 
@@ -136,7 +136,7 @@ BEGIN
   IF v_row.expires_at IS NOT NULL AND v_row.expires_at <= now() THEN
     UPDATE public.suscripciones
     SET estado = 'expirado', updated_at = now()
-    WHERE id = v_row.id;
+    WHERE ctid = v_row._row_ctid;
 
     RETURN jsonb_build_object(
       'ok', false,
@@ -157,7 +157,7 @@ BEGIN
       device_id = v_clean_device,
       expires_at = v_effective_expiry,
       updated_at = now()
-    WHERE id = v_row.id;
+    WHERE ctid = v_row._row_ctid;
   END IF;
 
   RETURN jsonb_build_object(

@@ -1295,5 +1295,68 @@ body {
   color: var(--text-main) !important;
 }
 
+/* ==========================================================================
+   Seasonal Christmas / Holiday Animations (Compositor-Only + Reduced Motion)
+   ========================================================================== */
+@keyframes nekoSnowFall {
+  0% {
+    transform: translate3d(0, -8vh, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(var(--snow-drift, 18px), 52vh, 0) rotate(180deg);
+  }
+  100% {
+    transform: translate3d(0, 108vh, 0) rotate(360deg);
+  }
+}
+
+@keyframes nekoChristmasTwinkle {
+  0%, 100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.neko-snowflake {
+  position: absolute;
+  top: -6vh;
+  color: rgba(240, 249, 255, 0.92);
+  will-change: transform;
+  animation-name: nekoSnowFall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+/* Frost-blue snow contrast on light pastel themes so flakes remain visible */
+:is([data-theme="vanilla-fresa-claro"], [data-theme="azul-cielo-claro"], [data-theme="lila-claro"]):not([data-night-mode="true"]) .neko-snowflake {
+  color: rgba(56, 189, 248, 0.72);
+}
+
+.christmas-twinkle-a {
+  animation: nekoChristmasTwinkle 2.4s ease-in-out infinite;
+}
+
+.christmas-twinkle-b {
+  animation: nekoChristmasTwinkle 2.4s ease-in-out 1.2s infinite;
+}
+
+[data-night-mode="true"] .neko-snow-overlay {
+  display: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .neko-snow-overlay {
+    display: none !important;
+  }
+  .christmas-twinkle-a,
+  .christmas-twinkle-b {
+    animation: none !important;
+    opacity: 0.9;
+  }
+}
+
+
 
 

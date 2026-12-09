@@ -175,12 +175,12 @@ function sanitizeSuscripcionRecord(row: Record<string, any>): SupabaseSuscripcio
 }
 
 interface RpcRedeemOutcome {
-  state: 'ok' | 'already_used' | 'inactive' | 'expired' | 'not_found' | 'rpc_unavailable' | 'network_error';
+  state: 'ok' | 'already_used' | 'inactive' | 'expired' | 'not_found' | 'rpc_unavailable' | 'server_error' | 'network_error';
   matchedCode?: string;
   expiresAt?: number;
 }
 
-async function callRedeemCodeRpc(code: string, deviceId: string, timeoutMs = 8000): Promise<RpcRedeemOutcome> {
+async function callRedeemCodeRpc(code: string, deviceId: string, timeoutMs = 12000): Promise<RpcRedeemOutcome> {
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
   const timeoutId = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
 
@@ -213,6 +213,9 @@ async function callRedeemCodeRpc(code: string, deviceId: string, timeoutMs = 800
       } catch {}
       if (errCode === 'PGRST202' || errCode === '42883') {
         return { state: 'rpc_unavailable' };
+      }
+      if (response.status !== 408 && response.status !== 429) {
+        return { state: 'server_error' };
       }
       return { state: 'network_error' };
     }
@@ -275,9 +278,9 @@ export async function verificarCodigo(codigo: string): Promise<VerificarCodigoRe
   }
 
   const deviceId = getOrCreateDeviceId();
-  let rpcResult = await callRedeemCodeRpc(upperCode, deviceId, 8000);
+  let rpcResult = await callRedeemCodeRpc(upperCode, deviceId, 12000);
   if (rpcResult.state === 'not_found' && cleanCode !== upperCode) {
-    const exactCaseResult = await callRedeemCodeRpc(cleanCode, deviceId, 8000);
+    const exactCaseResult = await callRedeemCodeRpc(cleanCode, deviceId, 12000);
     if (exactCaseResult.state !== 'not_found') {
       rpcResult = exactCaseResult;
     }
@@ -308,6 +311,12 @@ export async function verificarCodigo(codigo: string): Promise<VerificarCodigoRe
     return {
       success: false,
       message: 'El código ingresado no es válido o no se encuentra activo.'
+    };
+  }
+  if (rpcResult.state === 'server_error') {
+    return {
+      success: false,
+      message: 'Supabase devolvió un error interno al validar el código. Por favor intenta de nuevo en unos minutos o escribe a nekolover.online@nekolover.online.'
     };
   }
   if (rpcResult.state === 'network_error') {
@@ -421,7 +430,7 @@ export async function revalidarCodigoSilencioso(codigo: string): Promise<'active
   ) {
     return 'invalid';
   }
-  if (rpcResult.state === 'network_error') {
+  if (rpcResult.state === 'network_error' || rpcResult.state === 'server_error') {
     return 'network_error';
   }
 

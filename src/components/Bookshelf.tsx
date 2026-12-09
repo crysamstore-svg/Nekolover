@@ -37,8 +37,10 @@ import {
   Plus,
   MoreHorizontal,
   RotateCw,
-  Sparkles
+  Sparkles,
+  Snowflake
 } from 'lucide-react';
+import { BookcaseChristmasGarland } from './ChristmasDecorations';
 import { Book, BookCategory, BookCollection, BookShelfOrientation, ShelfStyle, ShelfViewMode, ShelfBackgroundConfig, ShelfDecorConfig, ShelfDecorPropId, ShelfBookendId } from '../types';
 import {
   ShelfDecoration,
@@ -127,6 +129,8 @@ interface BookshelfProps {
   isVip?: boolean;
   onOpenVipModal?: () => void;
   onOpenVipPage?: () => void;
+  christmasMode?: boolean;
+  onToggleChristmasMode?: () => void;
 }
 
 export const Bookshelf: React.FC<BookshelfProps> = ({
@@ -169,7 +173,9 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
   onUpdateShelfDecorConfig,
   isVip,
   onOpenVipModal,
-  onOpenVipPage
+  onOpenVipPage,
+  christmasMode = true,
+  onToggleChristmasMode
 }) => {
   const [activeCategory, setActiveCategory] = useState<BookCategory>('all');
   const [activeCollectionId, setActiveCollectionId] = useState<string>('all');
@@ -1898,6 +1904,24 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                       </span>
                     </button>
                   )}
+
+                  {/* Decoración Navideña */}
+                  {onToggleChristmasMode && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsMoreMenuOpen(false);
+                        onToggleChristmasMode();
+                      }}
+                      className="w-full px-3 py-2 rounded-xl text-xs font-semibold hover:bg-white/10 text-[var(--text-main)] flex items-center justify-between transition cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2">
+                        <Snowflake className="w-3.5 h-3.5 text-emerald-300" />
+                        <span>{christmasMode ? 'Ocultar decoración navideña' : 'Activar decoración navideña'}</span>
+                      </span>
+                      <span className="text-xs">{christmasMode ? '🎄' : '❄️'}</span>
+                    </button>
+                  )}
                 </div>
               </>
             )}
@@ -2383,6 +2407,7 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
             {/* Top Bookcase Crown Molding / Cornice */}
             <div className="bookcase-crown">
               <div className="bookcase-crown-ornament" />
+              {christmasMode && <BookcaseChristmasGarland />}
             </div>
 
             {/* Bookcase Body: Left Upright Pillar + Recessed Interior + Right Upright Pillar */}

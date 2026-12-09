@@ -465,14 +465,14 @@ async function upsertAndDeliverPayPalCode(params: {
 
   const { data: existing } = await supabase
     .from('suscripciones')
-    .select('id, codigo, email, email_enviado_at')
+    .select('codigo, email, email_enviado_at')
     .eq('paypal_subscription_id', subscriptionId)
     .maybeSingle();
 
   let codigo = existing?.codigo ? String(existing.codigo) : generateVipCode();
   const targetEmail = recipientEmail || (existing?.email ? String(existing.email) : null);
 
-  if (existing?.id) {
+  if (existing?.codigo) {
     await supabase
       .from('suscripciones')
       .update({
@@ -481,7 +481,7 @@ async function upsertAndDeliverPayPalCode(params: {
         email: targetEmail,
         updated_at: new Date().toISOString()
       })
-      .eq('id', existing.id);
+      .eq('paypal_subscription_id', subscriptionId);
   } else {
     const { error: insertErr } = await supabase.from('suscripciones').insert({
       codigo,

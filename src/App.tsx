@@ -8,6 +8,7 @@ import {
 } from './data/defaultBooks';
 import { Header } from './components/Header';
 import { Bookshelf } from './components/Bookshelf';
+import { SnowfallOverlay } from './components/ChristmasDecorations';
 import { ThemeModal } from './components/ThemeModal';
 import { FontModal } from './components/FontModal';
 import { AddQuoteModal } from './components/AddQuoteModal';
@@ -425,6 +426,23 @@ export default function App() {
       return next;
     });
   };
+
+  // Seasonal Christmas / Holiday Decorations Toggle
+  const [christmasMode, setChristmasMode] = useState<boolean>(() => {
+    const saved = localStorage.getItem('nl_christmas_decor_enabled');
+    return saved !== 'false';
+  });
+
+  const handleToggleChristmasMode = useCallback(() => {
+    setChristmasMode((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('nl_christmas_decor_enabled', next ? 'true' : 'false');
+      } catch {}
+      showToast(next ? '🎄 Decoración navideña activada' : '❄️ Decoración navideña ocultada');
+      return next;
+    });
+  }, [showToast]);
 
   // Sync font preference
   useEffect(() => {
@@ -2747,6 +2765,9 @@ export default function App() {
         </div>
       )}
 
+      {/* Ambient Seasonal Snowfall (paused inside Reader & OLED Night Mode) */}
+      <SnowfallOverlay enabled={christmasMode && currentView !== 'reader' && !isNightMode} />
+
       {/* Global Header - Clean without buttons next to app name */}
       <Header
         currentView={currentView === 'reader' ? 'library' : currentView}
@@ -2759,6 +2780,8 @@ export default function App() {
         }}
         isVip={isVip}
         onOpenVipModal={() => openVipModal()}
+        christmasMode={christmasMode}
+        onToggleChristmasMode={handleToggleChristmasMode}
       />
 
       {/* Main Content View Switcher */}
@@ -2824,6 +2847,8 @@ export default function App() {
             isVip={isVip}
             onOpenVipModal={() => openVipModal('shelf_bg')}
             onOpenVipPage={() => setCurrentView('vip')}
+            christmasMode={christmasMode}
+            onToggleChristmasMode={handleToggleChristmasMode}
           />
         )}
 
