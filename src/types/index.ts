@@ -201,7 +201,9 @@ export interface ShelfBackgroundConfig {
   presetId?: string;
   overlayDarkness: number; // 10 to 95 (%)
   blur: number; // 0 to 12 (px)
-  fit: 'cover' | 'pattern';
+  fit: 'cover' | 'contain' | 'pattern';
+  positionX?: number; // 0 to 100 (%)
+  positionY?: number; // 0 to 100 (%)
 }
 
 export type ShelfDecorTheme = 'none' | 'kawaii' | 'dark' | 'fantasy';

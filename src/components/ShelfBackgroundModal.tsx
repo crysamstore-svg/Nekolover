@@ -1,27 +1,29 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { 
   X, 
   Upload, 
-  Image as ImageIcon, 
   Sliders, 
   RotateCcw, 
   Check, 
   Sparkles, 
   Eye, 
-  Layers,
-  HelpCircle
+  Layers
 } from 'lucide-react';
 import { ShelfBackgroundConfig } from '../types';
 import { sanitizeImageUrl } from '../utils/sanitizeHtml';
 
 const MAX_SHELF_IMAGE_BYTES = 15 * 1024 * 1024; // 15 MB
+const PASSTHROUGH_MAX_BYTES = 3 * 1024 * 1024; // Keep crisp original untouched when <= 3 MB and within maxDim
+const MAX_SHELF_IMAGE_DIM = 2560; // Sharp on QHD / 3x DPR mobile screens
 
 export const DEFAULT_SHELF_BG: ShelfBackgroundConfig = {
   customImage: null,
   presetId: 'default',
   overlayDarkness: 65,
   blur: 0,
-  fit: 'cover'
+  fit: 'cover',
+  positionX: 50,
+  positionY: 50
 };
 
 // Preset high quality background textures and patterns
@@ -37,35 +39,35 @@ export const SHELF_TEXTURE_PRESETS = [
     id: 'wood-dark',
     name: 'Madera Roble & Ébano',
     desc: 'Textura de vetas de madera noble oscura',
-    image: 'https://images.unsplash.com/photo-1546484396-fb3fc6f95f98?auto=format&fit=crop&w=1200&q=80',
+    image: 'https://images.unsplash.com/photo-1546484396-fb3fc6f95f98?auto=format&fit=crop&w=1920&q=85',
     previewStyle: { backgroundImage: 'url(https://images.unsplash.com/photo-1546484396-fb3fc6f95f98?auto=format&fit=crop&w=300&q=70)', backgroundSize: 'cover' }
   },
   {
     id: 'cozy-library',
     name: 'Biblioteca Crepuscular',
     desc: 'Ambiente cálido de biblioteca clásica entre sombras',
-    image: 'https://images.unsplash.com/photo-1507842229452-e93147348914?auto=format&fit=crop&w=1200&q=80',
+    image: 'https://images.unsplash.com/photo-1507842229452-e93147348914?auto=format&fit=crop&w=1920&q=85',
     previewStyle: { backgroundImage: 'url(https://images.unsplash.com/photo-1507842229452-e93147348914?auto=format&fit=crop&w=300&q=70)', backgroundSize: 'cover' }
   },
   {
     id: 'starry-galaxy',
     name: 'Noche Cósmica Estrellada',
     desc: 'Cielo estrellado místico con nebulosas púrpuras y rosas',
-    image: 'https://images.unsplash.com/photo-1506703719100-a0f3a48c0f86?auto=format&fit=crop&w=1200&q=80',
+    image: 'https://images.unsplash.com/photo-1506703719100-a0f3a48c0f86?auto=format&fit=crop&w=1920&q=85',
     previewStyle: { backgroundImage: 'url(https://images.unsplash.com/photo-1506703719100-a0f3a48c0f86?auto=format&fit=crop&w=300&q=70)', backgroundSize: 'cover' }
   },
   {
     id: 'marble-obsidian',
     name: 'Mármol Negro Obsidiana',
     desc: 'Mármol pulido oscuro con vetas blancas y doradas',
-    image: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=1200&q=80',
+    image: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=1920&q=85',
     previewStyle: { backgroundImage: 'url(https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=300&q=70)', backgroundSize: 'cover' }
   },
   {
     id: 'gothic-pattern',
     name: 'Damasco Gótico Carmesí',
     desc: 'Estampado barroco victoriano con tonos terciopelo oscuro',
-    image: 'https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?auto=format&fit=crop&w=1200&q=80',
+    image: 'https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?auto=format&fit=crop&w=1920&q=85',
     previewStyle: { backgroundImage: 'url(https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?auto=format&fit=crop&w=300&q=70)', backgroundSize: 'cover' }
   }
 ];
@@ -87,14 +89,24 @@ export const ShelfBackgroundModal: React.FC<ShelfBackgroundModalProps> = ({
   isVip,
   onOpenVipModal
 }) => {
-  const [currentConfig, setCurrentConfig] = useState<ShelfBackgroundConfig>(config || DEFAULT_SHELF_BG);
+  const [currentConfig, setCurrentConfig] = useState<ShelfBackgroundConfig>({
+    ...DEFAULT_SHELF_BG,
+    ...(config || {}),
+  });
   const [isProcessingImage, setIsProcessingImage] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  useEffect(() => {
+    if (isOpen) {
+      setCurrentConfig({ ...DEFAULT_SHELF_BG, ...(config || {}) });
+      setUploadError(null);
+    }
+  }, [isOpen, config]);
+
   if (!isOpen) return null;
 
-  // Compress & downscale uploaded image using canvas to ensure safe localStorage persistence
+  // Keep original crisp file when already reasonably sized; otherwise downscale with high-quality smoothing up to 2560px
   const handleProcessImage = (file: File) => {
     setUploadError(null);
     if (!file.type.startsWith('image/') || file.type === 'image/svg+xml') {
@@ -109,20 +121,52 @@ export const ShelfBackgroundModal: React.FC<ShelfBackgroundModalProps> = ({
     setIsProcessingImage(true);
     const reader = new FileReader();
     reader.onload = (e) => {
+      const rawDataUrl = e.target?.result;
+      if (typeof rawDataUrl !== 'string') {
+        setUploadError('No se pudo leer la imagen.');
+        setIsProcessingImage(false);
+        return;
+      }
+
       const img = new Image();
       img.onload = () => {
         try {
-          const maxDim = 1400;
-          let width = img.width;
-          let height = img.height;
+          const naturalW = img.naturalWidth || img.width;
+          const naturalH = img.naturalHeight || img.height;
+          const isMobilePortrait = typeof window !== 'undefined' && window.innerWidth < 640;
+          const isWideLandscape = naturalH > 0 && naturalW / naturalH >= 1.25;
+          const recommendedFit: ShelfBackgroundConfig['fit'] =
+            isMobilePortrait && isWideLandscape ? 'contain' : 'cover';
 
-          if (width > maxDim || height > maxDim) {
-            if (width > height) {
-              height = Math.round((height * maxDim) / width);
-              width = maxDim;
+          const safePassthrough = sanitizeImageUrl(rawDataUrl);
+          const canKeepOriginal =
+            Boolean(safePassthrough) &&
+            ((file.type === 'image/gif' && file.size <= 4 * 1024 * 1024) ||
+              (file.size <= PASSTHROUGH_MAX_BYTES &&
+                naturalW <= MAX_SHELF_IMAGE_DIM &&
+                naturalH <= MAX_SHELF_IMAGE_DIM));
+
+          if (canKeepOriginal && safePassthrough) {
+            setCurrentConfig((prev) => ({
+              ...prev,
+              customImage: safePassthrough,
+              presetId: 'custom',
+              fit: prev.fit === 'pattern' ? 'pattern' : recommendedFit,
+              positionX: 50,
+              positionY: 50,
+            }));
+            return;
+          }
+
+          let width = naturalW;
+          let height = naturalH;
+          if (width > MAX_SHELF_IMAGE_DIM || height > MAX_SHELF_IMAGE_DIM) {
+            if (width >= height) {
+              height = Math.max(1, Math.round((height * MAX_SHELF_IMAGE_DIM) / width));
+              width = MAX_SHELF_IMAGE_DIM;
             } else {
-              width = Math.round((width * maxDim) / height);
-              height = maxDim;
+              width = Math.max(1, Math.round((width * MAX_SHELF_IMAGE_DIM) / height));
+              height = MAX_SHELF_IMAGE_DIM;
             }
           }
 
@@ -130,17 +174,29 @@ export const ShelfBackgroundModal: React.FC<ShelfBackgroundModalProps> = ({
           canvas.width = width;
           canvas.height = height;
           const ctx = canvas.getContext('2d');
-          if (ctx) {
-            ctx.drawImage(img, 0, 0, width, height);
-            const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.85);
-
-            setCurrentConfig((prev) => ({
-              ...prev,
-              customImage: compressedDataUrl,
-              presetId: 'custom'
-            }));
+          if (!ctx) {
+            setUploadError('Error al preparar el lienzo de la imagen.');
+            return;
           }
-        } catch (err) {
+
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(img, 0, 0, width, height);
+
+          let encoded = canvas.toDataURL('image/webp', 0.94);
+          if (!encoded.startsWith('data:image/webp')) {
+            encoded = canvas.toDataURL('image/jpeg', 0.93);
+          }
+
+          setCurrentConfig((prev) => ({
+            ...prev,
+            customImage: encoded,
+            presetId: 'custom',
+            fit: prev.fit === 'pattern' ? 'pattern' : recommendedFit,
+            positionX: 50,
+            positionY: 50,
+          }));
+        } catch {
           setUploadError('Error al procesar la imagen seleccionada.');
         } finally {
           setIsProcessingImage(false);
@@ -150,7 +206,7 @@ export const ShelfBackgroundModal: React.FC<ShelfBackgroundModalProps> = ({
         setUploadError('No se pudo cargar la imagen.');
         setIsProcessingImage(false);
       };
-      img.src = e.target?.result as string;
+      img.src = rawDataUrl;
     };
     reader.onerror = () => {
       setUploadError('Error al leer el archivo desde el dispositivo.');
@@ -214,22 +270,53 @@ export const ShelfBackgroundModal: React.FC<ShelfBackgroundModalProps> = ({
               <Eye className="w-3.5 h-3.5 text-[var(--accent-pink)]" />
               <span>Vista Previa en Tiempo Real:</span>
             </label>
-            <div className="relative h-32 sm:h-36 rounded-2xl border border-[var(--border-color)] overflow-hidden flex items-end p-3 shadow-inner">
-              {/* Background Layer */}
+            <div className="relative aspect-[9/14] max-h-56 w-auto mx-auto sm:aspect-auto sm:h-40 sm:w-full rounded-2xl border border-[var(--border-color)] overflow-hidden flex items-end p-3 shadow-inner bg-[#0f0c13]">
+              {/* Background Layer matching actual shelf framing */}
               {(() => {
                 const safePreviewImg = sanitizeImageUrl(currentConfig.customImage);
+                if (!safePreviewImg) return null;
+                const blurPx = Math.max(0, Math.min(20, currentConfig.blur || 0));
+                const focalPos = `${currentConfig.positionX ?? 50}% ${currentConfig.positionY ?? 50}%`;
+                const blurScale = blurPx > 0 ? `scale(${(1 + blurPx * 0.012).toFixed(3)})` : undefined;
+
+                if (currentConfig.fit === 'pattern') {
+                  return (
+                    <div
+                      className="absolute inset-0 transition-all duration-200"
+                      style={{
+                        backgroundImage: `url(${safePreviewImg})`,
+                        backgroundSize: 'clamp(76px, 24vw, 150px) auto',
+                        backgroundRepeat: 'repeat',
+                        backgroundPosition: focalPos,
+                        filter: blurPx > 0 ? `blur(${blurPx}px)` : undefined,
+                      }}
+                    />
+                  );
+                }
+
                 return (
-                  <div 
-                    className="absolute inset-0 transition-all duration-300"
-                    style={{
-                      backgroundImage: safePreviewImg ? `url(${safePreviewImg})` : undefined,
-                      backgroundSize: currentConfig.fit === 'cover' ? 'cover' : '300px',
-                      backgroundRepeat: currentConfig.fit === 'cover' ? 'no-repeat' : 'repeat',
-                      backgroundPosition: 'center',
-                      backgroundColor: safePreviewImg ? undefined : '#0f0c13',
-                      filter: `blur(${Math.max(0, Math.min(20, currentConfig.blur || 0))}px)`
-                    }}
-                  />
+                  <div className="absolute inset-0 overflow-hidden">
+                    {currentConfig.fit === 'contain' && (
+                      <img
+                        src={safePreviewImg}
+                        alt=""
+                        className="absolute inset-0 w-full h-full object-cover scale-110 blur-xl opacity-55"
+                        style={{ objectPosition: focalPos }}
+                      />
+                    )}
+                    <img
+                      src={safePreviewImg}
+                      alt=""
+                      className={`relative w-full h-full ${
+                        currentConfig.fit === 'contain' ? 'object-contain' : 'object-cover'
+                      }`}
+                      style={{
+                        objectPosition: focalPos,
+                        filter: blurPx > 0 ? `blur(${blurPx}px)` : undefined,
+                        transform: blurScale,
+                      }}
+                    />
+                  </div>
                 );
               })()}
 
@@ -295,6 +382,7 @@ export const ShelfBackgroundModal: React.FC<ShelfBackgroundModalProps> = ({
               className="hidden"
               onChange={(e) => {
                 const file = e.target.files?.[0];
+                e.target.value = '';
                 if (file) handleProcessImage(file);
               }}
             />
@@ -467,35 +555,105 @@ export const ShelfBackgroundModal: React.FC<ShelfBackgroundModalProps> = ({
               <span className="text-[var(--text-muted)] font-medium block mb-1.5">
                 Modo de escala de la foto:
               </span>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-3 gap-2">
                 <button
                   type="button"
                   onClick={() =>
                     setCurrentConfig((prev) => ({ ...prev, fit: 'cover' }))
                   }
-                  className={`py-2 px-3 rounded-xl border text-xs font-semibold transition ${
+                  className={`py-2 px-2 rounded-xl border text-[11px] sm:text-xs font-semibold transition cursor-pointer ${
                     currentConfig.fit === 'cover'
                       ? 'border-[var(--accent-pink)] bg-[var(--accent-pink)]/20 text-white'
                       : 'border-[var(--border-color)] bg-black/40 text-[var(--text-muted)] hover:text-white'
                   }`}
                 >
-                  🖼️ Cubrir Completo (Cover)
+                  🖼️ Pantalla
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCurrentConfig((prev) => ({ ...prev, fit: 'contain' }))
+                  }
+                  className={`py-2 px-2 rounded-xl border text-[11px] sm:text-xs font-semibold transition cursor-pointer ${
+                    currentConfig.fit === 'contain'
+                      ? 'border-[var(--accent-pink)] bg-[var(--accent-pink)]/20 text-white'
+                      : 'border-[var(--border-color)] bg-black/40 text-[var(--text-muted)] hover:text-white'
+                  }`}
+                >
+                  📐 Completa
                 </button>
                 <button
                   type="button"
                   onClick={() =>
                     setCurrentConfig((prev) => ({ ...prev, fit: 'pattern' }))
                   }
-                  className={`py-2 px-3 rounded-xl border text-xs font-semibold transition ${
+                  className={`py-2 px-2 rounded-xl border text-[11px] sm:text-xs font-semibold transition cursor-pointer ${
                     currentConfig.fit === 'pattern'
                       ? 'border-[var(--accent-pink)] bg-[var(--accent-pink)]/20 text-white'
                       : 'border-[var(--border-color)] bg-black/40 text-[var(--text-muted)] hover:text-white'
                   }`}
                 >
-                  🧩 Mosaico Repetido
+                  🧩 Mosaico
                 </button>
               </div>
+              <p className="text-[10px] text-[var(--text-muted)] mt-1.5">
+                {currentConfig.fit === 'cover'
+                  ? 'Se ajusta al alto de tu pantalla sin estirarse aunque tengas muchas repisas.'
+                  : currentConfig.fit === 'contain'
+                  ? 'Muestra la foto entera sin recortar, ideal para imágenes horizontales en móvil.'
+                  : 'Repite la imagen en mosaico proporcionado al tamaño de tu pantalla.'}
+              </p>
             </div>
+
+            {/* Focal position controls */}
+            {currentConfig.customImage && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 border-t border-white/10">
+                <div>
+                  <div className="flex justify-between items-center mb-1 text-[11px]">
+                    <span className="text-[var(--text-muted)] font-medium">Encuadre horizontal:</span>
+                    <span className="font-mono font-bold text-[var(--accent-pink)]">
+                      {currentConfig.positionX ?? 50}%
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min="0"
+                    max="100"
+                    step="5"
+                    value={currentConfig.positionX ?? 50}
+                    onChange={(e) =>
+                      setCurrentConfig((prev) => ({
+                        ...prev,
+                        positionX: Number(e.target.value),
+                      }))
+                    }
+                    className="w-full accent-[var(--accent-pink)] cursor-pointer"
+                  />
+                </div>
+                <div>
+                  <div className="flex justify-between items-center mb-1 text-[11px]">
+                    <span className="text-[var(--text-muted)] font-medium">Encuadre vertical:</span>
+                    <span className="font-mono font-bold text-[var(--accent-pink)]">
+                      {currentConfig.positionY ?? 50}%
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min="0"
+                    max="100"
+                    step="5"
+                    value={currentConfig.positionY ?? 50}
+                    onChange={(e) =>
+                      setCurrentConfig((prev) => ({
+                        ...prev,
+                        positionY: Number(e.target.value),
+                      }))
+                    }
+                    className="w-full accent-[var(--accent-pink)] cursor-pointer"
+                  />
+                </div>
+              </div>
+            )}
           </div>
         </div>
 

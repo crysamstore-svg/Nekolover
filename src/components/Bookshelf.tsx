@@ -2578,23 +2578,60 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                 {/* Architectural Backwall Parallax Layer */}
                 <div className="bookcase-backwall-layer" aria-hidden="true" />
 
-                {/* Custom user background image if configured (also receives parallax depth) */}
+                {/* Custom user background image locked to viewport height so tall mobile shelves never over-zoom or blur */}
                 {(() => {
                   const safeShelfBgImage = sanitizeImageUrl(shelfBgConfig?.customImage);
                   if (!safeShelfBgImage) return null;
+                  const fit = shelfBgConfig?.fit ?? 'cover';
+                  const blurPx = Math.max(0, Math.min(20, shelfBgConfig?.blur ?? 0));
+                  const posX = Math.max(0, Math.min(100, shelfBgConfig?.positionX ?? 50));
+                  const posY = Math.max(0, Math.min(100, shelfBgConfig?.positionY ?? 50));
+                  const focalPos = `${posX}% ${posY}%`;
+                  const blurScale = blurPx > 0 ? `scale(${(1 + blurPx * 0.012).toFixed(3)})` : undefined;
+
                   return (
                     <>
+                      <div className="bookcase-backwall-layer overflow-clip" aria-hidden="true">
+                        {fit === 'pattern' ? (
+                          <div
+                            className="w-full h-full"
+                            style={{
+                              backgroundImage: `url(${safeShelfBgImage})`,
+                              backgroundSize: 'clamp(150px, 48vw, 300px) auto',
+                              backgroundRepeat: 'repeat',
+                              backgroundPosition: focalPos,
+                              filter: blurPx > 0 ? `blur(${blurPx}px)` : undefined,
+                            }}
+                          />
+                        ) : (
+                          <div className="sticky top-0 w-full h-[100lvh] max-h-full overflow-hidden">
+                            {fit === 'contain' && (
+                              <img
+                                src={safeShelfBgImage}
+                                alt=""
+                                decoding="async"
+                                className="absolute inset-0 w-full h-full object-cover scale-110 blur-xl opacity-55"
+                                style={{ objectPosition: focalPos }}
+                              />
+                            )}
+                            <img
+                              src={safeShelfBgImage}
+                              alt=""
+                              decoding="async"
+                              className={`relative w-full h-full ${
+                                fit === 'contain' ? 'object-contain' : 'object-cover'
+                              }`}
+                              style={{
+                                objectPosition: focalPos,
+                                filter: blurPx > 0 ? `blur(${blurPx}px)` : undefined,
+                                transform: blurScale,
+                              }}
+                            />
+                          </div>
+                        )}
+                      </div>
                       <div
-                        className="bookcase-backwall-layer bg-center overflow-hidden"
-                        style={{
-                          backgroundImage: `url(${safeShelfBgImage})`,
-                          backgroundSize: shelfBgConfig?.fit === 'pattern' ? 'auto' : 'cover',
-                          backgroundRepeat: shelfBgConfig?.fit === 'pattern' ? 'repeat' : 'no-repeat',
-                          filter: `blur(${Math.max(0, Math.min(20, shelfBgConfig?.blur ?? 0))}px)`
-                        }}
-                      />
-                      <div
-                        className="absolute inset-0 bg-black pointer-events-none transition-opacity duration-300"
+                        className="absolute inset-0 z-0 bg-black pointer-events-none transition-opacity duration-300"
                         style={{ opacity: Math.max(0, Math.min(100, shelfBgConfig?.overlayDarkness ?? 65)) / 100 }}
                       />
                     </>

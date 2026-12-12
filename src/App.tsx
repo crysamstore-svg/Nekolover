@@ -28,6 +28,8 @@ import {
   saveLinkedFolderHandle,
   getLinkedFolderHandle,
   clearLinkedFolderHandle,
+  saveShelfBackgroundImage,
+  loadShelfBackgroundImage,
   getSmartEmojiForTitle,
   getRandomGothicGradient
 } from './utils/db';
@@ -197,32 +199,100 @@ export default function App() {
     return validModes.includes(saved) ? saved : 'mixed';
   });
 
-  // Custom Shelf Background Texture / Photo Config
+  // Custom Shelf Background Texture / Photo Config (high-res uploads stored in IndexedDB)
+  const SHELF_BG_IDB_SENTINEL = '__idb__';
+  const normalizeShelfBgFit = (fit: unknown): ShelfBackgroundConfig['fit'] =>
+    fit === 'contain' || fit === 'pattern' ? fit : 'cover';
+  const clampPercent = (value: unknown, fallback: number): number => {
+    const n = Number(value);
+    return Number.isFinite(n) ? Math.max(0, Math.min(100, Math.round(n))) : fallback;
+  };
+
   const [shelfBgConfig, setShelfBgConfig] = useState<ShelfBackgroundConfig>(() => {
     const saved = localStorage.getItem('nl_shelf_bg_config');
     const parsed = safeJsonParse<Partial<ShelfBackgroundConfig> | null>(saved, null, isPlainRecord);
     if (!parsed) return DEFAULT_SHELF_BG;
+    const rawImg = parsed.customImage === SHELF_BG_IDB_SENTINEL ? null : sanitizeImageUrl(parsed.customImage);
     return {
       ...DEFAULT_SHELF_BG,
       ...parsed,
-      customImage: sanitizeImageUrl(parsed.customImage),
-      overlayDarkness: Math.max(0, Math.min(100, Number(parsed.overlayDarkness) || 65)),
-      blur: Math.max(0, Math.min(20, Number(parsed.blur) || 0))
+      customImage: rawImg,
+      fit: normalizeShelfBgFit(parsed.fit),
+      overlayDarkness: clampPercent(parsed.overlayDarkness, 65),
+      blur: Math.max(0, Math.min(20, Number(parsed.blur) || 0)),
+      positionX: clampPercent(parsed.positionX, 50),
+      positionY: clampPercent(parsed.positionY, 50),
     };
   });
 
+  useEffect(() => {
+    let cancelled = false;
+    const saved = localStorage.getItem('nl_shelf_bg_config');
+    const parsed = safeJsonParse<Partial<ShelfBackgroundConfig> | null>(saved, null, isPlainRecord);
+    if (parsed?.presetId !== 'custom' && parsed?.customImage !== SHELF_BG_IDB_SENTINEL) {
+      return;
+    }
+    loadShelfBackgroundImage()
+      .then((storedDataUrl) => {
+        if (cancelled) return;
+        const safeUrl = sanitizeImageUrl(storedDataUrl);
+        if (safeUrl) {
+          setShelfBgConfig((prev) =>
+            prev.presetId === 'custom' || !prev.customImage ? { ...prev, customImage: safeUrl } : prev
+          );
+        }
+      })
+      .catch((e) => {
+        console.warn('Error loading shelf background image from IndexedDB:', e);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const handleUpdateShelfBgConfig = (cfg: ShelfBackgroundConfig) => {
+    const sanitizedImg = sanitizeImageUrl(cfg.customImage);
     const sanitizedCfg: ShelfBackgroundConfig = {
+      ...DEFAULT_SHELF_BG,
       ...cfg,
-      customImage: sanitizeImageUrl(cfg.customImage),
-      overlayDarkness: Math.max(0, Math.min(100, Number(cfg.overlayDarkness) || 0)),
-      blur: Math.max(0, Math.min(20, Number(cfg.blur) || 0))
+      customImage: sanitizedImg,
+      fit: normalizeShelfBgFit(cfg.fit),
+      overlayDarkness: clampPercent(cfg.overlayDarkness, 65),
+      blur: Math.max(0, Math.min(20, Number(cfg.blur) || 0)),
+      positionX: clampPercent(cfg.positionX, 50),
+      positionY: clampPercent(cfg.positionY, 50),
     };
     setShelfBgConfig(sanitizedCfg);
+
+    const isInlineDataImage = Boolean(sanitizedImg && sanitizedImg.startsWith('data:image/'));
+    if (isInlineDataImage && sanitizedImg) {
+      saveShelfBackgroundImage(sanitizedImg).catch((e) => {
+        console.warn('Error saving shelf background image to IndexedDB:', e);
+      });
+    } else {
+      saveShelfBackgroundImage(null).catch(() => {});
+    }
+
+    const shouldStorePointerOnly = isInlineDataImage && (sanitizedImg?.length ?? 0) > 750_000;
+    const metaPayload: ShelfBackgroundConfig = shouldStorePointerOnly
+      ? { ...sanitizedCfg, customImage: SHELF_BG_IDB_SENTINEL }
+      : sanitizedCfg;
+
     try {
-      localStorage.setItem('nl_shelf_bg_config', JSON.stringify(sanitizedCfg));
+      localStorage.setItem('nl_shelf_bg_config', JSON.stringify(metaPayload));
     } catch (e) {
-      console.warn('Error saving shelf background config:', e);
+      if (isInlineDataImage) {
+        try {
+          localStorage.setItem(
+            'nl_shelf_bg_config',
+            JSON.stringify({ ...sanitizedCfg, customImage: SHELF_BG_IDB_SENTINEL })
+          );
+        } catch (innerErr) {
+          console.warn('Error saving shelf background metadata:', innerErr);
+        }
+      } else {
+        console.warn('Error saving shelf background config:', e);
+      }
     }
   };
 
@@ -2389,7 +2459,7 @@ export default function App() {
 
   return (
     <div
-      className="min-h-[100dvh] flex flex-col overflow-x-hidden bg-[var(--bg-color)] text-[var(--text-main)] transition-colors duration-300"
+      className="min-h-[100dvh] flex flex-col overflow-x-clip bg-[var(--bg-color)] text-[var(--text-main)] transition-colors duration-300"
       onDragOver={(e) => {
         if (e.dataTransfer?.types && Array.from(e.dataTransfer.types).includes('Files')) {
           e.preventDefault();

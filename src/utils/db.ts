@@ -9,6 +9,32 @@ const AUDIO_HANDLES_STORE = 'audio_handles';
 const AUDIO_CHUNKS_STORE = 'audio_chunks';
 const SETTINGS_STORE = 'settings';
 const LINKED_FOLDER_KEY = 'linked_folder_handle';
+const CUSTOM_SHELF_BG_KEY = 'custom_shelf_bg_image';
+
+export async function saveShelfBackgroundImage(dataUrl: string | null): Promise<void> {
+  const db = await getDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(SETTINGS_STORE, 'readwrite');
+    const store = tx.objectStore(SETTINGS_STORE);
+    const request = dataUrl ? store.put(dataUrl, CUSTOM_SHELF_BG_KEY) : store.delete(CUSTOM_SHELF_BG_KEY);
+    request.onerror = () => reject(request.error);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+export async function loadShelfBackgroundImage(): Promise<string | null> {
+  const db = await getDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(SETTINGS_STORE, 'readonly');
+    const store = tx.objectStore(SETTINGS_STORE);
+    const request = store.get(CUSTOM_SHELF_BG_KEY);
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      resolve(typeof request.result === 'string' ? request.result : null);
+    };
+  });
+}
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 
