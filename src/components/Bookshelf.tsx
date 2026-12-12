@@ -259,6 +259,11 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
   const [dragOverShelfRow, setDragOverShelfRow] = useState<number | null>(null);
   const [dragOverCollectionId, setDragOverCollectionId] = useState<string | null>(null);
   const [isSagaPickerOpen, setIsSagaPickerOpen] = useState(false);
+  const [sagaPickerQuery, setSagaPickerQuery] = useState('');
+  const closeSagaPicker = () => {
+    setIsSagaPickerOpen(false);
+    setSagaPickerQuery('');
+  };
   const longPressTimerRef = useRef<any>(null);
   const suppressClickRef = useRef<boolean>(false);
 
@@ -4281,10 +4286,29 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
       {isSagaPickerOpen && activeCollectionId !== 'all' && onToggleBookCollection && (() => {
         const targetCol = collections.find((c) => c.id === activeCollectionId);
         if (!targetCol) return null;
+        const normalizeText = (value: string) =>
+          value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+        const normalizedQuery = normalizeText(sagaPickerQuery.trim());
+        const filteredPickerBooks = normalizedQuery
+          ? books.filter((b) => {
+              const title = normalizeText(b.title || '');
+              const author = normalizeText(b.author || '');
+              const genres = normalizeText((b.genres || []).join(' '));
+              return (
+                title.includes(normalizedQuery) ||
+                author.includes(normalizedQuery) ||
+                genres.includes(normalizedQuery)
+              );
+            })
+          : books;
+        const selectedCount = books.reduce(
+          (acc, b) => acc + ((b.collectionIds || []).includes(targetCol.id) ? 1 : 0),
+          0
+        );
         return (
           <div
             className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm modal-animate"
-            onClick={() => setIsSagaPickerOpen(false)}
+            onClick={closeSagaPicker}
           >
             <div
               className="w-full max-w-lg max-h-[82vh] flex flex-col bg-[var(--card-bg)] border border-[var(--border-color)] rounded-2xl shadow-2xl overflow-hidden"
@@ -4304,58 +4328,103 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                 </div>
                 <button
                   type="button"
-                  onClick={() => setIsSagaPickerOpen(false)}
-                  className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer"
+                  onClick={closeSagaPicker}
+                  className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer shrink-0"
                   aria-label="Cerrar selector de saga"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
 
-              <div className="p-3 overflow-y-auto space-y-1.5 flex-1">
-                {books.map((b) => {
-                  const inSaga = (b.collectionIds || []).includes(targetCol.id);
-                  const thumb = sanitizeImageUrl(b.coverImage);
-                  return (
+              <div className="px-3 py-2.5 border-b border-white/10 bg-black/30">
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--accent-pink)]/80 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={sagaPickerQuery}
+                    onChange={(e) => setSagaPickerQuery(e.target.value)}
+                    placeholder="Buscar por título, autor o género..."
+                    aria-label="Buscar libros para añadir a la saga"
+                    autoComplete="off"
+                    className="w-full h-9 bg-black/50 border border-[var(--border-color)] rounded-xl pl-8 pr-8 py-1.5 text-xs text-white placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-pink)] transition shadow-inner font-sans"
+                  />
+                  {sagaPickerQuery && (
                     <button
-                      key={b.id}
                       type="button"
-                      onClick={() => onToggleBookCollection(b.id, targetCol.id)}
-                      className={`w-full p-2.5 rounded-xl border text-left flex items-center gap-3 transition cursor-pointer ${
-                        inSaga
-                          ? 'bg-[var(--accent-purple)]/20 border-[var(--accent-purple)] text-white'
-                          : 'bg-black/35 border-white/10 text-white/85 hover:bg-white/10'
-                      }`}
+                      onClick={() => setSagaPickerQuery('')}
+                      className="absolute right-1.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-md text-[var(--text-muted)] hover:text-white hover:bg-white/10 flex items-center justify-center cursor-pointer transition"
+                      aria-label="Limpiar búsqueda de libros"
                     >
-                      <div className="w-9 h-12 rounded-md overflow-hidden bg-black/50 border border-white/15 shrink-0 flex items-center justify-center">
-                        {thumb ? (
-                          <img src={thumb} alt="" className="w-full h-full object-cover" />
-                        ) : (
-                          <span className="text-base">{normalizeBookEmoji(b.emoji)}</span>
-                        )}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-xs font-bold truncate">{b.title}</p>
-                        <p className="text-[11px] text-[var(--text-muted)] truncate">{b.author}</p>
-                      </div>
-                      <span
-                        className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
-                          inSaga
-                            ? 'bg-[var(--accent-pink)] text-black'
-                            : 'bg-white/10 text-white/50'
-                        }`}
-                      >
-                        {inSaga ? <Check className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
-                      </span>
+                      <X className="w-3.5 h-3.5" />
                     </button>
-                  );
-                })}
+                  )}
+                </div>
               </div>
 
-              <div className="px-4 py-3 border-t border-white/10 bg-black/35 flex justify-end">
+              <div className="p-3 overflow-y-auto space-y-1.5 flex-1">
+                {filteredPickerBooks.length === 0 ? (
+                  <div className="py-10 px-4 text-center space-y-2.5">
+                    <p className="text-xs font-semibold text-white">
+                      No se encontraron libros para "{sagaPickerQuery.trim()}"
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setSagaPickerQuery('')}
+                      className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[11px] font-semibold transition cursor-pointer"
+                    >
+                      Limpiar búsqueda
+                    </button>
+                  </div>
+                ) : (
+                  filteredPickerBooks.map((b) => {
+                    const inSaga = (b.collectionIds || []).includes(targetCol.id);
+                    const thumb = sanitizeImageUrl(b.coverImage);
+                    return (
+                      <button
+                        key={b.id}
+                        type="button"
+                        onClick={() => onToggleBookCollection(b.id, targetCol.id)}
+                        className={`w-full p-2.5 rounded-xl border text-left flex items-center gap-3 transition cursor-pointer ${
+                          inSaga
+                            ? 'bg-[var(--accent-purple)]/20 border-[var(--accent-purple)] text-white'
+                            : 'bg-black/35 border-white/10 text-white/85 hover:bg-white/10'
+                        }`}
+                      >
+                        <div className="w-9 h-12 rounded-md overflow-hidden bg-black/50 border border-white/15 shrink-0 flex items-center justify-center">
+                          {thumb ? (
+                            <img src={thumb} alt="" className="w-full h-full object-cover" />
+                          ) : (
+                            <span className="text-base">{normalizeBookEmoji(b.emoji)}</span>
+                          )}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-xs font-bold truncate">{b.title}</p>
+                          <p className="text-[11px] text-[var(--text-muted)] truncate">{b.author}</p>
+                        </div>
+                        <span
+                          className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
+                            inSaga
+                              ? 'bg-[var(--accent-pink)] text-black'
+                              : 'bg-white/10 text-white/50'
+                          }`}
+                        >
+                          {inSaga ? <Check className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
+                        </span>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+
+              <div className="px-4 py-3 border-t border-white/10 bg-black/35 flex items-center justify-between gap-2">
+                <span className="text-[11px] text-[var(--text-muted)] font-medium tabular-nums">
+                  {normalizedQuery
+                    ? `${filteredPickerBooks.length} de ${books.length} libros`
+                    : `${selectedCount} ${selectedCount === 1 ? 'libro en la saga' : 'libros en la saga'}`}
+                </span>
                 <button
                   type="button"
-                  onClick={() => setIsSagaPickerOpen(false)}
+                  onClick={closeSagaPicker}
                   className="px-4 py-2 rounded-xl bg-[var(--accent-pink)] text-black text-xs font-bold cursor-pointer"
                 >
                   Listo
