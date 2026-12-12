@@ -1217,6 +1217,39 @@ body {
   box-shadow: 1px 0 1.5px rgba(69, 26, 3, 0.65);
 }
 
+/* Kawaii-Bat (Murci-Gato) Pastel Book Embossed Pearlescent Bands */
+.kawaii-bat-band-h {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    rgba(109, 40, 217, 0.25) 0%,
+    rgba(255, 255, 255, 0.78) 30%,
+    #ffffff 50%,
+    rgba(255, 241, 248, 0.78) 72%,
+    rgba(88, 28, 135, 0.28) 100%
+  );
+  box-shadow: 0 1px 1.5px rgba(46, 16, 101, 0.28);
+}
+
+.kawaii-bat-band-v {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: linear-gradient(
+    180deg,
+    rgba(109, 40, 217, 0.25) 0%,
+    rgba(255, 255, 255, 0.78) 30%,
+    #ffffff 50%,
+    rgba(255, 241, 248, 0.78) 72%,
+    rgba(88, 28, 135, 0.28) 100%
+  );
+  box-shadow: 1px 0 1.5px rgba(46, 16, 101, 0.28);
+}
+
 /* ==========================================================================
    Light Pastel Themes (Vainilla con Fresa, Azul Cielo, Lila Pastel Clarito)
    ========================================================================== */

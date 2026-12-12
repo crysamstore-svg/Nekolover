@@ -67,17 +67,34 @@ import {
   DarkGothicBottomApron,
 } from './BookcaseThemeOrnaments';
 import {
+  DarkGothicCoverOverlay,
   DarkGothicFlatOverlay,
   DarkGothicOrnamentIcon,
   DarkGothicSpineOverlay,
   getDarkGothicBookFinish,
 } from './DarkGothicBookParts';
 import {
+  FantasyGoldCoverOverlay,
   FantasyGoldFlatOverlay,
   FantasyGoldOrnamentIcon,
   FantasyGoldSpineOverlay,
   getFantasyGoldBookFinish,
 } from './FantasyGoldBookParts';
+import {
+  KawaiiBatCoverOverlay,
+  KawaiiBatFlatOverlay,
+  KawaiiBatOrnamentIcon,
+  KawaiiBatSpineOverlay,
+  getKawaiiBatBookFinish,
+} from './KawaiiBatBookParts';
+import {
+  ClassicNeonCoverOverlay,
+  ClassicNeonFlatOverlay,
+  ClassicNeonOrnamentIcon,
+  ClassicNeonSpineOverlay,
+  getDigitalNeonBookFinish,
+  getWoodOakBookFinish,
+} from './ClassicNeonBookParts';
 import {
   DEFAULT_SHELF_DECOR,
   DARK_BOOKEND_ROTATION,
@@ -324,15 +341,15 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
   const shelfStyle: ShelfStyle = validShelfStyles.includes(rawShelfStyle) ? rawShelfStyle : 'kawaii-bat';
   const rawViewMode = propViewMode ?? internalViewMode;
   const viewMode: ShelfViewMode = validViewModes.includes(rawViewMode) ? rawViewMode : 'mixed';
+  const isKawaiiBatBookStyle = shelfStyle === 'kawaii-bat';
   const isDarkBookStyle =
     shelfStyle === 'dark-gothic' ||
-    (shelfStyle !== 'fantasy-gold' && effectiveDecorConfig.theme === 'dark');
+    (!isKawaiiBatBookStyle && shelfStyle !== 'fantasy-gold' && effectiveDecorConfig.theme === 'dark');
   const isFantasyBookStyle =
     shelfStyle === 'fantasy-gold' ||
-    (shelfStyle !== 'dark-gothic' && effectiveDecorConfig.theme === 'fantasy');
-  const isBoundSpineOnlyStyle = isDarkBookStyle || isFantasyBookStyle;
-  const effectiveViewMode: ShelfViewMode =
-    isBoundSpineOnlyStyle && viewMode === 'covers' ? 'mixed' : viewMode;
+    (!isKawaiiBatBookStyle && shelfStyle !== 'dark-gothic' && effectiveDecorConfig.theme === 'fantasy');
+  const isBoundSpineOnlyStyle = false;
+  const effectiveViewMode: ShelfViewMode = viewMode;
 
   const handleSetShelfStyle = (nextStyle: ShelfStyle) => {
     if (onShelfStyleChange) {
@@ -941,6 +958,129 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
 
     return mergedIds.map((id) => slotMap.get(id)!);
   }, [defaultSlots, sortBy, customSlotOrder]);
+
+  // Map each rendered book to its displayed left-to-right shelf index (respects sorting & drag-and-drop order)
+  const bookOrderIndexMap = useMemo(() => {
+    const map = new Map<string, number>();
+    let bookIdx = 0;
+    for (const slot of orderedSlots) {
+      if (slot.kind === 'book') {
+        map.set(slot.book.id, bookIdx);
+        bookIdx += 1;
+      }
+    }
+    return map;
+  }, [orderedSlots]);
+
+  // Resolve cohesive embossed hardcover styling for every bookcase style using displayed shelf order
+  const getShelfBookVisual = (bookId: string, fallbackIndex: number) => {
+    const orderIndex = bookOrderIndexMap.get(bookId) ?? fallbackIndex;
+
+    if (isKawaiiBatBookStyle) {
+      const f = getKawaiiBatBookFinish(bookId, orderIndex);
+      return {
+        isLightSurface: true,
+        isCuteFont: true,
+        spineBackground: f.spineBackground,
+        flatBackground: f.flatBackground,
+        coverBackground: f.coverBackground,
+        spineEdgeBorder: f.spineEdgeBorder,
+        titleColor: f.titleColor,
+        titleShadow: f.titleShadow,
+        percentColor: f.percentColor,
+        accentColor: f.iconStroke,
+        chipIconColor: f.iconStroke,
+        ribbonGradient: `linear-gradient(180deg, ${f.iconStroke} 0%, ${f.titleColor} 100%)`,
+        renderSpineOverlay: () => (
+          <KawaiiBatSpineOverlay frameBorderClass={f.frameBorderClass} dotColor={f.dotColor} />
+        ),
+        renderFlatOverlay: () => <KawaiiBatFlatOverlay frameBorderClass={f.frameBorderClass} />,
+        renderCoverOverlay: () => (
+          <KawaiiBatCoverOverlay frameBorderClass={f.frameBorderClass} dotColor={f.dotColor} />
+        ),
+        renderOrnament: (className: string) => (
+          <KawaiiBatOrnamentIcon motif={f.motif} fill={f.iconFill} stroke={f.iconStroke} className={className} />
+        ),
+      };
+    }
+
+    if (isDarkBookStyle) {
+      const f = getDarkGothicBookFinish(bookId, orderIndex);
+      return {
+        isLightSurface: false,
+        isCuteFont: false,
+        spineBackground: f.spineBackground,
+        flatBackground: f.flatBackground,
+        coverBackground: f.coverBackground,
+        spineEdgeBorder: f.spineEdgeBorder,
+        titleColor: '#f6e3ba',
+        titleShadow: '0 1px 2px rgba(0,0,0,0.95)',
+        percentColor: '#e3c07b',
+        accentColor: f.isCrimson ? '#ecc87e' : '#d4a259',
+        chipIconColor: '#ecc87e',
+        ribbonGradient: f.isCrimson
+          ? 'linear-gradient(180deg, #d4a259 0%, #784b14 100%)'
+          : 'linear-gradient(180deg, #9f1239 0%, #4c0519 100%)',
+        renderSpineOverlay: () => <DarkGothicSpineOverlay isCrimson={f.isCrimson} />,
+        renderFlatOverlay: () => <DarkGothicFlatOverlay isCrimson={f.isCrimson} />,
+        renderCoverOverlay: () => <DarkGothicCoverOverlay isCrimson={f.isCrimson} />,
+        renderOrnament: (className: string) => (
+          <DarkGothicOrnamentIcon motif={f.motif} className={className} />
+        ),
+      };
+    }
+
+    if (isFantasyBookStyle) {
+      const f = getFantasyGoldBookFinish(bookId, orderIndex);
+      return {
+        isLightSurface: f.isLightParchment,
+        isCuteFont: false,
+        spineBackground: f.spineBackground,
+        flatBackground: f.flatBackground,
+        coverBackground: f.coverBackground,
+        spineEdgeBorder: f.spineEdgeBorder,
+        titleColor: f.titleColor,
+        titleShadow: f.titleShadow,
+        percentColor: f.percentColor,
+        accentColor: f.accentColor,
+        chipIconColor: f.isLightParchment ? '#92400e' : '#fef08a',
+        ribbonGradient: f.isLightParchment
+          ? 'linear-gradient(180deg, #b45309 0%, #78350f 100%)'
+          : 'linear-gradient(180deg, #f59e0b 0%, #92400e 100%)',
+        renderSpineOverlay: () => <FantasyGoldSpineOverlay isLightParchment={f.isLightParchment} />,
+        renderFlatOverlay: () => <FantasyGoldFlatOverlay isLightParchment={f.isLightParchment} />,
+        renderCoverOverlay: () => <FantasyGoldCoverOverlay isLightParchment={f.isLightParchment} />,
+        renderOrnament: (className: string) => (
+          <FantasyGoldOrnamentIcon motif={f.motif} className={className} />
+        ),
+      };
+    }
+
+    const f =
+      shelfStyle === 'wood-oak'
+        ? getWoodOakBookFinish(bookId, orderIndex)
+        : getDigitalNeonBookFinish(bookId, orderIndex);
+    return {
+      isLightSurface: false,
+      isCuteFont: f.mode === 'neon',
+      spineBackground: f.spineBackground,
+      flatBackground: f.flatBackground,
+      coverBackground: f.coverBackground,
+      spineEdgeBorder: f.spineEdgeBorder,
+      titleColor: f.titleColor,
+      titleShadow: f.titleShadow,
+      percentColor: f.percentColor,
+      accentColor: f.accentColor,
+      chipIconColor: f.percentColor,
+      ribbonGradient: f.ribbonGradient,
+      renderSpineOverlay: () => <ClassicNeonSpineOverlay finish={f} />,
+      renderFlatOverlay: () => <ClassicNeonFlatOverlay finish={f} />,
+      renderCoverOverlay: () => <ClassicNeonCoverOverlay finish={f} />,
+      renderOrnament: (className: string) => (
+        <ClassicNeonOrnamentIcon motif={f.motif} fill={f.iconFill} stroke={f.iconStroke} className={className} />
+      ),
+    };
+  };
 
   // Pack orderedSlots into shelf rows matching exact mobile/desktop width capacity
   const shelfRows: ShelfSlotItem[][] = useMemo(() => {
@@ -2838,14 +2978,7 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                                 const isDraggingCurrent = draggedSlotId === slotId || isTouchingCurrent;
                                 const isDropTarget = (dragOverSlotId === slotId || touchOverSlotId === slotId) && !isDraggingCurrent;
                                 const stackOffsetPx = stackIdx === 1 ? 2 : stackIdx === 2 ? -2 : stackIdx === 3 ? 1 : 0;
-                                const darkFinish = isDarkBookStyle
-                                  ? getDarkGothicBookFinish(book.id, stackIdx + segIdx)
-                                  : null;
-                                const fantasyFinish =
-                                  !darkFinish && isFantasyBookStyle
-                                    ? getFantasyGoldBookFinish(book.id, stackIdx + segIdx)
-                                    : null;
-                                const styledFinish = darkFinish || fantasyFinish;
+                                const bookVisual = getShelfBookVisual(book.id, stackIdx + segIdx);
 
                                 return (
                                   <div
@@ -2874,18 +3007,14 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                                       }
                                     }}
                                     style={{
-                                      background: styledFinish ? styledFinish.flatBackground : resolveCoverGradient(book.coverGradient),
-                                      borderColor: styledFinish ? styledFinish.spineEdgeBorder : undefined,
+                                      background: bookVisual.flatBackground,
+                                      borderColor: bookVisual.spineEdgeBorder,
                                       touchAction: 'pan-y',
                                       transform: stackOffsetPx !== 0 ? `translateX(${stackOffsetPx}px)` : undefined,
                                       zIndex: isTouchingCurrent ? 60 : stackIdx + 1,
                                       pointerEvents: isTouchingCurrent ? 'none' : 'auto'
                                     }}
-                                    className={`relative group cursor-grab active:cursor-grabbing ${
-                                      styledFinish
-                                        ? 'px-5 py-1.5 sm:px-6 sm:py-2 rounded-[5px] border border-b-2 min-h-[32px] sm:min-h-[36px]'
-                                        : 'px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-md border border-white/15 border-b-2 border-b-black/50 min-h-[28px] sm:min-h-[32px]'
-                                    } transition-all duration-200 flex items-center justify-between gap-1.5 shadow-[0_3px_8px_rgba(0,0,0,0.75)] select-none ${
+                                    className={`relative group cursor-grab active:cursor-grabbing px-5 py-1.5 sm:px-6 sm:py-2 rounded-[5px] border border-b-2 min-h-[32px] sm:min-h-[36px] transition-all duration-200 flex items-center justify-between gap-1.5 shadow-[0_3px_8px_rgba(0,0,0,0.75)] select-none ${
                                       isTouchingCurrent
                                         ? 'scale-105 shadow-[0_14px_30px_rgba(255,121,198,0.7)] ring-2 ring-[var(--accent-pink)] transition-none'
                                         : ''
@@ -2900,13 +3029,7 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                                     }`}
                                     title={`${book.title} — ${book.author} (Mantén presionado para cambiar posición / opciones, o desliza para mover)`}
                                   >
-                                    {darkFinish ? (
-                                      <DarkGothicFlatOverlay isCrimson={darkFinish.isCrimson} />
-                                    ) : fantasyFinish ? (
-                                      <FantasyGoldFlatOverlay isLightParchment={fantasyFinish.isLightParchment} />
-                                    ) : (
-                                      <div className="absolute right-0.5 top-1 bottom-1 w-[2px] rounded-full bg-amber-100/20 pointer-events-none" />
-                                    )}
+                                    {bookVisual.renderFlatOverlay()}
 
                                     {!isTouchingCurrent && (
                                       <button
@@ -2946,39 +3069,21 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                                     )}
 
                                     <div className="relative z-10 flex items-center gap-1.5 overflow-hidden min-w-0">
-                                      {darkFinish ? (
-                                        <DarkGothicOrnamentIcon motif={darkFinish.motif} className="w-3.5 h-3.5 shrink-0" />
-                                      ) : fantasyFinish ? (
-                                        <FantasyGoldOrnamentIcon motif={fantasyFinish.motif} className="w-3.5 h-3.5 shrink-0" />
-                                      ) : (
-                                        <span className="text-xs sm:text-sm shrink-0 leading-none">{normalizeBookEmoji(book.emoji)}</span>
-                                      )}
+                                      {bookVisual.renderOrnament('w-3.5 h-3.5 shrink-0')}
                                       <h4
                                         className={`text-[10px] sm:text-[11px] truncate leading-tight ${
-                                          styledFinish ? 'font-serif font-semibold tracking-wide' : 'font-bold text-white'
+                                          bookVisual.isCuteFont
+                                            ? 'font-cute font-bold tracking-wide'
+                                            : 'font-serif font-semibold tracking-wide'
                                         }`}
-                                        style={
-                                          darkFinish
-                                            ? { color: '#f6e3ba', textShadow: '0 1px 2px rgba(0,0,0,0.95)' }
-                                            : fantasyFinish
-                                            ? { color: fantasyFinish.titleColor, textShadow: fantasyFinish.titleShadow }
-                                            : { textShadow: '0 1px 2px rgba(0,0,0,0.9)' }
-                                        }
+                                        style={{ color: bookVisual.titleColor, textShadow: bookVisual.titleShadow }}
                                       >
                                         {book.title}
                                       </h4>
                                     </div>
                                     <span
-                                      className={`relative z-10 text-[9px] font-mono font-bold shrink-0 ${
-                                        styledFinish ? '' : 'text-white pr-1'
-                                      }`}
-                                      style={
-                                        darkFinish
-                                          ? { color: '#e3c07b', textShadow: '0 1px 2px rgba(0,0,0,0.95)' }
-                                          : fantasyFinish
-                                          ? { color: fantasyFinish.percentColor, textShadow: fantasyFinish.titleShadow }
-                                          : { textShadow: '0 1px 2px rgba(0,0,0,0.9)' }
-                                      }
+                                      className="relative z-10 text-[9px] font-mono font-bold shrink-0"
+                                      style={{ color: bookVisual.percentColor, textShadow: bookVisual.titleShadow }}
                                     >
                                       {book.progressPercent || 0}%
                                     </span>
@@ -3000,6 +3105,7 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                         const isDropTarget = (dragOverSlotId === slot.slotId || touchOverSlotId === slot.slotId) && !isDraggingCurrent;
 
                         if (pose === 'cover') {
+                          const coverVisual = getShelfBookVisual(book.id, segIdx);
                           return (
                             <div
                               key={book.id}
@@ -3055,49 +3161,106 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                                   <RotateCw className="w-2.5 h-2.5" />
                                 </button>
                               )}
-                              <div className="relative w-full aspect-[2/3] rounded-r-md rounded-l-sm shadow-[0_4px_10px_rgba(0,0,0,0.85)] overflow-hidden border border-white/10 group-hover:border-[var(--accent-pink)]/50 flex flex-col justify-between p-1.5 text-left book-cover-shadow">
-                                <div className="absolute inset-0 opacity-95" style={{ background: resolveCoverGradient(book.coverGradient) }} />
-                                {(() => {
-                                  const safeCover = !brokenCoverIds[book.id] ? sanitizeImageUrl(book.coverImage) : null;
-                                  if (!safeCover) return null;
-                                  return (
-                                    <>
-                                      <img
-                                        src={safeCover}
-                                        alt={book.title}
-                                        referrerPolicy="no-referrer"
-                                        loading="lazy"
-                                        onError={() => setBrokenCoverIds((prev) => ({ ...prev, [book.id]: true }))}
-                                        className="absolute inset-0 w-full h-full object-cover"
-                                      />
-                                      <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-black/45 pointer-events-none" />
-                                    </>
-                                  );
-                                })()}
+                              <div
+                                className="relative w-full aspect-[2/3] rounded-r-md rounded-l-sm shadow-[0_4px_10px_rgba(0,0,0,0.85)] overflow-hidden border group-hover:border-[var(--accent-pink)]/65 flex flex-col justify-between p-1.5 pl-2.5 text-left book-cover-shadow"
+                                style={{ borderColor: coverVisual.spineEdgeBorder }}
+                              >
+                                <div
+                                  className="absolute inset-0 opacity-95"
+                                  style={{ background: coverVisual.coverBackground }}
+                                />
+                                {coverVisual.renderCoverOverlay()}
                                 <div className="relative z-10 flex items-center justify-between gap-0.5">
                                   <button
                                     onClick={(e) => onToggleFavorite(book.id, e)}
-                                    className="p-0.5 rounded-full bg-black/75 text-white/80 hover:text-[var(--accent-pink)] transition"
+                                    className={`p-0.5 rounded-full border transition ${
+                                      coverVisual.isLightSurface
+                                        ? 'bg-white/65 border-white/80 hover:bg-white/90'
+                                        : 'bg-black/45 hover:bg-black/65'
+                                    }`}
+                                    style={{
+                                      color: coverVisual.chipIconColor,
+                                      ...(!coverVisual.isLightSurface
+                                        ? { borderColor: coverVisual.spineEdgeBorder }
+                                        : {}),
+                                    }}
                                     title={book.favorite ? 'Quitar de favoritos' : 'Añadir a favoritos'}
                                   >
-                                    <Heart className={`w-2.5 h-2.5 ${book.favorite ? 'fill-[var(--accent-pink)] text-[var(--accent-pink)]' : ''}`} />
+                                    <Heart
+                                      className={`w-2.5 h-2.5 ${
+                                        book.favorite ? 'fill-rose-500 text-rose-500' : ''
+                                      }`}
+                                    />
                                   </button>
-                                  <span className="text-[7px] font-mono font-bold uppercase bg-black/80 px-1 rounded text-white">
+                                  <span
+                                    className={`text-[7px] font-mono font-bold uppercase px-1 rounded border ${
+                                      coverVisual.isLightSurface
+                                        ? 'bg-white/65 border-white/80'
+                                        : 'bg-black/45'
+                                    }`}
+                                    style={{
+                                      color: coverVisual.titleColor,
+                                      ...(!coverVisual.isLightSurface
+                                        ? { borderColor: coverVisual.spineEdgeBorder }
+                                        : {}),
+                                    }}
+                                  >
                                     {book.type === 'epub' ? 'EPUB' : book.type === 'pdf' ? 'PDF' : 'NEKO'}
                                   </span>
                                 </div>
-                                <div className="relative z-10 text-center my-auto py-0.5">
-                                  {(!book.coverImage || brokenCoverIds[book.id] || !sanitizeImageUrl(book.coverImage)) && (
-                                    <span className="text-base sm:text-xl block leading-none drop-shadow">{normalizeBookEmoji(book.emoji)}</span>
-                                  )}
-                                  <h4 className="font-bold text-[8px] sm:text-[10px] text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)] line-clamp-2 mt-0.5 leading-tight">
+                                <div className="relative z-10 flex flex-col items-center text-center my-auto py-0.5 px-0.5">
+                                  <span
+                                    className={`w-6 h-6 sm:w-7 sm:h-7 rounded-full border flex items-center justify-center shadow-inner mb-1 ${
+                                      coverVisual.isLightSurface
+                                        ? 'bg-white/55 border-white/75'
+                                        : 'bg-black/30'
+                                    }`}
+                                    style={
+                                      !coverVisual.isLightSurface
+                                        ? { borderColor: coverVisual.spineEdgeBorder }
+                                        : undefined
+                                    }
+                                  >
+                                    {coverVisual.renderOrnament('w-3.5 h-3.5 sm:w-4 sm:h-4')}
+                                  </span>
+                                  <h4
+                                    className={`${
+                                      coverVisual.isCuteFont
+                                        ? 'font-cute font-bold'
+                                        : 'font-serif font-semibold tracking-wide'
+                                    } text-[8px] sm:text-[9.5px] line-clamp-2 leading-tight`}
+                                    style={{
+                                      color: coverVisual.titleColor,
+                                      textShadow: coverVisual.titleShadow,
+                                    }}
+                                  >
                                     {book.title}
                                   </h4>
                                 </div>
                                 <div className="relative z-10">
-                                  <div className="text-[7px] font-mono font-semibold text-white mb-0.5 leading-none">{percent}%</div>
-                                  <div className="w-full bg-black/60 h-[3px] rounded-full overflow-hidden">
-                                    <div className="h-full bg-gradient-to-r from-[var(--accent-pink)] to-[var(--accent-purple)]" style={{ width: `${percent}%` }} />
+                                  <div
+                                    className="text-[7px] font-mono font-bold mb-0.5 leading-none"
+                                    style={{
+                                      color: coverVisual.percentColor,
+                                      textShadow: coverVisual.titleShadow,
+                                    }}
+                                  >
+                                    {percent}%
+                                  </div>
+                                  <div
+                                    className={`w-full h-[3px] rounded-full overflow-hidden border ${
+                                      coverVisual.isLightSurface
+                                        ? 'bg-black/20 border-white/40'
+                                        : 'bg-black/45 border-white/20'
+                                    }`}
+                                  >
+                                    <div
+                                      className="h-full rounded-full"
+                                      style={{
+                                        width: `${percent}%`,
+                                        backgroundColor: coverVisual.accentColor,
+                                      }}
+                                    />
                                   </div>
                                 </div>
                               </div>
@@ -3108,14 +3271,7 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                         // Standing spine in mixed mode
                         const spineWidth = viewportWidth < 420 ? '36px' : '38px';
                         const spineHeight = viewportWidth < 640 ? '164px' : '175px';
-                        const darkFinish = isDarkBookStyle
-                          ? getDarkGothicBookFinish(book.id, segIdx)
-                          : null;
-                        const fantasyFinish =
-                          !darkFinish && isFantasyBookStyle
-                            ? getFantasyGoldBookFinish(book.id, segIdx)
-                            : null;
-                        const styledFinish = darkFinish || fantasyFinish;
+                        const bookVisual = getShelfBookVisual(book.id, segIdx);
 
                         return (
                           <div
@@ -3144,20 +3300,16 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                               }
                             }}
                             style={{
-                              background: styledFinish ? styledFinish.spineBackground : resolveCoverGradient(book.coverGradient),
-                              borderColor: styledFinish ? styledFinish.spineEdgeBorder : undefined,
+                              background: bookVisual.spineBackground,
+                              borderColor: bookVisual.spineEdgeBorder,
                               width: spineWidth,
                               height: spineHeight,
-                              boxShadow: styledFinish
-                                ? '4px 2px 12px rgba(0,0,0,0.72)'
-                                : '3px 0 10px rgba(0,0,0,0.5)',
+                              boxShadow: '4px 2px 12px rgba(0,0,0,0.72)',
                               touchAction: 'pan-y',
                               zIndex: isTouchingCurrent ? 60 : undefined,
                               pointerEvents: isTouchingCurrent ? 'none' : 'auto'
                             }}
-                            className={`relative group cursor-grab active:cursor-grabbing flex flex-col justify-between ${
-                              styledFinish ? 'px-1 py-1.5 rounded-t-[5px]' : 'p-1.5 rounded-t-md'
-                            } transition-all duration-200 border-x border-t border-white/15 select-none self-end ${
+                            className={`relative group cursor-grab active:cursor-grabbing flex flex-col justify-between px-1 py-1.5 rounded-t-[5px] transition-all duration-200 border-x border-t select-none self-end ${
                               isTouchingCurrent
                                 ? 'scale-105 shadow-[0_20px_45px_rgba(255,121,198,0.7)] ring-2 ring-[var(--accent-pink)] transition-none'
                                 : ''
@@ -3170,8 +3322,7 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                             }`}
                             title={`${book.title} — ${book.author} (Mantén presionado para acostar / opciones, o desliza para mover)`}
                           >
-                            {darkFinish && <DarkGothicSpineOverlay isCrimson={darkFinish.isCrimson} />}
-                            {fantasyFinish && <FantasyGoldSpineOverlay isLightParchment={fantasyFinish.isLightParchment} />}
+                            {bookVisual.renderSpineOverlay()}
 
                             {!isTouchingCurrent && (
                               <button
@@ -3209,47 +3360,29 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                                 ✕
                               </button>
                             )}
-                            {darkFinish ? (
-                              <div className="relative z-10 mt-[10px] flex justify-center shrink-0">
-                                <DarkGothicOrnamentIcon motif={darkFinish.motif} className="w-4 h-4" />
-                              </div>
-                            ) : fantasyFinish ? (
-                              <div className="relative z-10 mt-[10px] flex justify-center shrink-0">
-                                <FantasyGoldOrnamentIcon motif={fantasyFinish.motif} className="w-4 h-4" />
-                              </div>
-                            ) : (
-                              <span className="text-sm block text-center">{normalizeBookEmoji(book.emoji)}</span>
-                            )}
+                            <div className="relative z-10 mt-[10px] flex justify-center shrink-0">
+                              {bookVisual.renderOrnament('w-4 h-4')}
+                            </div>
                             <span
                               className={`relative z-10 ${
-                                styledFinish
-                                  ? 'font-serif font-semibold text-[10.5px] tracking-[0.07em] my-1'
-                                  : 'font-cute font-bold text-[11px] text-white tracking-wider'
+                                bookVisual.isCuteFont
+                                  ? 'font-cute font-bold text-[10.5px] tracking-[0.05em] my-1'
+                                  : 'font-serif font-semibold text-[10.5px] tracking-[0.07em] my-1'
                               } whitespace-nowrap overflow-hidden text-ellipsis block text-center`}
                               style={{
                                 writingMode: 'vertical-rl',
                                 transform: 'rotate(180deg)',
-                                color: darkFinish
-                                  ? '#f6e3ba'
-                                  : fantasyFinish
-                                  ? fantasyFinish.titleColor
-                                  : undefined,
-                                textShadow: fantasyFinish ? fantasyFinish.titleShadow : '0 1px 2px rgba(0,0,0,0.95)'
+                                color: bookVisual.titleColor,
+                                textShadow: bookVisual.titleShadow,
                               }}
                             >
                               {book.title}
                             </span>
                             <span
-                              className={`relative z-10 text-[9px] font-mono font-bold block text-center ${
-                                styledFinish ? '' : 'text-white'
-                              }`}
+                              className="relative z-10 text-[9px] font-mono font-bold block text-center"
                               style={{
-                                color: darkFinish
-                                  ? '#e3c07b'
-                                  : fantasyFinish
-                                  ? fantasyFinish.percentColor
-                                  : undefined,
-                                textShadow: fantasyFinish ? fantasyFinish.titleShadow : '0 1px 2px rgba(0,0,0,0.95)'
+                                color: bookVisual.percentColor,
+                                textShadow: bookVisual.titleShadow,
                               }}
                             >
                               {percent}%
@@ -3364,6 +3497,7 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                       const book = slot.book;
                       const percent = book.progressPercent || 0;
                       const isMarked = isBookMarked(book.id);
+                      const coverVisual = getShelfBookVisual(book.id, 0);
 
                       return (
                         <div
@@ -3452,9 +3586,12 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                           )}
 
                           {/* Conventional Book Cover Container - 4 por estante en móvil descansando sobre la repisa */}
-                          <div className={`relative w-full max-w-[78px] sm:max-w-[96px] md:max-w-[106px] aspect-[2/3] rounded-r-md sm:rounded-r-lg rounded-l-sm shadow-[0_4px_10px_rgba(0,0,0,0.85)] overflow-hidden border border-white/10 group-hover:border-[var(--accent-pink)]/50 group-hover:shadow-[0_8px_18px_rgba(0,0,0,0.65)] transition-all flex flex-col justify-between p-1.5 sm:p-2 text-left book-cover-shadow ${
-                            isMarked ? 'border-rose-500' : ''
-                          }`}>
+                          <div
+                            className={`relative w-full max-w-[78px] sm:max-w-[96px] md:max-w-[106px] aspect-[2/3] rounded-r-md sm:rounded-r-lg rounded-l-sm shadow-[0_4px_10px_rgba(0,0,0,0.85)] overflow-hidden border group-hover:border-[var(--accent-pink)]/65 group-hover:shadow-[0_8px_18px_rgba(0,0,0,0.65)] transition-all flex flex-col justify-between p-1.5 sm:p-2 pl-2.5 sm:pl-3 text-left book-cover-shadow ${
+                              isMarked ? 'border-rose-500' : ''
+                            }`}
+                            style={!isMarked ? { borderColor: coverVisual.spineEdgeBorder } : undefined}
+                          >
                             {/* Marked badge inside top right */}
                             {isMarked && (
                               <div className="absolute top-1 right-1 z-30 bg-rose-600 text-white text-[7px] sm:text-[9px] font-bold px-1 py-0.5 rounded-full shadow-md border border-white flex items-center gap-0.5 animate-fadeIn">
@@ -3462,57 +3599,56 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                                 <span className="hidden sm:inline">Opciones</span>
                               </div>
                             )}
-                            {/* Background cover gradient & real public/embedded cover if available */}
+                            {/* Background collector hardcover finish following displayed shelf order */}
                             <div
                               className="absolute inset-0 opacity-95 group-hover:scale-105 transition-transform duration-300"
-                              style={{
-                                background: resolveCoverGradient(book.coverGradient)
-                              }}
+                              style={{ background: coverVisual.coverBackground }}
                             />
-                            {(() => {
-                              const safeCover = !brokenCoverIds[book.id] ? sanitizeImageUrl(book.coverImage) : null;
-                              if (!safeCover) return null;
-                              return (
-                                <>
-                                  <img
-                                    src={safeCover}
-                                    alt={book.title}
-                                    referrerPolicy="no-referrer"
-                                    loading="lazy"
-                                    onError={() =>
-                                      setBrokenCoverIds((prev) => ({ ...prev, [book.id]: true }))
-                                    }
-                                    className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                                  />
-                                  <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-black/45 pointer-events-none" />
-                                </>
-                              );
-                            })()}
-
-                            {/* Subtle Spine Ledge line */}
-                            <div className="absolute top-0 left-0 bottom-0 w-1 sm:w-1.5 bg-black/40 pointer-events-none" />
-                            <div className="absolute top-0 left-1 sm:left-1.5 bottom-0 w-px bg-white/10 pointer-events-none" />
+                            {coverVisual.renderCoverOverlay()}
 
                             {/* Bookmark Ribbon on top */}
-                            <div className="absolute -top-0.5 right-1 sm:right-2 z-10 w-2 h-3.5 sm:w-2.5 sm:h-5 bg-gradient-to-b from-pink-500 to-rose-600 shadow-md [clip-path:polygon(0_0,100%_0,100%_100%,50%_75%,0_100%)] opacity-90 group-hover:h-5 sm:group-hover:h-6 transition-all" />
+                            <div
+                              className="absolute -top-0.5 right-1 sm:right-2 z-10 w-2 h-3.5 sm:w-2.5 sm:h-5 shadow-md [clip-path:polygon(0_0,100%_0,100%_100%,50%_75%,0_100%)] opacity-90 group-hover:h-5 sm:group-hover:h-6 transition-all"
+                              style={{ background: coverVisual.ribbonGradient }}
+                            />
 
                             {/* Top Card Bar */}
                             <div className="relative z-10 flex items-center justify-between gap-0.5">
                               <button
                                 onClick={(e) => onToggleFavorite(book.id, e)}
-                                className="p-0.5 sm:p-1 rounded-full bg-black/75 text-white/70 hover:text-[var(--accent-pink)] transition"
+                                className={`p-0.5 sm:p-1 rounded-full border transition ${
+                                  coverVisual.isLightSurface
+                                    ? 'bg-white/65 border-white/80 hover:bg-white/90'
+                                    : 'bg-black/45 hover:bg-black/65'
+                                }`}
+                                style={{
+                                  color: coverVisual.chipIconColor,
+                                  ...(!coverVisual.isLightSurface
+                                    ? { borderColor: coverVisual.spineEdgeBorder }
+                                    : {}),
+                                }}
                                 title={book.favorite ? 'Quitar de favoritos' : 'Añadir a favoritos'}
                               >
                                 <Heart
                                   className={`w-2.5 h-2.5 sm:w-3 sm:h-3 ${
-                                    book.favorite
-                                      ? 'fill-[var(--accent-pink)] text-[var(--accent-pink)]'
-                                      : ''
+                                    book.favorite ? 'fill-rose-500 text-rose-500' : ''
                                   }`}
                                 />
                               </button>
 
-                              <span className="text-[6px] sm:text-[8px] font-mono font-bold uppercase bg-black/80 px-1 sm:px-1.5 py-0.2 rounded-full text-white border border-white/25 leading-tight">
+                              <span
+                                className={`text-[6px] sm:text-[8px] font-mono font-bold uppercase px-1 sm:px-1.5 py-0.2 rounded-full border leading-tight ${
+                                  coverVisual.isLightSurface
+                                    ? 'bg-white/65 border-white/80'
+                                    : 'bg-black/45'
+                                }`}
+                                style={{
+                                  color: coverVisual.titleColor,
+                                  ...(!coverVisual.isLightSurface
+                                    ? { borderColor: coverVisual.spineEdgeBorder }
+                                    : {}),
+                                }}
+                              >
                                 {book.type === 'epub'
                                   ? 'EPUB'
                                   : book.type === 'pdf'
@@ -3521,37 +3657,73 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                               </span>
                             </div>
 
-                            {/* Center Cover Graphic (only when no public/embedded cover image is active) */}
-                            {(!book.coverImage || brokenCoverIds[book.id] || !sanitizeImageUrl(book.coverImage)) ? (
-                              <div className="relative z-10 text-center my-auto py-0.5">
-                                <span className="text-base sm:text-xl md:text-2xl filter drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] transform group-hover:scale-105 transition-transform block leading-none">
-                                  {normalizeBookEmoji(book.emoji)}
-                                </span>
-                                <h4 className="dark-reborn-font font-bold text-[8px] sm:text-[10px] md:text-[11px] text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)] line-clamp-2 mt-0.5 sm:mt-1 px-0.5 leading-tight group-hover:text-[var(--accent-pink)] transition">
-                                  {book.title}
-                                </h4>
-                                <p className="hidden sm:block text-[8px] md:text-[9px] text-white/95 drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)] line-clamp-1 mt-0.5">
+                            {/* Center Cover Graphic */}
+                            <div className="relative z-10 flex flex-col items-center text-center my-auto py-0.5">
+                              <span
+                                className={`w-6 h-6 sm:w-8 sm:h-8 rounded-full border flex items-center justify-center shadow-inner mb-1 group-hover:scale-105 transition-transform ${
+                                  coverVisual.isLightSurface
+                                    ? 'bg-white/55 border-white/75'
+                                    : 'bg-black/30'
+                                }`}
+                                style={
+                                  !coverVisual.isLightSurface
+                                    ? { borderColor: coverVisual.spineEdgeBorder }
+                                    : undefined
+                                }
+                              >
+                                {coverVisual.renderOrnament('w-3.5 h-3.5 sm:w-4 sm:h-4')}
+                              </span>
+                              <h4
+                                className={`${
+                                  coverVisual.isCuteFont
+                                    ? 'font-cute font-bold'
+                                    : 'font-serif font-semibold tracking-wide'
+                                } text-[8px] sm:text-[10px] md:text-[11px] line-clamp-2 px-0.5 leading-tight`}
+                                style={{
+                                  color: coverVisual.titleColor,
+                                  textShadow: coverVisual.titleShadow,
+                                }}
+                              >
+                                {book.title}
+                              </h4>
+                              {book.author && (
+                                <p
+                                  className="hidden sm:block text-[8px] md:text-[9px] font-medium line-clamp-1 mt-0.5 px-0.5"
+                                  style={{
+                                    color: coverVisual.percentColor,
+                                    textShadow: coverVisual.titleShadow,
+                                  }}
+                                >
                                   {book.author}
                                 </p>
-                              </div>
-                            ) : (
-                              <div className="relative z-10 mt-auto pb-0.5 text-left">
-                                <h4 className="font-semibold text-[8px] sm:text-[10px] text-white line-clamp-1 leading-tight drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]">
-                                  {book.title}
-                                </h4>
-                              </div>
-                            )}
+                              )}
+                            </div>
 
                             {/* Bottom: Reading Progress Indicator */}
                             <div className="relative z-10">
-                              <div className="flex items-center justify-between text-[7px] sm:text-[8px] font-mono font-semibold text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)] mb-0.5 leading-none">
+                              <div
+                                className="flex items-center justify-between text-[7px] sm:text-[8px] font-mono font-bold mb-0.5 leading-none"
+                                style={{
+                                  color: coverVisual.percentColor,
+                                  textShadow: coverVisual.titleShadow,
+                                }}
+                              >
                                 <span>{percent}%</span>
                                 <span className="hidden sm:inline">Pág. {book.currentPage || 1}</span>
                               </div>
-                              <div className="w-full bg-black/60 h-[3px] sm:h-1 rounded-full overflow-hidden border border-white/5">
+                              <div
+                                className={`w-full h-[3px] sm:h-1 rounded-full overflow-hidden border ${
+                                  coverVisual.isLightSurface
+                                    ? 'bg-black/20 border-white/40'
+                                    : 'bg-black/45 border-white/20'
+                                }`}
+                              >
                                 <div
-                                  className="h-full bg-gradient-to-r from-[var(--accent-pink)] to-[var(--accent-purple)] transition-all duration-300"
-                                  style={{ width: `${percent}%` }}
+                                  className="h-full rounded-full transition-all duration-300"
+                                  style={{
+                                    width: `${percent}%`,
+                                    backgroundColor: coverVisual.accentColor,
+                                  }}
                                 />
                               </div>
                             </div>
@@ -3728,14 +3900,7 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                       const isMarked = isBookMarked(book.id);
                       const spineWidth = viewportWidth < 420 ? '36px' : viewportWidth < 640 ? '38px' : '38px';
                       const spineHeight = viewportWidth < 640 ? '164px' : '175px';
-                      const darkFinish = isDarkBookStyle
-                        ? getDarkGothicBookFinish(book.id, slotIdx)
-                        : null;
-                      const fantasyFinish =
-                        !darkFinish && isFantasyBookStyle
-                          ? getFantasyGoldBookFinish(book.id, slotIdx)
-                          : null;
-                      const styledFinish = darkFinish || fantasyFinish;
+                      const bookVisual = getShelfBookVisual(book.id, slotIdx);
 
                       return (
                         <div
@@ -3764,20 +3929,16 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                             }
                           }}
                           style={{
-                            background: styledFinish ? styledFinish.spineBackground : resolveCoverGradient(book.coverGradient),
-                            borderColor: styledFinish ? styledFinish.spineEdgeBorder : undefined,
+                            background: bookVisual.spineBackground,
+                            borderColor: bookVisual.spineEdgeBorder,
                             width: spineWidth,
                             height: spineHeight,
-                            boxShadow: styledFinish
-                              ? '4px 2px 12px rgba(0,0,0,0.72)'
-                              : '3px 0 10px rgba(0,0,0,0.5)',
+                            boxShadow: '4px 2px 12px rgba(0,0,0,0.72)',
                             touchAction: 'pan-y',
                             zIndex: isTouchingCurrent ? 60 : undefined,
                             pointerEvents: isTouchingCurrent ? 'none' : 'auto'
                           }}
-                          className={`relative group cursor-grab active:cursor-grabbing flex flex-col justify-between ${
-                            styledFinish ? 'px-1 py-1.5 rounded-t-[5px]' : 'p-1.5 rounded-t-md'
-                          } transition-all duration-200 border-x border-t border-white/10 select-none ${
+                          className={`relative group cursor-grab active:cursor-grabbing flex flex-col justify-between px-1 py-1.5 rounded-t-[5px] transition-all duration-200 border-x border-t select-none ${
                             isTouchingCurrent 
                               ? 'scale-105 shadow-[0_20px_45px_rgba(255,121,198,0.7)] ring-2 ring-[var(--accent-pink)] transition-none' 
                               : ''
@@ -3792,8 +3953,7 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                           }`}
                           title={`${book.title} - ${book.author} (${isMarked ? 'Marcado para eliminar' : 'Mantén presionado para marcar y eliminar, o desliza para mover'})`}
                         >
-                          {darkFinish && <DarkGothicSpineOverlay isCrimson={darkFinish.isCrimson} />}
-                          {fantasyFinish && <FantasyGoldSpineOverlay isLightParchment={fantasyFinish.isLightParchment} />}
+                          {bookVisual.renderSpineOverlay()}
 
                           {!isTouchingCurrent && (
                             <button
@@ -3832,47 +3992,29 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                               ✕
                             </button>
                           )}
-                          {darkFinish ? (
-                            <div className="relative z-10 mt-[10px] flex justify-center shrink-0">
-                              <DarkGothicOrnamentIcon motif={darkFinish.motif} className="w-4 h-4" />
-                            </div>
-                          ) : fantasyFinish ? (
-                            <div className="relative z-10 mt-[10px] flex justify-center shrink-0">
-                              <FantasyGoldOrnamentIcon motif={fantasyFinish.motif} className="w-4 h-4" />
-                            </div>
-                          ) : (
-                            <span className="text-sm block text-center">{normalizeBookEmoji(book.emoji)}</span>
-                          )}
+                          <div className="relative z-10 mt-[10px] flex justify-center shrink-0">
+                            {bookVisual.renderOrnament('w-4 h-4')}
+                          </div>
                           <span
                             className={`relative z-10 ${
-                              styledFinish
-                                ? 'font-serif font-semibold text-[10.5px] tracking-[0.07em] my-1'
-                                : 'font-cute font-bold text-[11px] text-white tracking-wider'
+                              bookVisual.isCuteFont
+                                ? 'font-cute font-bold text-[10.5px] tracking-[0.05em] my-1'
+                                : 'font-serif font-semibold text-[10.5px] tracking-[0.07em] my-1'
                             } whitespace-nowrap overflow-hidden text-ellipsis block text-center`}
                             style={{
                               writingMode: 'vertical-rl',
                               transform: 'rotate(180deg)',
-                              color: darkFinish
-                                ? '#f6e3ba'
-                                : fantasyFinish
-                                ? fantasyFinish.titleColor
-                                : undefined,
-                              textShadow: fantasyFinish ? fantasyFinish.titleShadow : '0 1px 2px rgba(0,0,0,0.95)'
+                              color: bookVisual.titleColor,
+                              textShadow: bookVisual.titleShadow,
                             }}
                           >
                             {book.title}
                           </span>
                           <span
-                            className={`relative z-10 text-[9px] font-mono font-bold block text-center ${
-                              styledFinish ? '' : 'text-white'
-                            }`}
+                            className="relative z-10 text-[9px] font-mono font-bold block text-center"
                             style={{
-                              color: darkFinish
-                                ? '#e3c07b'
-                                : fantasyFinish
-                                ? fantasyFinish.percentColor
-                                : undefined,
-                              textShadow: fantasyFinish ? fantasyFinish.titleShadow : '0 1px 2px rgba(0,0,0,0.95)'
+                              color: bookVisual.percentColor,
+                              textShadow: bookVisual.titleShadow,
                             }}
                           >
                             {book.progressPercent || 0}%
@@ -4025,14 +4167,7 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                               const isDraggingCurrent = draggedSlotId === slotId || isTouchingCurrent;
                               const isDropTarget = (dragOverSlotId === slotId || touchOverSlotId === slotId) && !isDraggingCurrent;
                               const stackOffsetPx = stackIdx === 1 ? 2 : stackIdx === 2 ? -2 : stackIdx === 3 ? 1 : 0;
-                              const darkFinish = isDarkBookStyle
-                                ? getDarkGothicBookFinish(book.id, stackIdx + segIdx)
-                                : null;
-                              const fantasyFinish =
-                                !darkFinish && isFantasyBookStyle
-                                  ? getFantasyGoldBookFinish(book.id, stackIdx + segIdx)
-                                  : null;
-                              const styledFinish = darkFinish || fantasyFinish;
+                              const bookVisual = getShelfBookVisual(book.id, stackIdx + segIdx);
 
                               return (
                                 <div
@@ -4061,18 +4196,14 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                                     }
                                   }}
                                   style={{
-                                    background: styledFinish ? styledFinish.flatBackground : resolveCoverGradient(book.coverGradient),
-                                    borderColor: styledFinish ? styledFinish.spineEdgeBorder : undefined,
+                                    background: bookVisual.flatBackground,
+                                    borderColor: bookVisual.spineEdgeBorder,
                                     touchAction: 'pan-y',
                                     transform: stackOffsetPx !== 0 ? `translateX(${stackOffsetPx}px)` : undefined,
                                     zIndex: isTouchingCurrent ? 60 : stackIdx + 1,
                                     pointerEvents: isTouchingCurrent ? 'none' : 'auto'
                                   }}
-                                  className={`relative group cursor-grab active:cursor-grabbing ${
-                                    styledFinish
-                                      ? 'px-5 py-1.5 sm:px-6 sm:py-2 rounded-[5px] border border-b-2 min-h-[32px] sm:min-h-[36px]'
-                                      : 'px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-md border border-white/15 border-b-2 border-b-black/50 min-h-[28px] sm:min-h-[32px]'
-                                  } transition-all duration-200 flex items-center justify-between gap-1.5 shadow-[0_3px_8px_rgba(0,0,0,0.75)] select-none ${
+                                  className={`relative group cursor-grab active:cursor-grabbing px-5 py-1.5 sm:px-6 sm:py-2 rounded-[5px] border border-b-2 min-h-[32px] sm:min-h-[36px] transition-all duration-200 flex items-center justify-between gap-1.5 shadow-[0_3px_8px_rgba(0,0,0,0.75)] select-none ${
                                     isTouchingCurrent
                                       ? 'scale-105 shadow-[0_14px_30px_rgba(255,121,198,0.7)] ring-2 ring-[var(--accent-pink)] transition-none'
                                       : ''
@@ -4087,13 +4218,7 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                                   }`}
                                   title={`${book.title} — ${book.author} (${isMarked ? 'Marcado para eliminar' : 'Mantén presionado para opciones o desliza para mover'})`}
                                 >
-                                  {darkFinish ? (
-                                    <DarkGothicFlatOverlay isCrimson={darkFinish.isCrimson} />
-                                  ) : fantasyFinish ? (
-                                    <FantasyGoldFlatOverlay isLightParchment={fantasyFinish.isLightParchment} />
-                                  ) : (
-                                    <div className="absolute right-0.5 top-1 bottom-1 w-[2px] rounded-full bg-amber-100/20 pointer-events-none" />
-                                  )}
+                                  {bookVisual.renderFlatOverlay()}
 
                                   {!isTouchingCurrent && (
                                     <button
@@ -4133,39 +4258,21 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                                   )}
 
                                   <div className="relative z-10 flex items-center gap-1.5 overflow-hidden min-w-0">
-                                    {darkFinish ? (
-                                      <DarkGothicOrnamentIcon motif={darkFinish.motif} className="w-3.5 h-3.5 shrink-0" />
-                                    ) : fantasyFinish ? (
-                                      <FantasyGoldOrnamentIcon motif={fantasyFinish.motif} className="w-3.5 h-3.5 shrink-0" />
-                                    ) : (
-                                      <span className="text-xs sm:text-sm shrink-0 leading-none">{normalizeBookEmoji(book.emoji)}</span>
-                                    )}
+                                    {bookVisual.renderOrnament('w-3.5 h-3.5 shrink-0')}
                                     <h4
                                       className={`text-[10px] sm:text-[11px] truncate leading-tight ${
-                                        styledFinish ? 'font-serif font-semibold tracking-wide' : 'font-bold text-white'
+                                        bookVisual.isCuteFont
+                                          ? 'font-cute font-bold tracking-wide'
+                                          : 'font-serif font-semibold tracking-wide'
                                       }`}
-                                      style={
-                                        darkFinish
-                                          ? { color: '#f6e3ba', textShadow: '0 1px 2px rgba(0,0,0,0.95)' }
-                                          : fantasyFinish
-                                          ? { color: fantasyFinish.titleColor, textShadow: fantasyFinish.titleShadow }
-                                          : { textShadow: '0 1px 2px rgba(0,0,0,0.9)' }
-                                      }
+                                      style={{ color: bookVisual.titleColor, textShadow: bookVisual.titleShadow }}
                                     >
                                       {book.title}
                                     </h4>
                                   </div>
                                   <span
-                                    className={`relative z-10 text-[9px] font-mono font-bold shrink-0 ${
-                                      styledFinish ? '' : 'text-white pr-1'
-                                    }`}
-                                    style={
-                                      darkFinish
-                                        ? { color: '#e3c07b', textShadow: '0 1px 2px rgba(0,0,0,0.95)' }
-                                        : fantasyFinish
-                                        ? { color: fantasyFinish.percentColor, textShadow: fantasyFinish.titleShadow }
-                                        : { textShadow: '0 1px 2px rgba(0,0,0,0.9)' }
-                                    }
+                                    className="relative z-10 text-[9px] font-mono font-bold shrink-0"
+                                    style={{ color: bookVisual.percentColor, textShadow: bookVisual.titleShadow }}
                                   >
                                     {book.progressPercent || 0}%
                                   </span>
