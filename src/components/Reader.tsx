@@ -32,17 +32,208 @@ import {
   MoreHorizontal,
   Upload,
   Volume2,
-  VolumeX
+  VolumeX,
+  Play,
+  Pause,
+  SkipBack,
+  SkipForward
 } from 'lucide-react';
 import { Book, PageSticker, TextHighlight, HighlightColor, ReaderModeId, PageNote, Quote, Bookmark, BookmarkStyleId, SavedBookmarkDesign } from '../types';
 import { KAWAII_STICKERS, FREE_CAT_STICKERS, READER_MODES } from '../data/defaultBooks';
 import { getFileFromDB, saveFileToDB } from '../utils/db';
 import { parseEpubFile, ParsedEpubChapter } from '../utils/epubParser';
-import { ReadingSettingsModal } from './ReadingSettingsModal';
+import { ReadingSettingsModal, TtsVoiceOption } from './ReadingSettingsModal';
 import { MusicShelfModal } from './MusicShelfModal';
 import { musicPlayer } from '../utils/musicManager';
 import { highlightHtmlSafely } from '../utils/sanitizeHtml';
 import { BOOKMARK_THEMES, BookmarkModal, BookmarkPayload, getBookmarkThemeById } from './BookmarkModal';
+
+interface TtsSegment {
+  index: number;
+  start: number;
+  end: number;
+  text: string;
+}
+
+const splitTextIntoTtsSegments = (rawText: string): TtsSegment[] => {
+  if (!rawText) return [];
+  const results: TtsSegment[] = [];
+  const len = rawText.length;
+
+  const pushSlice = (rawStart: number, rawEnd: number) => {
+    let s = rawStart;
+    let e = rawEnd;
+    while (s < e && /\s/.test(rawText[s])) s++;
+    while (e > s && /\s/.test(rawText[e - 1])) e--;
+    if (e <= s) return;
+    const spoken = rawText.slice(s, e).replace(/\s+/g, ' ').trim();
+    if (!spoken) return;
+    if (!/[A-Za-z0-9\u00C0-\u024F]/.test(spoken) && spoken.length < 4) return;
+    results.push({
+      index: results.length,
+      start: s,
+      end: e,
+      text: spoken
+    });
+  };
+
+  const splitLongRange = (rangeStart: number, rangeEnd: number) => {
+    let cursor = rangeStart;
+    const maxChunk = 190;
+    while (cursor < rangeEnd) {
+      while (cursor < rangeEnd && /\s/.test(rawText[cursor])) cursor++;
+      if (cursor >= rangeEnd) break;
+      if (rangeEnd - cursor <= maxChunk) {
+        pushSlice(cursor, rangeEnd);
+        break;
+      }
+      const windowEnd = Math.min(rangeEnd, cursor + maxChunk);
+      const sub = rawText.slice(cursor, windowEnd);
+      let splitRel = -1;
+      const punctMatch = /[,;:—–](?=\s|$)/g;
+      let m: RegExpExecArray | null;
+      while ((m = punctMatch.exec(sub)) !== null) {
+        if (m.index >= 45) splitRel = m.index + 1;
+      }
+      if (splitRel === -1) {
+        const lastSpace = sub.lastIndexOf(' ');
+        if (lastSpace >= 40) splitRel = lastSpace;
+      }
+      const cutAt = splitRel > 0 ? cursor + splitRel : windowEnd;
+      pushSlice(cursor, cutAt);
+      cursor = cutAt;
+    }
+  };
+
+  let segStart = 0;
+  for (let i = 0; i < len; i++) {
+    const ch = rawText[i];
+    if (ch === '\n') {
+      splitLongRange(segStart, i);
+      segStart = i + 1;
+      continue;
+    }
+    if (ch === '.' || ch === '!' || ch === '?' || ch === '…') {
+      let endPunct = i + 1;
+      while (
+        endPunct < len &&
+        (rawText[endPunct] === '.' ||
+          rawText[endPunct] === '!' ||
+          rawText[endPunct] === '?' ||
+          rawText[endPunct] === '…' ||
+          rawText[endPunct] === '"' ||
+          rawText[endPunct] === '»' ||
+          rawText[endPunct] === '”' ||
+          rawText[endPunct] === "'" ||
+          rawText[endPunct] === ')' ||
+          rawText[endPunct] === ']')
+      ) {
+        endPunct++;
+      }
+      const nextCh = rawText[endPunct];
+      if (endPunct >= len || /\s/.test(nextCh)) {
+        splitLongRange(segStart, endPunct);
+        segStart = endPunct;
+        i = endPunct - 1;
+      }
+    }
+  }
+  if (segStart < len) {
+    splitLongRange(segStart, len);
+  }
+
+  if (results.length === 0 && rawText.trim().length > 0) {
+    let s = 0;
+    let e = rawText.length;
+    while (s < e && /\s/.test(rawText[s])) s++;
+    while (e > s && /\s/.test(rawText[e - 1])) e--;
+    if (e > s) {
+      results.push({
+        index: 0,
+        start: s,
+        end: e,
+        text: rawText.slice(s, e).replace(/\s+/g, ' ').trim()
+      });
+    }
+  }
+
+  return results;
+};
+
+interface EpubTextChunk {
+  node?: Text;
+  text: string;
+  start: number;
+  end: number;
+}
+
+const EPUB_BLOCK_TAGS = new Set([
+  'P', 'DIV', 'SECTION', 'ARTICLE', 'HEADER', 'FOOTER', 'ASIDE', 'BLOCKQUOTE',
+  'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'LI', 'TR', 'DT', 'DD', 'PRE', 'FIGCAPTION'
+]);
+
+const collectEpubTextMap = (root: HTMLElement): { rawText: string; chunks: EpubTextChunk[] } => {
+  const chunks: EpubTextChunk[] = [];
+  let cursor = 0;
+
+  const appendBreakIfNeeded = () => {
+    if (chunks.length === 0) return;
+    const prev = chunks[chunks.length - 1];
+    if (!prev.text.endsWith('\n')) {
+      chunks.push({ text: '\n', start: cursor, end: cursor + 1 });
+      cursor += 1;
+    }
+  };
+
+  const walk = (node: Node) => {
+    if (node.nodeType === Node.ELEMENT_NODE) {
+      const el = node as HTMLElement;
+      if (
+        el.classList.contains('nl-inline-note-icon') ||
+        el.hasAttribute('data-note-id') ||
+        el.tagName === 'SCRIPT' ||
+        el.tagName === 'STYLE'
+      ) {
+        return;
+      }
+      if (el.tagName === 'BR') {
+        appendBreakIfNeeded();
+        return;
+      }
+      const isBlock = EPUB_BLOCK_TAGS.has(el.tagName);
+      if (isBlock) appendBreakIfNeeded();
+      node.childNodes.forEach((child) => walk(child));
+      if (isBlock) appendBreakIfNeeded();
+    } else if (node.nodeType === Node.TEXT_NODE) {
+      const textNode = node as Text;
+      const val = textNode.nodeValue || '';
+      if (val.length > 0) {
+        chunks.push({ node: textNode, text: val, start: cursor, end: cursor + val.length });
+        cursor += val.length;
+      }
+    }
+  };
+
+  walk(root);
+  return { rawText: chunks.map((c) => c.text).join(''), chunks };
+};
+
+const sortTtsVoicesList = (voices: TtsVoiceOption[]): TtsVoiceOption[] => {
+  const seen = new Set<string>();
+  const deduped: TtsVoiceOption[] = [];
+  for (const v of voices) {
+    if (!v.id || seen.has(v.id)) continue;
+    seen.add(v.id);
+    deduped.push(v);
+  }
+  return deduped.sort((a, b) => {
+    const aEs = a.lang.toLowerCase().startsWith('es') ? 0 : 1;
+    const bEs = b.lang.toLowerCase().startsWith('es') ? 0 : 1;
+    if (aEs !== bEs) return aEs - bEs;
+    if (a.localService !== b.localService) return a.localService ? -1 : 1;
+    return a.name.localeCompare(b.name, 'es');
+  });
+};
 
 interface PdfTextItem {
   str: string;
@@ -239,6 +430,7 @@ export const Reader: React.FC<ReaderProps> = ({
     return saved !== null ? saved === 'true' : true;
   });
   const [pdfPageText, setPdfPageText] = useState<string>('');
+  const [pdfRenderedTextPage, setPdfRenderedTextPage] = useState<number>(0);
   const [pdfTextItems, setPdfTextItems] = useState<PdfTextItem[]>([]);
   const [pdfViewportDim, setPdfViewportDim] = useState<{ width: number; height: number }>({ width: 0, height: 0 });
 
@@ -299,6 +491,19 @@ export const Reader: React.FC<ReaderProps> = ({
     typeof nativeAndroidBridge.isAvailable === 'function' &&
     Boolean(nativeAndroidBridge.isAvailable());
   const [isReadingAloud, setIsReadingAloud] = useState<boolean>(false);
+  const [isTtsPaused, setIsTtsPaused] = useState<boolean>(false);
+  const [activeTtsSegment, setActiveTtsSegment] = useState<{
+    page: number;
+    index: number;
+    start: number;
+    end: number;
+    text: string;
+  } | null>(null);
+  const [ttsSegmentTotal, setTtsSegmentTotal] = useState<number>(0);
+  const [ttsVoices, setTtsVoices] = useState<TtsVoiceOption[]>([]);
+  const [selectedTtsVoiceId, setSelectedTtsVoiceId] = useState<string>(() => {
+    return localStorage.getItem('nl_tts_voice') || '';
+  });
   const [ttsRate, setTtsRate] = useState<number>(() => {
     const saved = Number(localStorage.getItem('nl_tts_rate'));
     return Number.isFinite(saved) && saved >= 0.5 && saved <= 2.0 ? saved : 1.0;
@@ -499,11 +704,12 @@ export const Reader: React.FC<ReaderProps> = ({
     setTimeout(() => setToastHighlight(null), 2200);
   };
 
-  // Subrayar citas y colocar íconos de nota (💬) directamente junto a su línea
+  // Subrayar citas, colocar íconos de nota (💬) y marcar texto en lectura por voz
   const renderPageTextContent = (
     rawText: string,
     pageHighlights: TextHighlight[],
-    notesForPage: PageNote[]
+    notesForPage: PageNote[],
+    activeTtsRange?: { start: number; end: number } | null
   ): { nodes: React.ReactNode; unmatchedNotes: PageNote[] } => {
     if (!rawText) {
       return { nodes: rawText, unmatchedNotes: notesForPage };
@@ -577,7 +783,7 @@ export const Reader: React.FC<ReaderProps> = ({
       }
     }
 
-    if (nonOverlapping.length === 0 && noteMarkersByOffset.size === 0) {
+    if (nonOverlapping.length === 0 && noteMarkersByOffset.size === 0 && !activeTtsRange) {
       return { nodes: rawText, unmatchedNotes };
     }
 
@@ -593,6 +799,48 @@ export const Reader: React.FC<ReaderProps> = ({
     };
 
     const noteOffsets = Array.from(noteMarkersByOffset.keys()).sort((a, b) => a - b);
+
+    const renderTextWithActiveTts = (
+      segStart: number,
+      segEnd: number,
+      keyPrefix: string
+    ): React.ReactNode => {
+      if (segEnd <= segStart) return null;
+      if (
+        !activeTtsRange ||
+        activeTtsRange.end <= segStart ||
+        activeTtsRange.start >= segEnd
+      ) {
+        return rawText.slice(segStart, segEnd);
+      }
+      const overlapStart = Math.max(segStart, activeTtsRange.start);
+      const overlapEnd = Math.min(segEnd, activeTtsRange.end);
+      const parts: React.ReactNode[] = [];
+      if (overlapStart > segStart) {
+        parts.push(
+          <React.Fragment key={`${keyPrefix}-pre-${segStart}`}>
+            {rawText.slice(segStart, overlapStart)}
+          </React.Fragment>
+        );
+      }
+      parts.push(
+        <span
+          key={`${keyPrefix}-tts-${overlapStart}`}
+          data-tts-active="true"
+          className="nl-tts-active-span bg-amber-300/45 text-inherit rounded px-0.5 ring-2 ring-[var(--accent-pink)] shadow-[0_0_10px_rgba(255,105,180,0.45)] transition-colors duration-150"
+        >
+          {rawText.slice(overlapStart, overlapEnd)}
+        </span>
+      );
+      if (overlapEnd < segEnd) {
+        parts.push(
+          <React.Fragment key={`${keyPrefix}-post-${overlapEnd}`}>
+            {rawText.slice(overlapEnd, segEnd)}
+          </React.Fragment>
+        );
+      }
+      return parts;
+    };
 
     const renderNoteBadge = (note: PageNote) => (
       <button
@@ -619,7 +867,11 @@ export const Reader: React.FC<ReaderProps> = ({
       for (const offset of noteOffsets) {
         if (offset > segStart && offset <= segEnd) {
           if (offset > cursor) {
-            out.push(rawText.slice(cursor, offset));
+            out.push(
+              <React.Fragment key={`${keyPrefix}-chunk-${cursor}`}>
+                {renderTextWithActiveTts(cursor, offset, `${keyPrefix}-${cursor}`)}
+              </React.Fragment>
+            );
           }
           const notesHere = noteMarkersByOffset.get(offset) || [];
           notesHere.forEach((n) => out.push(renderNoteBadge(n)));
@@ -629,7 +881,7 @@ export const Reader: React.FC<ReaderProps> = ({
       if (cursor < segEnd) {
         out.push(
           <React.Fragment key={`${keyPrefix}-tail-${cursor}`}>
-            {rawText.slice(cursor, segEnd)}
+            {renderTextWithActiveTts(cursor, segEnd, `${keyPrefix}-tail-${cursor}`)}
           </React.Fragment>
         );
       }
@@ -659,7 +911,7 @@ export const Reader: React.FC<ReaderProps> = ({
             onOpenAddQuote(range.text);
           }}
         >
-          {rawText.slice(range.start, range.end)}
+          {renderTextWithActiveTts(range.start, range.end, `hl-${i}`)}
         </mark>
       );
       notesInsideEnd.forEach((off) => {
@@ -765,6 +1017,7 @@ export const Reader: React.FC<ReaderProps> = ({
     let isCancelled = false;
     pdfDocRef.current = null;
     pdfTextCacheRef.current.clear();
+    setPdfRenderedTextPage(0);
     if (pdfRenderTaskRef.current) {
       try { pdfRenderTaskRef.current.cancel(); } catch {}
       pdfRenderTaskRef.current = null;
@@ -1089,6 +1342,7 @@ export const Reader: React.FC<ReaderProps> = ({
     const cachedText = pdfTextCacheRef.current.get(pageNum);
     if (pdfReflowMode && cachedText !== undefined) {
       setPdfPageText(cachedText);
+      setPdfRenderedTextPage(pageNum);
       setPdfPageLoading(false);
     } else if (pdfReflowMode) {
       setPdfPageLoading(true);
@@ -1108,6 +1362,7 @@ export const Reader: React.FC<ReaderProps> = ({
         pdfTextCacheRef.current.set(pageNum, extracted);
       }
       setPdfPageText(extracted);
+      setPdfRenderedTextPage(pageNum);
       setPdfPageLoading(false);
 
       // Prefetch next page text silently in reflow mode so next turn is instant
@@ -1625,8 +1880,106 @@ export const Reader: React.FC<ReaderProps> = ({
     };
   }, [isAndroidNative, nativeAndroidBridge, androidBrightness]);
 
-  // Offline Voice Narration (Native Android TextToSpeech + Web SpeechSynthesis fallback)
+  // Offline Sequential Voice Narration (Native Android TextToSpeech + Web SpeechSynthesis)
+  // Supports continuous reading across page turns, live phrase highlighting, and voice selection.
+  const ttsSessionTokenRef = useRef<number>(0);
+  const ttsActiveFlagRef = useRef<boolean>(false);
+  const ttsPausedRef = useRef<boolean>(false);
+  const ttsRateRef = useRef<number>(ttsRate);
+  ttsRateRef.current = ttsRate;
+  const selectedVoiceIdRef = useRef<string>(selectedTtsVoiceId);
+  selectedVoiceIdRef.current = selectedTtsVoiceId;
+  const currentPageRef = useRef<number>(currentPage);
+  currentPageRef.current = currentPage;
+  const totalPagesRef = useRef<number>(totalPages);
+  totalPagesRef.current = totalPages;
+  const currentSegmentsRef = useRef<TtsSegment[]>([]);
+  const activeSegmentIdxRef = useRef<number>(0);
+  const emptyPagesSkippedRef = useRef<number>(0);
+  const ttsPendingPageStartRef = useRef<boolean>(false);
+  const expectedAndroidUttIdRef = useRef<string | null>(null);
+
+  const refreshTtsVoices = useCallback(() => {
+    const collected: TtsVoiceOption[] = [];
+    if (isAndroidNative && typeof nativeAndroidBridge?.getTtsVoices === 'function') {
+      try {
+        const raw = nativeAndroidBridge.getTtsVoices();
+        const parsed = JSON.parse(raw || '[]');
+        if (Array.isArray(parsed)) {
+          parsed.forEach((v: any) => {
+            if (v && v.id) {
+              collected.push({
+                id: String(v.id),
+                name: String(v.name || v.id),
+                lang: String(v.lang || ''),
+                localService: Boolean(v.localService)
+              });
+            }
+          });
+        }
+      } catch {}
+    }
+    if (collected.length === 0 && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try {
+        const webVoices = window.speechSynthesis.getVoices() || [];
+        webVoices.forEach((v) => {
+          collected.push({
+            id: v.voiceURI || v.name,
+            name: v.name,
+            lang: v.lang || '',
+            localService: Boolean(v.localService)
+          });
+        });
+      } catch {}
+    }
+    setTtsVoices(sortTtsVoicesList(collected));
+  }, [isAndroidNative, nativeAndroidBridge]);
+
+  useEffect(() => {
+    refreshTtsVoices();
+    const t1 = window.setTimeout(refreshTtsVoices, 500);
+    const t2 = window.setTimeout(refreshTtsVoices, 1800);
+    const synth = typeof window !== 'undefined' && 'speechSynthesis' in window ? window.speechSynthesis : null;
+    if (synth) {
+      try {
+        synth.addEventListener?.('voiceschanged', refreshTtsVoices);
+      } catch {}
+    }
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+      if (synth) {
+        try {
+          synth.removeEventListener?.('voiceschanged', refreshTtsVoices);
+        } catch {}
+      }
+    };
+  }, [refreshTtsVoices]);
+
+  const scrollActiveTtsIntoView = useCallback((el?: HTMLElement | null) => {
+    const target =
+      el ||
+      (document.querySelector('#page-container [data-tts-active="true"]') as HTMLElement | null);
+    if (!target) return;
+    const scrollContainer = containerRef.current;
+    if (scrollContainer) {
+      const cRect = scrollContainer.getBoundingClientRect();
+      const tRect = target.getBoundingClientRect();
+      if (tRect.top >= cRect.top + 68 && tRect.bottom <= cRect.bottom - 125) {
+        return;
+      }
+    }
+    target.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+  }, []);
+
   const stopReadAloud = useCallback(() => {
+    ttsSessionTokenRef.current += 1;
+    ttsActiveFlagRef.current = false;
+    ttsPausedRef.current = false;
+    ttsPendingPageStartRef.current = false;
+    expectedAndroidUttIdRef.current = null;
+    emptyPagesSkippedRef.current = 0;
+    currentSegmentsRef.current = [];
     if (isAndroidNative && typeof nativeAndroidBridge?.stopSpeaking === 'function') {
       try {
         nativeAndroidBridge.stopSpeaking();
@@ -1637,46 +1990,332 @@ export const Reader: React.FC<ReaderProps> = ({
         window.speechSynthesis.cancel();
       } catch {}
     }
+    setActiveTtsSegment(null);
+    setTtsSegmentTotal(0);
+    setIsTtsPaused(false);
     setIsReadingAloud(false);
   }, [isAndroidNative, nativeAndroidBridge]);
 
+  const speakSegmentAt = useCallback(
+    (pageNum: number, segments: TtsSegment[], segIdx: number) => {
+      if (!ttsActiveFlagRef.current || ttsPausedRef.current) return;
+
+      if (segIdx >= segments.length) {
+        if (pageNum < totalPagesRef.current) {
+          setActiveTtsSegment(null);
+          ttsPendingPageStartRef.current = true;
+          changePageRef.current(1);
+        } else {
+          stopReadAloud();
+          setToastHighlight('✨ Lectura por voz completada hasta el final del libro');
+        }
+        return;
+      }
+
+      const safeIdx = Math.max(0, segIdx);
+      const seg = segments[safeIdx];
+      const token = ++ttsSessionTokenRef.current;
+      currentSegmentsRef.current = segments;
+      activeSegmentIdxRef.current = safeIdx;
+      setTtsSegmentTotal(segments.length);
+      setActiveTtsSegment({
+        page: pageNum,
+        index: safeIdx,
+        start: seg.start,
+        end: seg.end,
+        text: seg.text
+      });
+
+      const rate = ttsRateRef.current;
+      const voiceId = selectedVoiceIdRef.current;
+
+      if (
+        isAndroidNative &&
+        typeof nativeAndroidBridge?.isTtsAvailable === 'function' &&
+        nativeAndroidBridge.isTtsAvailable() &&
+        typeof nativeAndroidBridge?.speakSegment === 'function'
+      ) {
+        try {
+          const uttId = `neko_seg_${token}_${safeIdx}`;
+          expectedAndroidUttIdRef.current = uttId;
+          const started = Boolean(
+            nativeAndroidBridge.speakSegment(seg.text, rate, voiceId || '', uttId)
+          );
+          if (started) return;
+        } catch {}
+        expectedAndroidUttIdRef.current = null;
+      }
+
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        try {
+          window.speechSynthesis.cancel();
+          const utterance = new SpeechSynthesisUtterance(seg.text);
+          const voices = window.speechSynthesis.getVoices() || [];
+          const chosenVoice = voiceId
+            ? voices.find((v) => (v.voiceURI || v.name) === voiceId)
+            : voices.find((v) => v.lang?.toLowerCase().startsWith('es'));
+          if (chosenVoice) {
+            utterance.voice = chosenVoice;
+            utterance.lang = chosenVoice.lang || 'es-ES';
+          } else {
+            utterance.lang = 'es-ES';
+          }
+          utterance.rate = rate;
+          utterance.onend = () => {
+            if (ttsSessionTokenRef.current !== token || !ttsActiveFlagRef.current || ttsPausedRef.current) {
+              return;
+            }
+            speakSegmentAt(pageNum, segments, safeIdx + 1);
+          };
+          utterance.onerror = (ev: any) => {
+            if (ttsSessionTokenRef.current !== token || !ttsActiveFlagRef.current || ttsPausedRef.current) {
+              return;
+            }
+            const errType = ev?.error;
+            if (errType === 'interrupted' || errType === 'canceled') return;
+            stopReadAloud();
+            setToastHighlight('⚠️ Se interrumpió la lectura por voz.');
+          };
+          window.speechSynthesis.speak(utterance);
+          return;
+        } catch {}
+      }
+
+      stopReadAloud();
+      setToastHighlight('⚠️ El motor de voz del dispositivo no está disponible.');
+    },
+    [isAndroidNative, nativeAndroidBridge, stopReadAloud]
+  );
+
+  const extractCurrentPageSegments = useCallback((): TtsSegment[] => {
+    if (book.type === 'pdf') {
+      return splitTextIntoTtsSegments(pdfPageText || '');
+    }
+    if (book.type === 'epub') {
+      if (epubContainerRef.current) {
+        const { rawText } = collectEpubTextMap(epubContainerRef.current);
+        if (rawText.trim()) return splitTextIntoTtsSegments(rawText);
+      }
+      const rawHtml =
+        epubPages[currentPage - 1] || (book.content && book.content[currentPage - 1]) || '';
+      if (!rawHtml) return [];
+      try {
+        const doc = new DOMParser().parseFromString(rawHtml, 'text/html');
+        return splitTextIntoTtsSegments(doc.body?.textContent || '');
+      } catch {
+        return splitTextIntoTtsSegments(rawHtml.replace(/<[^>]+>/g, ' '));
+      }
+    }
+    return splitTextIntoTtsSegments((book.content && book.content[currentPage - 1]) || '');
+  }, [book.type, book.content, pdfPageText, epubPages, currentPage]);
+
   useEffect(() => {
     const handleTtsState = (ev: Event) => {
-      const speaking = Boolean((ev as CustomEvent)?.detail?.speaking);
-      setIsReadingAloud(speaking);
+      const detail = (ev as CustomEvent)?.detail || {};
+      const uttId = typeof detail.utteranceId === 'string' ? detail.utteranceId : '';
+      if (!expectedAndroidUttIdRef.current || uttId !== expectedAndroidUttIdRef.current) return;
+      if (detail.completed && ttsActiveFlagRef.current && !ttsPausedRef.current) {
+        expectedAndroidUttIdRef.current = null;
+        speakSegmentAt(
+          currentPageRef.current,
+          currentSegmentsRef.current,
+          activeSegmentIdxRef.current + 1
+        );
+      } else if (detail.error) {
+        expectedAndroidUttIdRef.current = null;
+        stopReadAloud();
+        setToastHighlight('⚠️ Error en el motor de voz del dispositivo.');
+      }
     };
     window.addEventListener('neko-android-tts-state', handleTtsState);
     return () => {
       window.removeEventListener('neko-android-tts-state', handleTtsState);
       stopReadAloud();
     };
-  }, [stopReadAloud]);
+  }, [speakSegmentAt, stopReadAloud]);
 
-  // Stop active voice narration when turning pages
+  // Stop narration when switching books; on page change keep continuous narration queued
+  const prevBookIdRef = useRef<string>(book.id);
   useEffect(() => {
-    if (isReadingAloud) {
-      stopReadAloud();
+    if (prevBookIdRef.current !== book.id) {
+      prevBookIdRef.current = book.id;
+      if (ttsActiveFlagRef.current) stopReadAloud();
+      return;
+    }
+    if (ttsActiveFlagRef.current) {
+      ttsSessionTokenRef.current += 1;
+      expectedAndroidUttIdRef.current = null;
+      if (isAndroidNative && typeof nativeAndroidBridge?.stopSpeaking === 'function') {
+        try {
+          nativeAndroidBridge.stopSpeaking();
+        } catch {}
+      }
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        try {
+          window.speechSynthesis.cancel();
+        } catch {}
+      }
+      setActiveTtsSegment(null);
+      currentSegmentsRef.current = [];
+      activeSegmentIdxRef.current = 0;
+      if (!ttsPausedRef.current) {
+        ttsPendingPageStartRef.current = true;
+      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentPage, book.id]);
 
-  const extractCurrentPagePlainText = (): string => {
-    if (book.type === 'pdf') {
-      return (pdfPageText || '').trim();
+  // Resume reading automatically once the newly flipped page finishes rendering
+  useEffect(() => {
+    if (!isReadingAloud || isTtsPaused || !ttsPendingPageStartRef.current) return;
+    if (book.type === 'pdf' && (pdfPageLoading || pdfRenderedTextPage !== currentPage)) return;
+    if (book.type === 'epub' && epubPages.length === 0 && !(book.content && book.content.length > 0)) {
+      return;
     }
-    if (book.type === 'epub') {
-      const rawHtml =
-        epubPages[currentPage - 1] || (book.content && book.content[currentPage - 1]) || '';
-      if (!rawHtml) return '';
-      try {
-        const doc = new DOMParser().parseFromString(rawHtml, 'text/html');
-        return (doc.body?.textContent || '').replace(/\s+/g, ' ').trim();
-      } catch {
-        return rawHtml.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+
+    ttsPendingPageStartRef.current = false;
+    const scheduledPage = currentPage;
+    const rafId = window.requestAnimationFrame(() => {
+      if (!ttsActiveFlagRef.current || ttsPausedRef.current || currentPageRef.current !== scheduledPage) {
+        return;
+      }
+      const segments = extractCurrentPageSegments();
+      if (segments.length === 0) {
+        if (scheduledPage < totalPagesRef.current && emptyPagesSkippedRef.current < 5) {
+          emptyPagesSkippedRef.current += 1;
+          ttsPendingPageStartRef.current = true;
+          changePageRef.current(1);
+        } else {
+          stopReadAloud();
+          setToastHighlight('⚠️ Página sin texto legible para continuar narrando.');
+        }
+        return;
+      }
+      emptyPagesSkippedRef.current = 0;
+      speakSegmentAt(scheduledPage, segments, 0);
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [
+    isReadingAloud,
+    isTtsPaused,
+    currentPage,
+    book.id,
+    book.type,
+    book.content,
+    pdfPageLoading,
+    pdfRenderedTextPage,
+    epubPages,
+    extractCurrentPageSegments,
+    speakSegmentAt,
+    stopReadAloud
+  ]);
+
+  // Apply and clean up live TTS highlighting inside EPUB DOM container
+  useEffect(() => {
+    const root = epubContainerRef.current;
+    if (!root) return;
+
+    const unwrapExisting = () => {
+      const existing = root.querySelectorAll('span[data-tts-active="true"]');
+      if (existing.length === 0) return;
+      existing.forEach((span) => {
+        const parent = span.parentNode;
+        if (!parent) return;
+        while (span.firstChild) {
+          parent.insertBefore(span.firstChild, span);
+        }
+        parent.removeChild(span);
+        parent.normalize();
+      });
+    };
+
+    unwrapExisting();
+
+    if (
+      book.type !== 'epub' ||
+      !activeTtsSegment ||
+      activeTtsSegment.page !== currentPage
+    ) {
+      return;
+    }
+
+    const { chunks } = collectEpubTextMap(root);
+    const segStart = activeTtsSegment.start;
+    const segEnd = activeTtsSegment.end;
+    const targets: { node: Text; localStart: number; localEnd: number }[] = [];
+
+    for (const c of chunks) {
+      if (!c.node) continue;
+      if (c.end <= segStart || c.start >= segEnd) continue;
+      const localStart = Math.max(0, segStart - c.start);
+      const localEnd = Math.min(c.text.length, segEnd - c.start);
+      if (localEnd > localStart) {
+        targets.push({ node: c.node, localStart, localEnd });
       }
     }
-    return ((book.content && book.content[currentPage - 1]) || '').trim();
-  };
+
+    let firstMarked: HTMLElement | null = null;
+    for (const t of targets) {
+      try {
+        const range = document.createRange();
+        range.setStart(t.node, t.localStart);
+        range.setEnd(t.node, t.localEnd);
+        const markSpan = document.createElement('span');
+        markSpan.setAttribute('data-tts-active', 'true');
+        markSpan.className =
+          'nl-tts-active-span bg-amber-300/45 text-inherit rounded px-0.5 ring-2 ring-[var(--accent-pink)] shadow-[0_0_10px_rgba(255,105,180,0.45)]';
+        range.surroundContents(markSpan);
+        if (!firstMarked) firstMarked = markSpan;
+      } catch {}
+    }
+
+    if (firstMarked) {
+      scrollActiveTtsIntoView(firstMarked);
+    }
+
+    return () => {
+      unwrapExisting();
+    };
+  }, [activeTtsSegment, currentPage, book.type, renderedEpubHtml, scrollActiveTtsIntoView]);
+
+  // Auto-scroll active TTS highlight into view for TXT, Demo & PDF modes
+  useEffect(() => {
+    if (book.type === 'epub' || !activeTtsSegment || activeTtsSegment.page !== currentPage) return;
+    const rafId = window.requestAnimationFrame(() => {
+      scrollActiveTtsIntoView();
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [activeTtsSegment, currentPage, book.type, pdfReflowMode, scrollActiveTtsIntoView]);
+
+  // Precompute PDF text item indices matching active TTS segment on Fixed Canvas
+  const activePdfTtsIndices = useMemo(() => {
+    if (
+      book.type !== 'pdf' ||
+      pdfReflowMode ||
+      !activeTtsSegment ||
+      activeTtsSegment.page !== currentPage ||
+      !pdfPageText ||
+      pdfTextItems.length === 0
+    ) {
+      return new Set<number>();
+    }
+    const nonWsStart = pdfPageText.slice(0, activeTtsSegment.start).replace(/\s+/g, '').length;
+    const nonWsEnd = pdfPageText.slice(0, activeTtsSegment.end).replace(/\s+/g, '').length;
+    if (nonWsEnd <= nonWsStart) return new Set<number>();
+
+    const matched = new Set<number>();
+    let wsCursor = 0;
+    for (let idx = 0; idx < pdfTextItems.length; idx++) {
+      const cleanLen = pdfTextItems[idx].str.replace(/\s+/g, '').length;
+      const itemStart = wsCursor;
+      const itemEnd = wsCursor + cleanLen;
+      wsCursor = itemEnd;
+      if (cleanLen > 0 && itemEnd > nonWsStart && itemStart < nonWsEnd) {
+        matched.add(idx);
+      }
+    }
+    return matched;
+  }, [book.type, pdfReflowMode, activeTtsSegment, currentPage, pdfPageText, pdfTextItems]);
 
   const toggleReadAloud = () => {
     if (isReadingAloud) {
@@ -1685,41 +2324,152 @@ export const Reader: React.FC<ReaderProps> = ({
       return;
     }
 
-    const text = extractCurrentPagePlainText();
-    if (!text) {
+    const segments = extractCurrentPageSegments();
+    if (segments.length === 0) {
       setToastHighlight('⚠️ No hay texto legible en esta página para narrar.');
       return;
     }
 
-    if (isAndroidNative && typeof nativeAndroidBridge?.isTtsAvailable === 'function') {
-      try {
-        if (nativeAndroidBridge.isTtsAvailable()) {
-          const started = Boolean(nativeAndroidBridge.speakText(text, ttsRate));
-          if (started) {
-            setIsReadingAloud(true);
-            setToastHighlight(`🔊 Leyendo página ${currentPage} en voz alta (${ttsRate}x)`);
-            return;
-          }
-        }
-      } catch {}
-    }
+    refreshTtsVoices();
+    ttsActiveFlagRef.current = true;
+    ttsPausedRef.current = false;
+    ttsPendingPageStartRef.current = false;
+    emptyPagesSkippedRef.current = 0;
+    setIsTtsPaused(false);
+    setIsReadingAloud(true);
+    setToastHighlight(`🔊 Leyendo página ${currentPage} en voz alta (${ttsRate}x)`);
+    speakSegmentAt(currentPage, segments, 0);
+  };
 
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+  const handleToggleTtsPause = () => {
+    if (!isReadingAloud) return;
+    if (isTtsPaused) {
+      ttsPausedRef.current = false;
+      setIsTtsPaused(false);
+      if (currentSegmentsRef.current.length > 0) {
+        speakSegmentAt(currentPage, currentSegmentsRef.current, activeSegmentIdxRef.current);
+      } else {
+        const segs = extractCurrentPageSegments();
+        if (segs.length > 0) {
+          speakSegmentAt(currentPage, segs, 0);
+        } else {
+          ttsPendingPageStartRef.current = true;
+        }
+      }
+    } else {
+      ttsPausedRef.current = true;
+      ttsSessionTokenRef.current += 1;
+      expectedAndroidUttIdRef.current = null;
+      if (isAndroidNative && typeof nativeAndroidBridge?.stopSpeaking === 'function') {
+        try {
+          nativeAndroidBridge.stopSpeaking();
+        } catch {}
+      }
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        try {
+          window.speechSynthesis.cancel();
+        } catch {}
+      }
+      setIsTtsPaused(true);
+    }
+  };
+
+  const handleStepTtsSegment = (delta: -1 | 1) => {
+    if (!isReadingAloud) return;
+    const segs =
+      currentSegmentsRef.current.length > 0 ? currentSegmentsRef.current : extractCurrentPageSegments();
+    if (segs.length === 0) return;
+    const targetIdx = activeSegmentIdxRef.current + delta;
+    if (targetIdx < 0) {
+      if (currentPage > 1) {
+        changePage(-1);
+      } else {
+        activeSegmentIdxRef.current = 0;
+        if (!isTtsPaused) speakSegmentAt(currentPage, segs, 0);
+      }
+      return;
+    }
+    if (targetIdx >= segs.length) {
+      if (currentPage < totalPages) {
+        changePage(1);
+      } else {
+        stopReadAloud();
+      }
+      return;
+    }
+    activeSegmentIdxRef.current = targetIdx;
+    if (isTtsPaused) {
+      const seg = segs[targetIdx];
+      setActiveTtsSegment({
+        page: currentPage,
+        index: targetIdx,
+        start: seg.start,
+        end: seg.end,
+        text: seg.text
+      });
+    } else {
+      speakSegmentAt(currentPage, segs, targetIdx);
+    }
+  };
+
+  const handleSelectTtsVoice = (voiceId: string) => {
+    setSelectedTtsVoiceId(voiceId);
+    selectedVoiceIdRef.current = voiceId;
+    localStorage.setItem('nl_tts_voice', voiceId);
+    const matched = ttsVoices.find((v) => v.id === voiceId);
+    setToastHighlight(
+      matched ? `🗣️ Voz seleccionada: ${matched.name}` : '✨ Voz automática activada'
+    );
+    if (ttsActiveFlagRef.current && !ttsPausedRef.current && currentSegmentsRef.current.length > 0) {
+      speakSegmentAt(currentPageRef.current, currentSegmentsRef.current, activeSegmentIdxRef.current);
+    }
+  };
+
+  const handleChangeTtsRate = (rate: number) => {
+    setTtsRate(rate);
+    ttsRateRef.current = rate;
+    localStorage.setItem('nl_tts_rate', String(rate));
+    setToastHighlight(`🔊 Velocidad de voz ajustada a ${rate}x`);
+    if (ttsActiveFlagRef.current && !ttsPausedRef.current && currentSegmentsRef.current.length > 0) {
+      speakSegmentAt(currentPageRef.current, currentSegmentsRef.current, activeSegmentIdxRef.current);
+    }
+  };
+
+  const handlePreviewTtsVoice = (voiceId: string) => {
+    const sample = 'Hola, así suena mi voz leyendo tus libros en NekoLover Read.';
+    if (ttsActiveFlagRef.current && !ttsPausedRef.current && currentSegmentsRef.current.length > 0) {
+      handleSelectTtsVoice(voiceId);
+      return;
+    }
+    if (
+      isAndroidNative &&
+      typeof nativeAndroidBridge?.isTtsAvailable === 'function' &&
+      nativeAndroidBridge.isTtsAvailable() &&
+      typeof nativeAndroidBridge?.speakSegment === 'function'
+    ) {
       try {
-        window.speechSynthesis.cancel();
-        const utterance = new SpeechSynthesisUtterance(text.slice(0, 6000));
-        utterance.lang = 'es-ES';
-        utterance.rate = ttsRate;
-        utterance.onend = () => setIsReadingAloud(false);
-        utterance.onerror = () => setIsReadingAloud(false);
-        setIsReadingAloud(true);
-        window.speechSynthesis.speak(utterance);
-        setToastHighlight(`🔊 Leyendo página ${currentPage} en voz alta (${ttsRate}x)`);
+        nativeAndroidBridge.speakSegment(sample, ttsRateRef.current, voiceId || '', 'neko_preview_voice');
         return;
       } catch {}
     }
-
-    setToastHighlight('⚠️ El motor de voz del dispositivo no está disponible.');
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(sample);
+        const voices = window.speechSynthesis.getVoices() || [];
+        const chosen = voiceId
+          ? voices.find((v) => (v.voiceURI || v.name) === voiceId)
+          : voices.find((v) => v.lang?.toLowerCase().startsWith('es'));
+        if (chosen) {
+          u.voice = chosen;
+          u.lang = chosen.lang || 'es-ES';
+        } else {
+          u.lang = 'es-ES';
+        }
+        u.rate = ttsRateRef.current;
+        window.speechSynthesis.speak(u);
+      } catch {}
+    }
   };
 
   // Get selected text for quoting
@@ -2777,7 +3527,10 @@ export const Reader: React.FC<ReaderProps> = ({
                         const { nodes, unmatchedNotes } = renderPageTextContent(
                           pdfPageText,
                           currentPageHighlights,
-                          currentPageNotes
+                          currentPageNotes,
+                          activeTtsSegment && activeTtsSegment.page === currentPage
+                            ? { start: activeTtsSegment.start, end: activeTtsSegment.end }
+                            : null
                         );
                         return (
                           <div className="space-y-2">
@@ -2854,6 +3607,25 @@ export const Reader: React.FC<ReaderProps> = ({
                           height: pdfViewportDim.height > 0 ? `${pdfViewportDim.height}px` : 'auto'
                         }}
                       />
+
+                      {/* Capa de texto activo en lectura por voz sobre el lienzo del PDF */}
+                      {Array.from(activePdfTtsIndices).map((itemIdx, orderIdx) => {
+                        const item = pdfTextItems[itemIdx];
+                        if (!item) return null;
+                        return (
+                          <div
+                            key={`pdf-tts-${itemIdx}`}
+                            data-tts-active={orderIdx === 0 ? 'true' : undefined}
+                            className="absolute rounded bg-amber-300/40 ring-2 ring-[var(--accent-pink)] shadow-[0_0_10px_rgba(255,105,180,0.45)] pointer-events-none z-15 transition-all"
+                            style={{
+                              left: `${item.left}px`,
+                              top: `${item.top}px`,
+                              width: `${item.width}px`,
+                              height: `${item.height}px`
+                            }}
+                          />
+                        );
+                      })}
 
                       {/* Capa de subrayados y citas marcadas directamente sobre el lienzo del PDF */}
                       {currentPageHighlights.map((hl) => {
@@ -2966,6 +3738,7 @@ export const Reader: React.FC<ReaderProps> = ({
             {/* 2. EPUB Render Div con Subrayado Directo e Iconos 💬 de Notas */}
             {book.type === 'epub' && (
               <div
+                ref={epubContainerRef}
                 className="prose max-w-none select-text leading-relaxed epub-rendered-content"
                 style={{ fontSize: `${fontSize}px`, lineHeight: lineHeight }}
                 onClick={(e) => {
@@ -2998,7 +3771,10 @@ export const Reader: React.FC<ReaderProps> = ({
                     const { nodes, unmatchedNotes } = renderPageTextContent(
                       book.content[currentPage - 1],
                       currentPageHighlights,
-                      currentPageNotes
+                      currentPageNotes,
+                      activeTtsSegment && activeTtsSegment.page === currentPage
+                        ? { start: activeTtsSegment.start, end: activeTtsSegment.end }
+                        : null
                     );
                     return (
                       <>
@@ -3210,6 +3986,88 @@ export const Reader: React.FC<ReaderProps> = ({
         )}
       </div>
 
+      {/* Compact Floating Voice Narration Bar (Sequential reading + Voice picker + Play/Pause) */}
+      {isReadingAloud && (
+        <div className="bg-black/95 border-t border-[var(--accent-pink)]/40 px-2 sm:px-4 py-1.5 flex items-center justify-between gap-1.5 sm:gap-2 z-30 shrink-0 backdrop-blur-md">
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={() => handleStepTtsSegment(-1)}
+              className="p-1.5 rounded-lg bg-white/5 hover:bg-white/15 text-[var(--text-muted)] hover:text-white transition"
+              title="Frase anterior"
+              aria-label="Frase anterior"
+            >
+              <SkipBack className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={handleToggleTtsPause}
+              className="p-1.5 rounded-lg bg-[var(--accent-pink)] text-black hover:brightness-110 transition shadow"
+              title={isTtsPaused ? 'Reanudar lectura por voz' : 'Pausar lectura por voz'}
+              aria-label={isTtsPaused ? 'Reanudar lectura por voz' : 'Pausar lectura por voz'}
+            >
+              {isTtsPaused ? <Play className="w-3.5 h-3.5 fill-current" /> : <Pause className="w-3.5 h-3.5 fill-current" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => handleStepTtsSegment(1)}
+              className="p-1.5 rounded-lg bg-white/5 hover:bg-white/15 text-[var(--text-muted)] hover:text-white transition"
+              title="Frase siguiente"
+              aria-label="Frase siguiente"
+            >
+              <SkipForward className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <div className="flex items-center gap-1.5 flex-1 min-w-0 justify-center">
+            {ttsSegmentTotal > 0 && (
+              <span className="hidden sm:inline text-[10px] font-mono text-[var(--accent-pink)] bg-pink-500/10 border border-pink-500/25 px-1.5 py-0.5 rounded-md shrink-0">
+                {(activeTtsSegment?.index ?? 0) + 1}/{ttsSegmentTotal}
+              </span>
+            )}
+            <select
+              value={selectedTtsVoiceId}
+              onChange={(e) => handleSelectTtsVoice(e.target.value)}
+              aria-label="Elegir voz del lector"
+              title="Cambiar voz de lectura"
+              className="w-full max-w-[210px] min-w-0 bg-black/80 border border-white/15 rounded-lg px-2 py-1 text-[11px] text-white focus:outline-none focus:border-[var(--accent-pink)] truncate"
+            >
+              <option value="">🗣️ Voz automática</option>
+              {ttsVoices.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.name} ({v.lang || 'auto'})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                const rates = [0.85, 1.0, 1.25, 1.5];
+                const idx = rates.findIndex((r) => Math.abs(r - ttsRate) < 0.05);
+                const nextRate = rates[(idx + 1) % rates.length];
+                handleChangeTtsRate(nextRate);
+              }}
+              className="px-2 py-1 rounded-lg bg-white/5 border border-white/10 text-[10px] font-mono font-bold text-[var(--accent-purple)] hover:border-[var(--accent-pink)] transition"
+              title="Cambiar velocidad de voz"
+            >
+              {ttsRate}x
+            </button>
+            <button
+              type="button"
+              onClick={stopReadAloud}
+              className="p-1.5 rounded-lg bg-red-500/20 border border-red-500/35 text-red-300 hover:bg-red-500 hover:text-white transition"
+              title="Detener lectura por voz"
+              aria-label="Detener lectura por voz"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Bottom Floating Reading Controls Bar (Atrás, Barra de Navegación, Conteo Pequeño y Adelante) */}
       <div className="bg-[var(--card-bg)]/95 backdrop-blur-md border-t border-[var(--border-color)] px-2 sm:px-4 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex items-center justify-between gap-1.5 sm:gap-3 z-30 shrink-0">
         {/* Left: Previous page button (Atrás) */}
@@ -3329,11 +4187,12 @@ export const Reader: React.FC<ReaderProps> = ({
           localStorage.setItem('nl_android_brightness', String(val));
         }}
         ttsRate={ttsRate}
-        onChangeTtsRate={(rate) => {
-          setTtsRate(rate);
-          localStorage.setItem('nl_tts_rate', String(rate));
-          setToastHighlight(`🔊 Velocidad de voz ajustada a ${rate}x`);
-        }}
+        onChangeTtsRate={handleChangeTtsRate}
+        ttsVoices={ttsVoices}
+        selectedTtsVoiceId={selectedTtsVoiceId}
+        onSelectTtsVoice={handleSelectTtsVoice}
+        onPreviewTtsVoice={handlePreviewTtsVoice}
+        onRefreshTtsVoices={refreshTtsVoices}
         zoomLevel={zoomLevel}
         onSetZoomLevel={(z) => setZoomLevel(z)}
         isVip={isVip}

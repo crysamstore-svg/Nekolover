@@ -12,10 +12,20 @@ import {
   Check, 
   Sliders,
   Sparkles,
-  BookOpen
+  BookOpen,
+  Volume2,
+  RefreshCw,
+  Play
 } from 'lucide-react';
 import { ReaderModeId, FontOption } from '../types';
 import { FONT_OPTIONS, READER_MODES } from '../data/defaultBooks';
+
+export interface TtsVoiceOption {
+  id: string;
+  name: string;
+  lang: string;
+  localService: boolean;
+}
 
 interface ReadingSettingsModalProps {
   isOpen: boolean;
@@ -50,6 +60,11 @@ interface ReadingSettingsModalProps {
   onChangeAndroidBrightness?: (val: number) => void;
   ttsRate?: number;
   onChangeTtsRate?: (rate: number) => void;
+  ttsVoices?: TtsVoiceOption[];
+  selectedTtsVoiceId?: string;
+  onSelectTtsVoice?: (voiceId: string) => void;
+  onPreviewTtsVoice?: (voiceId: string) => void;
+  onRefreshTtsVoices?: () => void;
   // Zoom (for PDF page view)
   zoomLevel?: number;
   onSetZoomLevel?: (zoom: number) => void;
@@ -83,6 +98,11 @@ export const ReadingSettingsModal: React.FC<ReadingSettingsModalProps> = ({
   onChangeAndroidBrightness,
   ttsRate = 1.0,
   onChangeTtsRate,
+  ttsVoices = [],
+  selectedTtsVoiceId = '',
+  onSelectTtsVoice,
+  onPreviewTtsVoice,
+  onRefreshTtsVoices,
   zoomLevel = 1.0,
   onSetZoomLevel,
   isVip,
@@ -407,29 +427,88 @@ export const ReadingSettingsModal: React.FC<ReadingSettingsModalProps> = ({
             </button>
           </div>
 
-          {/* 7. VELOCIDAD DE LECTURA EN VOZ ALTA */}
-          {onChangeTtsRate && (
-            <div className="bg-black/40 border border-[var(--border-color)] p-3 rounded-2xl flex items-center justify-between gap-2">
-              <div>
-                <h5 className="text-xs font-bold text-white">Velocidad de Voz (Audio Offline)</h5>
-                <p className="text-[10px] text-[var(--text-muted)]">Ritmo al narrar la página en voz alta</p>
-              </div>
-              <div className="flex items-center gap-1">
-                {[0.85, 1.0, 1.25, 1.5].map((r) => (
-                  <button
-                    key={r}
-                    type="button"
-                    onClick={() => onChangeTtsRate(r)}
-                    className={`px-2 py-1 rounded-lg text-[10px] font-bold transition ${
-                      Math.abs(ttsRate - r) < 0.05
-                        ? 'bg-[var(--accent-pink)] text-black shadow'
-                        : 'bg-black/60 border border-white/10 text-[var(--text-muted)] hover:text-white'
-                    }`}
-                  >
-                    {r}x
-                  </button>
-                ))}
-              </div>
+          {/* 7. LECTURA EN VOZ ALTA (Velocidad + Selector de Voz) */}
+          {(onChangeTtsRate || onSelectTtsVoice) && (
+            <div className="bg-black/40 border border-[var(--border-color)] p-3 rounded-2xl space-y-3">
+              {onChangeTtsRate && (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h5 className="text-xs font-bold text-white flex items-center gap-1.5">
+                      <Volume2 className="w-3.5 h-3.5 text-[var(--accent-purple)]" />
+                      <span>Lectura en Voz Alta</span>
+                    </h5>
+                    <p className="text-[10px] text-[var(--text-muted)]">
+                      Continúa de página en página marcando el texto leído
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    {[0.85, 1.0, 1.25, 1.5].map((r) => (
+                      <button
+                        key={r}
+                        type="button"
+                        onClick={() => onChangeTtsRate(r)}
+                        className={`px-2 py-1 rounded-lg text-[10px] font-bold transition ${
+                          Math.abs(ttsRate - r) < 0.05
+                            ? 'bg-[var(--accent-pink)] text-black shadow'
+                            : 'bg-black/60 border border-white/10 text-[var(--text-muted)] hover:text-white'
+                        }`}
+                      >
+                        {r}x
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {onSelectTtsVoice && (
+                <div className="pt-2 border-t border-white/5 space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold text-white">
+                      Elegir Voz del Narrador
+                    </span>
+                    <span className="text-[10px] text-[var(--text-muted)]">
+                      {ttsVoices.length > 0 ? `${ttsVoices.length} disponibles` : 'Voz del sistema'}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <select
+                      value={selectedTtsVoiceId}
+                      onChange={(e) => onSelectTtsVoice(e.target.value)}
+                      aria-label="Seleccionar voz del lector"
+                      className="flex-1 min-w-0 bg-black/70 border border-white/15 rounded-xl px-2.5 py-2 text-xs text-white focus:outline-none focus:border-[var(--accent-pink)] truncate"
+                    >
+                      <option value="">✨ Voz automática (Español / Dispositivo)</option>
+                      {ttsVoices.map((v) => (
+                        <option key={v.id} value={v.id}>
+                          {v.name} ({v.lang || 'auto'}){v.localService ? ' · Offline' : ''}
+                        </option>
+                      ))}
+                    </select>
+                    {onRefreshTtsVoices && (
+                      <button
+                        type="button"
+                        onClick={onRefreshTtsVoices}
+                        className="p-2 rounded-xl bg-black/60 border border-white/10 text-[var(--text-muted)] hover:text-white hover:border-[var(--accent-pink)] transition shrink-0"
+                        title="Actualizar lista de voces"
+                        aria-label="Actualizar lista de voces"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                    {onPreviewTtsVoice && (
+                      <button
+                        type="button"
+                        onClick={() => onPreviewTtsVoice(selectedTtsVoiceId)}
+                        className="px-2.5 py-2 rounded-xl bg-[var(--accent-purple)]/25 border border-[var(--accent-purple)]/60 text-white hover:bg-[var(--accent-purple)] hover:text-black text-[11px] font-bold flex items-center gap-1 transition shrink-0"
+                        title="Escuchar muestra de la voz seleccionada"
+                      >
+                        <Play className="w-3 h-3 fill-current" />
+                        <span>Probar</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 

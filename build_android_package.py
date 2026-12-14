@@ -176,6 +176,7 @@ import android.provider.OpenableColumns;
 import android.provider.Settings;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
+import android.speech.tts.Voice;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
@@ -226,6 +227,7 @@ public class MainActivity extends AppCompatActivity {
     private TextToSpeech textToSpeech;
     private volatile boolean ttsReady = false;
     private volatile boolean ttsSpeaking = false;
+    private volatile String activeTtsVoiceName = "";
 
     // Native reading hardware controls
     private volatile boolean volumePageTurnEnabled = false;
@@ -443,14 +445,19 @@ public class MainActivity extends AppCompatActivity {
                         @Override
                         public void onStart(String utteranceId) {
                             ttsSpeaking = true;
-                            dispatchJsEvent("neko-android-tts-state", "{\"speaking\":true}");
+                            String qId = JSONObject.quote(utteranceId != null ? utteranceId : "");
+                            dispatchJsEvent("neko-android-tts-state", "{\"speaking\":true,\"utteranceId\":" + qId + "}");
                         }
 
                         @Override
                         public void onDone(String utteranceId) {
-                            if ("neko_tts_final".equals(utteranceId)) {
+                            String safeId = utteranceId != null ? utteranceId : "";
+                            if ("neko_tts_final".equals(safeId) || safeId.startsWith("neko_seg_")) {
                                 ttsSpeaking = false;
-                                dispatchJsEvent("neko-android-tts-state", "{\"speaking\":false,\"completed\":true}");
+                                dispatchJsEvent(
+                                    "neko-android-tts-state",
+                                    "{\"speaking\":false,\"completed\":true,\"utteranceId\":" + JSONObject.quote(safeId) + "}"
+                                );
                             }
                         }
 
@@ -458,13 +465,15 @@ public class MainActivity extends AppCompatActivity {
                         @SuppressWarnings("deprecation")
                         public void onError(String utteranceId) {
                             ttsSpeaking = false;
-                            dispatchJsEvent("neko-android-tts-state", "{\"speaking\":false,\"error\":true}");
+                            String qId = JSONObject.quote(utteranceId != null ? utteranceId : "");
+                            dispatchJsEvent("neko-android-tts-state", "{\"speaking\":false,\"error\":true,\"utteranceId\":" + qId + "}");
                         }
 
                         @Override
                         public void onError(String utteranceId, int errorCode) {
                             ttsSpeaking = false;
-                            dispatchJsEvent("neko-android-tts-state", "{\"speaking\":false,\"error\":true}");
+                            String qId = JSONObject.quote(utteranceId != null ? utteranceId : "");
+                            dispatchJsEvent("neko-android-tts-state", "{\"speaking\":false,\"error\":true,\"utteranceId\":" + qId + "}");
                         }
                     });
                     ttsReady = true;
@@ -932,6 +941,98 @@ public class MainActivity extends AppCompatActivity {
         public boolean isSpeaking() {
             if (!isTrustedAppWebViewUrl()) return false;
             return ttsSpeaking;
+        }
+
+        @JavascriptInterface
+        public String getTtsVoices() {
+            if (!isTrustedAppWebViewUrl() || !ttsReady || textToSpeech == null) return "[]";
+            JSONArray list = new JSONArray();
+            try {
+                Set<Voice> voices = textToSpeech.getVoices();
+                if (voices != null) {
+                    for (Voice v : voices) {
+                        if (v == null) continue;
+                        Set<String> features = v.getFeatures();
+                        if (features != null && features.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)) {
+                            continue;
+                        }
+                        Locale loc = v.getLocale();
+                        String lang = loc != null ? loc.toLanguageTag() : "";
+                        String disp = loc != null ? loc.getDisplayName(new Locale("es", "ES")) : "";
+                        String rawName = v.getName() != null ? v.getName() : "";
+                        String shortId = rawName.contains("#") ? rawName.substring(rawName.indexOf('#') + 1) : rawName;
+                        String label = (disp != null && !disp.isEmpty())
+                            ? (disp + (shortId.isEmpty() ? "" : " · " + shortId))
+                            : rawName;
+                        JSONObject item = new JSONObject();
+                        item.put("id", rawName);
+                        item.put("name", label);
+                        item.put("lang", lang);
+                        item.put("localService", !v.isNetworkConnectionRequired());
+                        list.put(item);
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+            return list.toString();
+        }
+
+        private void applyTtsVoice(String voiceName) {
+            if (textToSpeech == null) return;
+            String requested = voiceName != null ? voiceName.trim() : "";
+            if (requested.equals(activeTtsVoiceName)) return;
+            try {
+                if (requested.isEmpty()) {
+                    Locale esLocale = new Locale("es", "ES");
+                    int langResult = textToSpeech.isLanguageAvailable(esLocale);
+                    if (langResult == TextToSpeech.LANG_AVAILABLE
+                        || langResult == TextToSpeech.LANG_COUNTRY_AVAILABLE
+                        || langResult == TextToSpeech.LANG_COUNTRY_VAR_AVAILABLE) {
+                        textToSpeech.setLanguage(esLocale);
+                    } else {
+                        textToSpeech.setLanguage(Locale.getDefault());
+                    }
+                    activeTtsVoiceName = "";
+                    return;
+                }
+                Set<Voice> voices = textToSpeech.getVoices();
+                if (voices != null) {
+                    for (Voice v : voices) {
+                        if (v != null && requested.equals(v.getName())) {
+                            textToSpeech.setVoice(v);
+                            activeTtsVoiceName = requested;
+                            return;
+                        }
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+        }
+
+        @JavascriptInterface
+        public boolean speakSegment(String text, float rate, String voiceName, String utteranceId) {
+            if (!isTrustedAppWebViewUrl() || !ttsReady || textToSpeech == null) return false;
+            String clean = text != null ? text.replaceAll("\\s+", " ").trim() : "";
+            if (clean.isEmpty()) return false;
+
+            float safeRate = Math.max(0.5f, Math.min(2.0f, Float.isFinite(rate) ? rate : 1.0f));
+            String safeUttId = (utteranceId != null && !utteranceId.trim().isEmpty())
+                ? utteranceId.trim()
+                : "neko_seg_default";
+            try {
+                applyTtsVoice(voiceName);
+                textToSpeech.setSpeechRate(safeRate);
+                int res = textToSpeech.speak(clean, TextToSpeech.QUEUE_FLUSH, null, safeUttId);
+                if (res == TextToSpeech.SUCCESS) {
+                    ttsSpeaking = true;
+                    return true;
+                }
+                ttsSpeaking = false;
+                return false;
+            } catch (Exception e) {
+                ttsSpeaking = false;
+                return false;
+            }
         }
 
         @JavascriptInterface
