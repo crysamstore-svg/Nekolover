@@ -16,7 +16,8 @@ import {
   KeyRound,
   RotateCcw,
   CheckCircle2,
-  Clock
+  Clock,
+  NotebookPen
 } from 'lucide-react';
 import { vipManager, VipSubscriptionData } from '../utils/vipManager';
 import {
@@ -342,6 +343,16 @@ export const VipClubPage: React.FC<VipClubPageProps> = ({
                 </div>
                 <p className="text-[11px] text-white/70">
                   Guarda todas tus citas y reflexiones literarias sin el tope de 3 notas.
+                </p>
+              </div>
+
+              <div className="p-3 rounded-2xl bg-black/40 border border-pink-500/20 space-y-1 sm:col-span-2">
+                <div className="flex items-center gap-2 text-pink-300 font-bold">
+                  <NotebookPen className="w-4 h-4" />
+                  <span>Diario de Lectura VIP (Journal)</span>
+                </div>
+                <p className="text-[11px] text-white/70">
+                  Lleva tu diario por categorías personalizadas con registro manual, portadas y lomos a color. (Gratis: bloqueado).
                 </p>
               </div>
             </div>

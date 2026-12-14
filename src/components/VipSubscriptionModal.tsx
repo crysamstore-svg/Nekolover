@@ -15,7 +15,8 @@ import {
   ExternalLink,
   Lock,
   FileText,
-  KeyRound
+  KeyRound,
+  NotebookPen
 } from 'lucide-react';
 import { vipManager, VipSubscriptionData } from '../utils/vipManager';
 import {
@@ -33,7 +34,7 @@ interface VipSubscriptionModalProps {
   onClose: () => void;
   onSubscribed?: () => void;
   onOpenLegalModal?: (tab: LegalTab) => void;
-  featureReason?: 'music' | 'fonts' | 'shelf_bg' | 'stickers' | 'highlights' | 'notes' | 'shelf_decor' | null;
+  featureReason?: 'music' | 'fonts' | 'shelf_bg' | 'stickers' | 'highlights' | 'notes' | 'shelf_decor' | 'journal' | null;
 }
 
 export const VipSubscriptionModal: React.FC<VipSubscriptionModalProps> = ({
@@ -217,6 +218,11 @@ export const VipSubscriptionModal: React.FC<VipSubscriptionModalProps> = ({
       title: 'Decoraciones & Sujetalibros Exclusivos VIP',
       desc: 'Desbloquea todas las figuritas exclusivas de Fantasía (Castillo, Dragones, Hadas y Espadas), Kawaii (Conejitos Enamorados y Jarrón de Rosas) y Dark Romance (Encapuchado, Viuda Negra y Daga Táctica).',
       icon: '👑'
+    },
+    journal: {
+      title: 'Diario de Lectura (Journal) Exclusivo VIP',
+      desc: 'Organiza tu Reading Journal por categorías personalizadas (Mafia, Dark Romance...), portadas, lomos a color y registro manual con tu suscripción VIP ($2/mes).',
+      icon: '📓'
     }
   };
 
@@ -512,6 +518,23 @@ export const VipSubscriptionModal: React.FC<VipSubscriptionModalProps> = ({
                   <div className="text-right">
                     <span className="text-[10px] text-[var(--text-muted)] block">Gratis: Básicas</span>
                     <span className="text-[11px] text-amber-300 font-bold">VIP: Colección completa 👑</span>
+                  </div>
+                </div>
+
+                {/* 8. Diario de Lectura (Journal VIP) */}
+                <div className="flex items-center justify-between p-2.5 rounded-xl bg-black/40 border border-amber-400/20">
+                  <div className="flex items-center gap-2.5">
+                    <div className="p-1.5 rounded-lg bg-pink-500/20 text-pink-300">
+                      <NotebookPen className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <span className="font-bold text-white block">Diario de Lectura (Journal)</span>
+                      <span className="text-[10px] text-[var(--text-muted)]">Categorías, registro manual, portadas y lomos a color</span>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <span className="text-[10px] text-red-400 line-through block">Gratis: Bloqueado</span>
+                    <span className="text-[11px] text-amber-300 font-bold">VIP: Ilimitado 👑</span>
                   </div>
                 </div>
               </div>

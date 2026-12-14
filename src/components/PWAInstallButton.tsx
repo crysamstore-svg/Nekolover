@@ -15,11 +15,12 @@ export const PWAInstallButton: React.FC = () => {
       <button
         type="button"
         onClick={() => void install()}
-        className="min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-cute font-bold bg-gradient-to-r from-[var(--accent-pink)] to-[var(--accent-purple)] text-black shadow-md hover:opacity-95 active:scale-95 transition flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+        className="min-h-[36px] px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-cute font-bold bg-gradient-to-r from-[var(--accent-pink)] to-[var(--accent-purple)] text-black shadow-md hover:opacity-95 active:scale-95 transition flex items-center gap-1.5 whitespace-nowrap cursor-pointer shrink-0"
         title="Instalar NekoLover Read como aplicación"
       >
-        <Download className="w-3.5 h-3.5" />
-        <span>Instalar App</span>
+        <Download className="w-3.5 h-3.5 shrink-0" />
+        <span className="hidden sm:inline">Instalar App</span>
+        <span className="sm:hidden">Instalar</span>
       </button>
     );
   }

@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react';
-import { Trash2, FolderSync, Loader2, UploadCloud, X } from 'lucide-react';
-import { Book, Quote, PageSticker, Bookmark, BookmarkStyleId, SavedBookmarkDesign, ThemeId, ReadingStatsData, TextHighlight, ReaderModeId, ShelfStyle, ShelfViewMode, ShelfBackgroundConfig, ShelfDecorConfig, ShelfDecorTheme, BookCollection, PageNote } from './types';
+import { Trash2, FolderSync, Loader2, UploadCloud, X, Crown } from 'lucide-react';
+import { Book, Quote, PageSticker, Bookmark, BookmarkStyleId, SavedBookmarkDesign, ThemeId, ReadingStatsData, TextHighlight, ReaderModeId, ShelfStyle, ShelfViewMode, ShelfBackgroundConfig, ShelfDecorConfig, ShelfDecorTheme, BookCollection, PageNote, FolderOrganizeMode, JournalEntry, JournalMoodId, JournalCategory, JournalCategoryMotif } from './types';
 import { 
   DEFAULT_BOOKS, 
   DEFAULT_QUOTES, 
   DEFAULT_STICKERS 
 } from './data/defaultBooks';
+import { DEFAULT_JOURNAL_CATEGORIES, mergeJournalCategories } from './data/journalCategories';
 import { Header } from './components/Header';
 import { Bookshelf } from './components/Bookshelf';
 import { SnowfallOverlay } from './components/ChristmasDecorations';
@@ -25,6 +26,7 @@ import {
   deleteFileFromDB,
   saveBooksToDB,
   getBooksFromDB,
+  getFileFromDB,
   saveLinkedFolderHandle,
   getLinkedFolderHandle,
   clearLinkedFolderHandle,
@@ -39,8 +41,14 @@ import {
   autoEnrichBookFromNetwork,
   compressCoverImage,
   extractMetadataFromBookFile,
-  extractTxtDescription
+  extractTxtDescription,
+  isGenericAuthor
 } from './utils/bookMetadata';
+import {
+  extractFolderHierarchy,
+  inferSeriesFromTitleOrFilename,
+  organizeBooksByMode
+} from './utils/bookOrganizer';
 import { OfflineIndicator } from './components/PWAInstallButton';
 import { safeJsonParse, sanitizeEpubHtml, sanitizeFontFamily, sanitizeImageUrl } from './utils/sanitizeHtml';
 
@@ -53,6 +61,7 @@ const VipClubPage = lazy(() => import('./components/VipClubPage').then((m) => ({
 const SettingsView = lazy(() => import('./components/SettingsView').then((m) => ({ default: m.SettingsView })));
 const LegalModal = lazy(() => import('./components/LegalModal').then((m) => ({ default: m.LegalModal })));
 const BookDetailModal = lazy(() => import('./components/BookDetailModal').then((m) => ({ default: m.BookDetailModal })));
+const JournalView = lazy(() => import('./components/JournalView').then((m) => ({ default: m.JournalView })));
 
 const MAX_BOOK_FILE_BYTES = 100 * 1024 * 1024; // 100 MB (PDF/EPUB)
 const MAX_TEXT_FILE_BYTES = 20 * 1024 * 1024;  // 20 MB (TXT/MD)
@@ -120,6 +129,21 @@ export default function App() {
   const [pageNotes, setPageNotes] = useState<Record<string, PageNote[]>>(() => {
     const saved = localStorage.getItem('nl_page_notes');
     return safeJsonParse<Record<string, PageNote[]>>(saved, {}, isPlainRecord);
+  });
+
+  const [journalEntries, setJournalEntries] = useState<JournalEntry[]>(() => {
+    const saved = localStorage.getItem('nl_journal_entries');
+    return safeJsonParse<JournalEntry[]>(saved, [], (v): v is JournalEntry[] => Array.isArray(v));
+  });
+
+  const [journalCategories, setJournalCategories] = useState<JournalCategory[]>(() => {
+    const saved = localStorage.getItem('nl_journal_categories');
+    const parsed = safeJsonParse<JournalCategory[]>(
+      saved,
+      DEFAULT_JOURNAL_CATEGORIES,
+      (v): v is JournalCategory[] => Array.isArray(v)
+    );
+    return mergeJournalCategories(parsed);
   });
 
   const [currentTheme, setCurrentTheme] = useState<ThemeId>(() => {
@@ -370,7 +394,7 @@ export default function App() {
   };
 
   // Navigation & Active Reading
-  const [currentView, setCurrentView] = useState<'library' | 'quotes' | 'bookmarks' | 'stats' | 'reader' | 'settings' | 'vip'>(() => {
+  const [currentView, setCurrentView] = useState<'library' | 'quotes' | 'journal' | 'bookmarks' | 'stats' | 'reader' | 'settings' | 'vip'>(() => {
     try {
       const params = new URLSearchParams(window.location.search);
       const viewParam = params.get('view');
@@ -383,6 +407,7 @@ export default function App() {
   });
   const [activeBook, setActiveBook] = useState<Book | null>(null);
   const [previewBookId, setPreviewBookId] = useState<string | null>(null);
+  const [journalInitialBookId, setJournalInitialBookId] = useState<string | null>(null);
 
   // Modals & Notifications
   const [isThemeModalOpen, setIsThemeModalOpen] = useState(false);
@@ -395,10 +420,15 @@ export default function App() {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [bookToDelete, setBookToDelete] = useState<Book | null>(null);
 
+  // Hidden library filters drawer & Auto-Organize modal trigger
+  const [isLibraryFiltersOpen, setIsLibraryFiltersOpen] = useState(false);
+  const [hasActiveLibraryFilters, setHasActiveLibraryFilters] = useState(false);
+  const [openAutoOrganizeTick, setOpenAutoOrganizeTick] = useState(0);
+
   // VIP Subscription ($2 USD/month) State
   const [isVip, setIsVip] = useState<boolean>(() => vipManager.isVip());
   const [isVipModalOpen, setIsVipModalOpen] = useState<boolean>(false);
-  const [vipFeatureReason, setVipFeatureReason] = useState<'music' | 'fonts' | 'shelf_bg' | 'stickers' | 'highlights' | 'notes' | 'shelf_decor' | null>(null);
+  const [vipFeatureReason, setVipFeatureReason] = useState<'music' | 'fonts' | 'shelf_bg' | 'stickers' | 'highlights' | 'notes' | 'shelf_decor' | 'journal' | null>(null);
 
   // Legal Modal State (Términos, Privacidad, Cookies, Reembolso, Auditoría)
   const [isLegalModalOpen, setIsLegalModalOpen] = useState<boolean>(() => {
@@ -442,7 +472,7 @@ export default function App() {
     setIsLegalModalOpen(true);
   };
 
-  const openVipModal = (reason?: 'music' | 'fonts' | 'shelf_bg' | 'stickers' | 'highlights' | 'notes' | 'shelf_decor') => {
+  const openVipModal = (reason?: 'music' | 'fonts' | 'shelf_bg' | 'stickers' | 'highlights' | 'notes' | 'shelf_decor' | 'journal') => {
     setVipFeatureReason(reason || null);
     setIsVipModalOpen(true);
   };
@@ -560,6 +590,20 @@ export default function App() {
     } catch {}
   }, [pageNotes]);
 
+  // Sync reading journal entries
+  useEffect(() => {
+    try {
+      localStorage.setItem('nl_journal_entries', JSON.stringify(journalEntries));
+    } catch {}
+  }, [journalEntries]);
+
+  // Sync reading journal categories
+  useEffect(() => {
+    try {
+      localStorage.setItem('nl_journal_categories', JSON.stringify(journalCategories));
+    } catch {}
+  }, [journalCategories]);
+
   const isDbInitializedRef = useRef(false);
 
   // Load books from IndexedDB on startup (Supports 2000+ books without localStorage 5MB limit)
@@ -639,6 +683,24 @@ export default function App() {
     const saved = localStorage.getItem('nl_auto_sync_folder');
     return saved === null ? true : saved === 'true';
   });
+  const [folderOrganizeMode, setFolderOrganizeMode] = useState<FolderOrganizeMode>(() => {
+    const saved = localStorage.getItem('nl_folder_organize_mode');
+    return saved === 'author' || saved === 'series' || saved === 'both' || saved === 'none'
+      ? saved
+      : 'series';
+  });
+  const latestCollectionsRef = useRef<BookCollection[]>(collections);
+  latestCollectionsRef.current = collections;
+  const latestFolderOrganizeModeRef = useRef<FolderOrganizeMode>(folderOrganizeMode);
+  latestFolderOrganizeModeRef.current = folderOrganizeMode;
+
+  const handleSetFolderOrganizeMode = useCallback((mode: FolderOrganizeMode) => {
+    setFolderOrganizeMode(mode);
+    latestFolderOrganizeModeRef.current = mode;
+    try {
+      localStorage.setItem('nl_folder_organize_mode', mode);
+    } catch {}
+  }, []);
   const [isLinkedFolderModalOpen, setIsLinkedFolderModalOpen] = useState(false);
 
   // Native Android APK Storage Auto-Sync Bridge (when packaged as Android app)
@@ -666,10 +728,23 @@ export default function App() {
   // Batch process files into bookshelf (Capacity up to 2000 books)
   const processBatchBooks = async (
     fileList: File[],
-    options: { autoOpenFirst?: boolean } = {}
+    options: {
+      autoOpenFirst?: boolean;
+      folderPathMap?: WeakMap<File, string>;
+      organizeMode?: FolderOrganizeMode;
+    } = {}
   ) => {
-    const { autoOpenFirst = false } = options;
+    const {
+      autoOpenFirst = false,
+      folderPathMap,
+      organizeMode = latestFolderOrganizeModeRef.current
+    } = options;
     setFolderFallbackPrompt(null);
+
+    const resolveFileFolderPath = (file: File): string | undefined => {
+      const raw = folderPathMap?.get(file) || ((file as any).webkitRelativePath as string) || '';
+      return extractFolderHierarchy(raw, file.name).folderPath;
+    };
 
     const validFiles = fileList.filter((f) => {
       const lower = f.name.toLowerCase();
@@ -709,6 +784,8 @@ export default function App() {
     });
     const existingKeys = new Set(existingBookByKey.keys());
     const filesToImport: File[] = [];
+    const matchedExistingIds = new Set<string>();
+    const existingFolderUpdates = new Map<string, string>();
     let skippedDuplicates = 0;
 
     for (const f of validFiles) {
@@ -716,10 +793,47 @@ export default function App() {
       const key = `${f.name.toLowerCase()}|${sizeStr}`;
       if (existingKeys.has(key)) {
         skippedDuplicates += 1;
+        const existingBook = existingBookByKey.get(key);
+        if (existingBook) {
+          matchedExistingIds.add(existingBook.id);
+          const detectedFolder = resolveFileFolderPath(f);
+          if (detectedFolder && detectedFolder !== existingBook.folderPath) {
+            existingFolderUpdates.set(existingBook.id, detectedFolder);
+          }
+        }
         continue;
       }
       existingKeys.add(key);
       filesToImport.push(f);
+    }
+
+    // Backfill folderPath & auto-organize existing books if re-scanning a folder
+    let organizedExistingCount = 0;
+    let createdExistingCols = 0;
+    if (existingFolderUpdates.size > 0 || (filesToImport.length === 0 && matchedExistingIds.size > 0 && organizeMode !== 'none')) {
+      let workingExisting = currentBooksSnapshot.map((b) => {
+        const nextFolder = existingFolderUpdates.get(b.id);
+        return nextFolder ? { ...b, folderPath: nextFolder } : b;
+      });
+      if (organizeMode !== 'none' && matchedExistingIds.size > 0) {
+        const orgExisting = organizeBooksByMode({
+          books: workingExisting,
+          existingCollections: latestCollectionsRef.current,
+          mode: organizeMode,
+          targetBookIds: matchedExistingIds
+        });
+        workingExisting = orgExisting.updatedBooks;
+        organizedExistingCount = orgExisting.assignedBooksCount;
+        createdExistingCols = orgExisting.createdCollectionsCount;
+        if (orgExisting.createdCollectionsCount > 0) {
+          latestCollectionsRef.current = orgExisting.updatedCollections;
+          setCollections(orgExisting.updatedCollections);
+        }
+      }
+      if (existingFolderUpdates.size > 0 || organizedExistingCount > 0 || createdExistingCols > 0) {
+        setBooks(workingExisting);
+        void saveBooksToDB(workingExisting);
+      }
     }
 
     if (filesToImport.length === 0) {
@@ -736,7 +850,15 @@ export default function App() {
           return;
         }
       }
-      showToast(`📚 Esos ${skippedDuplicates} libro(s) ya estaban en tu estantería.`);
+      if (organizedExistingCount > 0 || createdExistingCols > 0) {
+        showToast(
+          `📁 Carpeta escaneada: ${organizedExistingCount} libro(s) organizados en ${
+            createdExistingCols > 0 ? `${createdExistingCols} nueva(s) estantería(s)` : 'tus estanterías'
+          }.`
+        );
+      } else {
+        showToast(`📚 Esos ${skippedDuplicates} libro(s) ya estaban en tu estantería.`);
+      }
       return;
     }
 
@@ -787,6 +909,7 @@ export default function App() {
         const fileNameLower = file.name.toLowerCase();
         const fileMime = (file.type || '').toLowerCase();
         const fileSizeStr = formatBookFileSize(file.size);
+        const fileFolderPath = resolveFileFolderPath(file);
         const isTextFile =
           fileNameLower.endsWith('.txt') ||
           fileNameLower.endsWith('.md') ||
@@ -817,6 +940,8 @@ export default function App() {
           let detectedPublisher: string | undefined;
           let detectedYear: string | undefined;
           let detectedLang: string | undefined;
+          let detectedSeries: string | undefined;
+          let detectedSeriesIndex: number | undefined;
           let estimatedPages = 1;
 
           let savedOk = false;
@@ -833,6 +958,8 @@ export default function App() {
               if (parsed.publisher) detectedPublisher = parsed.publisher;
               if (parsed.publishedYear) detectedYear = parsed.publishedYear;
               if (parsed.language) detectedLang = parsed.language;
+              if (parsed.series) detectedSeries = parsed.series;
+              if (parsed.seriesIndex !== undefined) detectedSeriesIndex = parsed.seriesIndex;
               if (parsed.spineCount) estimatedPages = Math.max(1, parsed.spineCount);
               if (parsed.coverImage) {
                 const compressed = await compressCoverImage(parsed.coverImage, 320);
@@ -855,6 +982,10 @@ export default function App() {
             continue;
           }
 
+          const inferredSeries = !detectedSeries
+            ? inferSeriesFromTitleOrFilename(detectedTitle, file.name)
+            : undefined;
+
           newBooksToAdd.push({
             id: bookId,
             title: detectedTitle,
@@ -870,8 +1001,11 @@ export default function App() {
             publisher: detectedPublisher,
             publishedYear: detectedYear,
             language: detectedLang,
+            series: detectedSeries || (inferredSeries?.explicitMarker ? inferredSeries.series : undefined),
+            seriesIndex: detectedSeriesIndex ?? inferredSeries?.seriesIndex,
+            folderPath: fileFolderPath,
             metadataSource:
-              detectedCover || detectedDescription || detectedGenres ? 'epub' : undefined,
+              detectedCover || detectedDescription || detectedGenres || detectedSeries ? 'epub' : undefined,
             fileName: file.name,
             fileSize: fileSizeStr,
             currentPage: 1,
@@ -890,6 +1024,7 @@ export default function App() {
             }
 
             const txtDesc = extractTxtDescription(pageChunks);
+            const inferredSeries = inferSeriesFromTitleOrFilename(rawTitle, file.name);
 
             newBooksToAdd.push({
               id: bookId,
@@ -902,6 +1037,9 @@ export default function App() {
               coverGradient: gradient,
               content: pageChunks.length > 0 ? pageChunks : ['Documento sin texto legible.'],
               description: txtDesc,
+              series: inferredSeries.explicitMarker ? inferredSeries.series : undefined,
+              seriesIndex: inferredSeries.seriesIndex,
+              folderPath: fileFolderPath,
               metadataSource: txtDesc ? 'text' : undefined,
               fileName: file.name,
               fileSize: fileSizeStr,
@@ -934,6 +1072,8 @@ export default function App() {
             continue;
           }
 
+          const inferredSeries = inferSeriesFromTitleOrFilename(rawTitle, file.name);
+
           newBooksToAdd.push({
             id: bookId,
             title: rawTitle,
@@ -943,6 +1083,9 @@ export default function App() {
             emoji: smartEmoji,
             type: 'pdf',
             coverGradient: gradient,
+            series: inferredSeries.explicitMarker ? inferredSeries.series : undefined,
+            seriesIndex: inferredSeries.seriesIndex,
+            folderPath: fileFolderPath,
             fileName: file.name,
             fileSize: fileSizeStr,
             currentPage: 1,
@@ -967,24 +1110,55 @@ export default function App() {
       setSyncState({ isSyncing: false, phase: 'scanning', current: 0, total: 0, currentFile: '' });
     }
 
+    // Auto-organize newly imported books by Author / Series / Folder
+    let organizedCount = organizedExistingCount;
+    let createdColsCount = createdExistingCols;
+    if (committedBooks.length > 0 && organizeMode !== 'none') {
+      const organizedRes = organizeBooksByMode({
+        books: committedBooks,
+        existingCollections: latestCollectionsRef.current,
+        mode: organizeMode
+      });
+      if (organizedRes.changed) {
+        if (organizedRes.createdCollectionsCount > 0) {
+          latestCollectionsRef.current = organizedRes.updatedCollections;
+          setCollections(organizedRes.updatedCollections);
+        }
+        const organizedById = new Map(organizedRes.updatedBooks.map((b) => [b.id, b]));
+        for (let idx = 0; idx < committedBooks.length; idx++) {
+          const updatedItem = organizedById.get(committedBooks[idx].id);
+          if (updatedItem) committedBooks[idx] = updatedItem;
+        }
+        setBooks((prev) => prev.map((b) => organizedById.get(b.id) || b));
+        organizedCount += organizedRes.assignedBooksCount;
+        createdColsCount += organizedRes.createdCollectionsCount;
+      }
+    }
+
     const wasCancelled = syncCancelledRef.current;
     const totalAdded = committedBooks.length;
+    const orgSuffix =
+      organizedCount > 0
+        ? ` y organizados en ${
+            createdColsCount > 0 ? `${createdColsCount} estantería(s)` : 'tus estanterías'
+          }`
+        : '';
 
     if (wasCancelled) {
       showToast(
         totalAdded > 0
-          ? `⏹️ Sincronización detenida. Se guardaron ${totalAdded} libro(s) procesados.`
-          : '⏹️ Sincronización cancelada.'
+          ? `⏹️ Escaneo detenido. Se guardaron ${totalAdded} libro(s)${orgSuffix}.`
+          : '⏹️ Escaneo cancelado.'
       );
     } else if (totalAdded === 0 && failedCount > 0) {
       showToast(`⚠️ No se pudieron leer ${failedCount} archivo(s) por permisos o almacenamiento.`);
     } else if (skippedDuplicates > 0 || failedCount > 0) {
-      const parts = [`${totalAdded} libro(s) nuevos añadidos`];
+      const parts = [`${totalAdded} libro(s) nuevos añadidos${orgSuffix}`];
       if (skippedDuplicates > 0) parts.push(`${skippedDuplicates} ya estaban`);
       if (failedCount > 0) parts.push(`${failedCount} con error`);
       showToast(`🐾 ¡Listo! ${parts.join(', ')}.`);
     } else {
-      showToast(`🐾 ¡Sincronización completada! ${totalAdded} libro(s) colocados automáticamente en tu estantería.`);
+      showToast(`🐾 ¡Escaneo completado! ${totalAdded} libro(s) añadidos${orgSuffix}.`);
     }
 
     // Extract cover & synopsis locally first, then enrich missing cover/synopsis from Internet if online
@@ -1008,7 +1182,21 @@ export default function App() {
                 finalBook = webRes.updated;
               }
             }
-            if (extracted || finalBook.coverImage || finalBook.description) {
+            if (organizeMode !== 'none') {
+              const postOrg = organizeBooksByMode({
+                books: [finalBook],
+                existingCollections: latestCollectionsRef.current,
+                mode: organizeMode
+              });
+              if (postOrg.changed) {
+                if (postOrg.createdCollectionsCount > 0) {
+                  latestCollectionsRef.current = postOrg.updatedCollections;
+                  setCollections(postOrg.updatedCollections);
+                }
+                finalBook = postOrg.updatedBooks[0];
+              }
+            }
+            if (extracted || finalBook.coverImage || finalBook.description || finalBook.author !== item.author) {
               setBooks((prev) => prev.map((b) => (b.id === finalBook.id ? { ...b, ...finalBook } : b)));
             }
           } catch {
@@ -1074,6 +1262,7 @@ export default function App() {
     }
 
     const gatheredFiles: File[] = [];
+    const folderPathMap = new WeakMap<File, string>();
     const SKIP_DIRS = new Set([
       'node_modules',
       'android',
@@ -1094,7 +1283,10 @@ export default function App() {
 
     let scannedEntries = 0;
 
-    async function* flushFileHandleBatch(handles: any[]): AsyncGenerator<File> {
+    async function* flushFileHandleBatch(
+      handles: any[],
+      currentRelDir: string
+    ): AsyncGenerator<{ file: File; relDir: string }> {
       if (handles.length === 0 || (!silent && syncCancelledRef.current)) return;
       const settled = await Promise.allSettled(
         handles.map((fileHandle) => fileHandle.getFile() as Promise<File>)
@@ -1102,12 +1294,16 @@ export default function App() {
       for (const res of settled) {
         if (!silent && syncCancelledRef.current) return;
         if (res.status === 'fulfilled' && res.value) {
-          yield res.value;
+          yield { file: res.value, relDir: currentRelDir };
         }
       }
     }
 
-    async function* readDirectoryRecursive(handle: any, depth = 0): AsyncGenerator<File> {
+    async function* readDirectoryRecursive(
+      handle: any,
+      depth = 0,
+      currentRelDir = ''
+    ): AsyncGenerator<{ file: File; relDir: string }> {
       if ((!silent && syncCancelledRef.current) || depth > 12) {
         return;
       }
@@ -1132,7 +1328,7 @@ export default function App() {
               if (pendingFileHandles.length >= FILE_HANDLE_BATCH_SIZE) {
                 const batch = pendingFileHandles;
                 pendingFileHandles = [];
-                yield* flushFileHandleBatch(batch);
+                yield* flushFileHandleBatch(batch, currentRelDir);
                 await yieldToMain();
               }
             }
@@ -1148,7 +1344,7 @@ export default function App() {
       }
 
       if (pendingFileHandles.length > 0 && (silent || !syncCancelledRef.current)) {
-        yield* flushFileHandleBatch(pendingFileHandles);
+        yield* flushFileHandleBatch(pendingFileHandles, currentRelDir);
       }
 
       for (const subDir of childDirectories) {
@@ -1156,7 +1352,8 @@ export default function App() {
           return;
         }
         try {
-          yield* readDirectoryRecursive(subDir, depth + 1);
+          const nextRel = currentRelDir ? `${currentRelDir}/${subDir.name}` : subDir.name;
+          yield* readDirectoryRecursive(subDir, depth + 1, nextRel);
         } catch {
           // Skip unreadable subdirectories without aborting the batch scan
         }
@@ -1164,9 +1361,13 @@ export default function App() {
     }
 
     try {
-      for await (const file of readDirectoryRecursive(dirHandle, 0)) {
+      const rootRel = dirHandle?.name ? String(dirHandle.name) : '';
+      for await (const { file, relDir } of readDirectoryRecursive(dirHandle, 0, rootRel)) {
         if (!silent && syncCancelledRef.current) {
           break;
+        }
+        if (relDir) {
+          folderPathMap.set(file, relDir);
         }
         gatheredFiles.push(file);
 
@@ -1217,7 +1418,7 @@ export default function App() {
         if (!hasNewBooks) return;
       }
 
-      await processBatchBooks(gatheredFiles);
+      await processBatchBooks(gatheredFiles, { folderPathMap });
     } catch (err: any) {
       if (!silent) {
         setSyncState({ isSyncing: false, phase: 'scanning', current: 0, total: 0, currentFile: '' });
@@ -1265,11 +1466,16 @@ export default function App() {
         const rawJson = String(bridge.scanBooks() || '[]');
         const scanned: Array<{ name: string; path: string; size: number; lastModified?: number }> = JSON.parse(rawJson);
 
-        const existingKeys = new Set(
-          latestBooksRef.current
-            .filter((b) => b.fileName)
-            .map((b) => `${b.fileName!.toLowerCase()}|${b.fileSize || ''}`)
-        );
+        const existingByKey = new Map<string, Book>();
+        latestBooksRef.current.forEach((b) => {
+          if (b.fileName) {
+            existingByKey.set(`${b.fileName.toLowerCase()}|${b.fileSize || ''}`, b);
+          }
+        });
+        const existingKeys = new Set(existingByKey.keys());
+
+        const existingFolderUpdates = new Map<string, string>();
+        const matchedExistingIds = new Set<string>();
 
         const pendingItems = scanned
           .filter((item) => {
@@ -1285,25 +1491,72 @@ export default function App() {
             }
             if (item.path.includes('\0') || item.path.length > 2048) return false;
             const key = `${nameLower}|${formatBookFileSize(Number(item.size) || 0)}`;
-            if (existingKeys.has(key)) return false;
+            if (existingKeys.has(key)) {
+              const existingBook = existingByKey.get(key);
+              if (existingBook) {
+                matchedExistingIds.add(existingBook.id);
+                const folderFromAndroidPath = extractFolderHierarchy(item.path, item.name).folderPath;
+                if (folderFromAndroidPath && folderFromAndroidPath !== existingBook.folderPath) {
+                  existingFolderUpdates.set(existingBook.id, folderFromAndroidPath);
+                }
+              }
+              return false;
+            }
             existingKeys.add(key);
             return true;
           })
           .slice(0, remainingSlots);
 
         if (pendingItems.length === 0) {
+          let organizedExistingCount = 0;
+          let createdExistingCols = 0;
+          if (!silent && (existingFolderUpdates.size > 0 || (matchedExistingIds.size > 0 && latestFolderOrganizeModeRef.current !== 'none'))) {
+            let working = latestBooksRef.current.map((b) => {
+              const nextPath = existingFolderUpdates.get(b.id);
+              return nextPath ? { ...b, folderPath: nextPath } : b;
+            });
+            if (latestFolderOrganizeModeRef.current !== 'none' && matchedExistingIds.size > 0) {
+              const orgRes = organizeBooksByMode({
+                books: working,
+                existingCollections: latestCollectionsRef.current,
+                mode: latestFolderOrganizeModeRef.current,
+                targetBookIds: matchedExistingIds
+              });
+              working = orgRes.updatedBooks;
+              organizedExistingCount = orgRes.assignedBooksCount;
+              createdExistingCols = orgRes.createdCollectionsCount;
+              if (orgRes.createdCollectionsCount > 0) {
+                latestCollectionsRef.current = orgRes.updatedCollections;
+                setCollections(orgRes.updatedCollections);
+              }
+            }
+            if (existingFolderUpdates.size > 0 || organizedExistingCount > 0 || createdExistingCols > 0) {
+              setBooks(working);
+              void saveBooksToDB(working);
+            }
+          }
+
           if (!silent) {
             setSyncState({ isSyncing: false, phase: 'scanning', current: 0, total: 0, currentFile: '' });
-            showToast(
-              scanned.length > 0
-                ? `📚 Todos tus ${scanned.length} documentos ya están en la estantería.`
-                : 'No se encontraron documentos (.pdf, .epub, .txt) en el almacenamiento.'
-            );
+            if (organizedExistingCount > 0 || createdExistingCols > 0) {
+              showToast(
+                `📁 Escaneo listo: ${organizedExistingCount} libro(s) organizados en ${
+                  createdExistingCols > 0 ? `${createdExistingCols} nueva(s) estantería(s)` : 'tus estanterías'
+                }.`
+              );
+            } else {
+              showToast(
+                scanned.length > 0
+                  ? `📚 Todos tus ${scanned.length} documentos ya están en la estantería.`
+                  : 'No se encontraron documentos (.pdf, .epub, .txt) en el almacenamiento.'
+              );
+            }
           }
           return;
         }
 
         const filesToImport: File[] = [];
+        const folderPathMap = new WeakMap<File, string>();
         for (let i = 0; i < pendingItems.length; i++) {
           if (!silent && syncCancelledRef.current) break;
           const entry = pendingItems[i];
@@ -1326,19 +1579,21 @@ export default function App() {
               : lower.endsWith('.epub')
                 ? 'application/epub+zip'
                 : 'text/plain';
-            filesToImport.push(
-              new File([blob], entry.name, {
-                type: mime,
-                lastModified: entry.lastModified || Date.now()
-              })
-            );
+            const fObj = new File([blob], entry.name, {
+              type: mime,
+              lastModified: entry.lastModified || Date.now()
+            });
+            if (entry.path) {
+              folderPathMap.set(fObj, entry.path);
+            }
+            filesToImport.push(fObj);
           } catch {
             // Skip unreadable entry and continue syncing remaining books
           }
         }
 
         if (filesToImport.length > 0) {
-          await processBatchBooksRef.current(filesToImport);
+          await processBatchBooksRef.current(filesToImport, { folderPathMap });
         } else if (!silent) {
           setSyncState({ isSyncing: false, phase: 'scanning', current: 0, total: 0, currentFile: '' });
         }
@@ -1609,30 +1864,36 @@ export default function App() {
   };
 
   // Recursively extract files from dropped folders / files (works even inside iframes!)
-  const extractFilesFromDataTransfer = async (dataTransfer: DataTransfer): Promise<File[]> => {
+  const extractFilesFromDataTransfer = async (
+    dataTransfer: DataTransfer
+  ): Promise<{ files: File[]; folderPathMap: WeakMap<File, string> }> => {
     const collected: File[] = [];
+    const folderPathMap = new WeakMap<File, string>();
     const seen = new Set<string>();
-    const pushUnique = (f: File) => {
+    const pushUnique = (f: File, relDir?: string) => {
       const k = `${f.name}|${f.size}|${f.lastModified}`;
       if (!seen.has(k)) {
         seen.add(k);
+        if (relDir) folderPathMap.set(f, relDir);
         collected.push(f);
       }
     };
 
-    const readEntryRecursive = async (entry: any, depth = 0): Promise<void> => {
+    const readEntryRecursive = async (entry: any, depth = 0, parentDir = ''): Promise<void> => {
       if (!entry || depth > 12) return;
       if (entry.isFile) {
         await new Promise<void>((resolve) => {
           entry.file(
             (file: File) => {
-              pushUnique(file);
+              const pathHint = parentDir || (typeof entry.fullPath === 'string' ? entry.fullPath : '');
+              pushUnique(file, pathHint);
               resolve();
             },
             () => resolve()
           );
         });
       } else if (entry.isDirectory) {
+        const nextDir = parentDir ? `${parentDir}/${entry.name}` : String(entry.name || '');
         const reader = entry.createReader();
         const readAllBatch = async (): Promise<any[]> => {
           const all: any[] = [];
@@ -1650,7 +1911,7 @@ export default function App() {
         };
         const entries = await readAllBatch();
         for (const child of entries) {
-          await readEntryRecursive(child, depth + 1);
+          await readEntryRecursive(child, depth + 1, nextDir);
         }
       }
     };
@@ -1662,7 +1923,7 @@ export default function App() {
       const entry = (item as any).webkitGetAsEntry?.();
       if (entry) {
         usedEntryScanner = true;
-        await readEntryRecursive(entry, 0);
+        await readEntryRecursive(entry, 0, '');
       }
     }
 
@@ -1672,7 +1933,7 @@ export default function App() {
       }
     }
 
-    return collected;
+    return { files: collected, folderPathMap };
   };
 
   // Internal Storage Directory Sync (Supports 2000 books automatic scanning on desktop, iframe & Android PWA)
@@ -1943,6 +2204,107 @@ export default function App() {
     [collections, showToast]
   );
 
+  // Retroactively scan embedded EPUB series/author tags & organize existing library by Author or Series
+  const handleOrganizeLibrary = useCallback(
+    async (modeOverride?: FolderOrganizeMode) => {
+      const mode = modeOverride ?? latestFolderOrganizeModeRef.current;
+      if (modeOverride) {
+        handleSetFolderOrganizeMode(modeOverride);
+      }
+
+      if (mode === 'none') {
+        showToast('ℹ️ Auto-organización desactivada. Puedes elegir "Por Serie" o "Por Autor".');
+        return;
+      }
+
+      const snapshot = [...latestBooksRef.current];
+      if (snapshot.length === 0) {
+        showToast('📚 Añade libros o escanea una carpeta para organizarlos.');
+        return;
+      }
+
+      // Inspect local EPUB OPF metadata for books missing series or real author
+      const epubsNeedingMeta = snapshot.filter(
+        (b) => b.type === 'epub' && (!b.series || isGenericAuthor(b.author))
+      );
+
+      let workingBooks = snapshot;
+      if (epubsNeedingMeta.length > 0) {
+        try {
+          const { parseEpubMetadataOnly } = await import('./utils/epubParser');
+          const enrichedById = new Map<string, Book>();
+          for (let i = 0; i < epubsNeedingMeta.length; i++) {
+            const b = epubsNeedingMeta[i];
+            try {
+              const stored = await getFileFromDB(b.id);
+              if (!stored) continue;
+              const parsed = await parseEpubMetadataOnly(stored);
+              const nextAuthor =
+                isGenericAuthor(b.author) && parsed.author && !isGenericAuthor(parsed.author)
+                  ? parsed.author
+                  : b.author;
+              const nextSeries = b.series || parsed.series;
+              const nextSeriesIdx = b.seriesIndex ?? parsed.seriesIndex;
+              if (
+                nextAuthor !== b.author ||
+                nextSeries !== b.series ||
+                nextSeriesIdx !== b.seriesIndex
+              ) {
+                enrichedById.set(b.id, {
+                  ...b,
+                  author: nextAuthor,
+                  series: nextSeries,
+                  seriesIndex: nextSeriesIdx
+                });
+              }
+            } catch {
+              // Skip unreadable EPUB
+            }
+          }
+          if (enrichedById.size > 0) {
+            workingBooks = workingBooks.map((b) => enrichedById.get(b.id) || b);
+          }
+        } catch {
+          // Ignore lazy parser load issues
+        }
+      }
+
+      const res = organizeBooksByMode({
+        books: workingBooks,
+        existingCollections: latestCollectionsRef.current,
+        mode
+      });
+
+      const modeLabel =
+        mode === 'author' ? 'Autor' : mode === 'both' ? 'Autor y Serie' : 'Serie / Carpeta';
+
+      if (!res.changed && workingBooks === snapshot) {
+        showToast(`📚 Todos tus libros con datos de ${modeLabel} ya están organizados.`);
+        return;
+      }
+
+      if (res.createdCollectionsCount > 0) {
+        latestCollectionsRef.current = res.updatedCollections;
+        setCollections(res.updatedCollections);
+      }
+      setBooks(res.updatedBooks);
+      void saveBooksToDB(res.updatedBooks);
+
+      if (res.assignedBooksCount > 0 || res.createdCollectionsCount > 0) {
+        showToast(
+          `✨ Organizado por ${modeLabel}: ${res.assignedBooksCount} libro(s) agrupados en ${
+            res.createdCollectionsCount > 0
+              ? `${res.createdCollectionsCount} nueva(s) estantería(s)`
+              : 'tus estanterías'
+          }.`
+        );
+      } else {
+        showToast(`📚 Metadatos de ${modeLabel} actualizados en tu biblioteca.`);
+      }
+    },
+    [handleSetFolderOrganizeMode, showToast]
+  );
+
   // Export & Import JSON Backup (Copia de seguridad completa)
   const handleExportBackup = useCallback(() => {
     try {
@@ -1957,6 +2319,8 @@ export default function App() {
         savedBookmarkDesigns,
         stickers,
         pageNotes,
+        journalEntries,
+        journalCategories,
         readingStats,
         booksMeta: books.map((b) => ({
           id: b.id,
@@ -2014,6 +2378,8 @@ export default function App() {
     savedBookmarkDesigns,
     stickers,
     pageNotes,
+    journalEntries,
+    journalCategories,
     readingStats,
     books,
     currentTheme,
@@ -2040,7 +2406,7 @@ export default function App() {
       }
       const text = await file.text();
       const parsed = safeJsonParse<Record<string, any> | null>(text, null, isPlainRecord);
-      if (!parsed || (!Array.isArray(parsed.quotes) && !Array.isArray(parsed.collections) && !isPlainRecord(parsed.pageNotes))) {
+      if (!parsed || (!Array.isArray(parsed.quotes) && !Array.isArray(parsed.collections) && !isPlainRecord(parsed.pageNotes) && !Array.isArray(parsed.journalEntries) && !Array.isArray(parsed.journalCategories))) {
         showToast('⚠️ El archivo no es un respaldo válido de NekoLover Read.');
         return;
       }
@@ -2190,6 +2556,69 @@ export default function App() {
           if (items.length > 0) cleanNotes[String(k).slice(0, 120)] = items;
         }
         setPageNotes(cleanNotes);
+      }
+
+      if (Array.isArray(parsed.journalEntries)) {
+        const validMoods = new Set<JournalMoodId>([
+          'enamorada',
+          'intrigada',
+          'destrozada',
+          'inspirada',
+          'relajada',
+          'emocionada'
+        ]);
+        const cleanJournal: JournalEntry[] = parsed.journalEntries
+          .filter((j: any) => isPlainRecord(j) && typeof j.id === 'string' && (typeof j.content === 'string' || typeof j.title === 'string' || typeof j.bookTitle === 'string'))
+          .slice(0, 3000)
+          .map((j: any) => ({
+            id: String(j.id).slice(0, 80),
+            categoryId: typeof j.categoryId === 'string' ? j.categoryId.slice(0, 80) : undefined,
+            date: typeof j.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(j.date) ? j.date : new Date().toISOString().slice(0, 10),
+            title: typeof j.title === 'string' ? j.title.slice(0, 200) : 'Entrada',
+            content: typeof j.content === 'string' ? j.content.slice(0, 10000) : '',
+            bookId: typeof j.bookId === 'string' ? j.bookId.slice(0, 80) : undefined,
+            bookTitle: typeof j.bookTitle === 'string' ? j.bookTitle.slice(0, 200) : undefined,
+            bookAuthor: typeof j.bookAuthor === 'string' ? j.bookAuthor.slice(0, 140) : undefined,
+            bookCover: typeof j.bookCover === 'string' ? sanitizeImageUrl(j.bookCover) || undefined : undefined,
+            bookColor: typeof j.bookColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(j.bookColor) ? j.bookColor : undefined,
+            mood: typeof j.mood === 'string' && validMoods.has(j.mood as JournalMoodId) ? (j.mood as JournalMoodId) : undefined,
+            rating: typeof j.rating === 'number' && Number.isFinite(j.rating) ? Math.max(1, Math.min(5, Math.round(j.rating))) : undefined,
+            pagesRead: typeof j.pagesRead === 'number' && Number.isFinite(j.pagesRead) && j.pagesRead > 0 ? Math.min(20000, Math.round(j.pagesRead)) : undefined,
+            prompt: typeof j.prompt === 'string' ? j.prompt.slice(0, 300) : undefined,
+            favoriteQuote: typeof j.favoriteQuote === 'string' ? j.favoriteQuote.slice(0, 2000) : undefined,
+            createdAt: typeof j.createdAt === 'number' && Number.isFinite(j.createdAt) ? j.createdAt : Date.now(),
+            updatedAt: typeof j.updatedAt === 'number' && Number.isFinite(j.updatedAt) ? j.updatedAt : undefined
+          }));
+        setJournalEntries(cleanJournal);
+      }
+
+      if (Array.isArray(parsed.journalCategories)) {
+        const validMotifs = new Set<JournalCategoryMotif>([
+          'dagger-roses',
+          'mafia-crown',
+          'moon-crystal',
+          'rose-ribbon',
+          'raven-key',
+          'skull-candle',
+          'stars-compass',
+          'cat-quill'
+        ]);
+        const cleanCats: JournalCategory[] = parsed.journalCategories
+          .filter((c: any) => isPlainRecord(c) && typeof c.id === 'string' && typeof c.name === 'string')
+          .slice(0, 80)
+          .map((c: any) => ({
+            id: String(c.id).slice(0, 80),
+            name: String(c.name).trim().slice(0, 60),
+            subtitle: typeof c.subtitle === 'string' ? c.subtitle.slice(0, 120) : '',
+            coverImage: typeof c.coverImage === 'string' ? sanitizeImageUrl(c.coverImage) || undefined : undefined,
+            accentHex: typeof c.accentHex === 'string' ? c.accentHex.slice(0, 20) : '#d4af7a',
+            bgFromHex: typeof c.bgFromHex === 'string' ? c.bgFromHex.slice(0, 20) : '#4c0519',
+            bgToHex: typeof c.bgToHex === 'string' ? c.bgToHex.slice(0, 20) : '#1b040b',
+            motif: validMotifs.has(c.motif as JournalCategoryMotif) ? (c.motif as JournalCategoryMotif) : 'cat-quill',
+            isCustom: Boolean(c.isCustom),
+            createdAt: typeof c.createdAt === 'number' && Number.isFinite(c.createdAt) ? c.createdAt : undefined
+          }));
+        setJournalCategories(mergeJournalCategories(cleanCats));
       }
 
       if (isPlainRecord(parsed.readingStats) && isPlainRecord(parsed.readingStats.dailyRecords) && Array.isArray(parsed.readingStats.sessions)) {
@@ -2430,6 +2859,70 @@ export default function App() {
     showToast('Cita eliminada.');
   };
 
+  // Reading Journal CRUD
+  const handleCreateJournalEntry = useCallback(
+    (entryData: Omit<JournalEntry, 'id' | 'createdAt' | 'updatedAt'>) => {
+      const nextEntry: JournalEntry = {
+        ...entryData,
+        id: `jrn-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        createdAt: Date.now()
+      };
+      setJournalEntries((prev) => [nextEntry, ...prev]);
+      showToast('📔 Entrada guardada en tu Diario de Lectura.');
+    },
+    [showToast]
+  );
+
+  const handleUpdateJournalEntry = useCallback(
+    (updated: JournalEntry) => {
+      setJournalEntries((prev) => prev.map((e) => (e.id === updated.id ? updated : e)));
+      showToast('✨ Entrada del diario actualizada.');
+    },
+    [showToast]
+  );
+
+  const handleDeleteJournalEntry = useCallback(
+    (id: string) => {
+      setJournalEntries((prev) => prev.filter((e) => e.id !== id));
+      showToast('Entrada del diario eliminada.');
+    },
+    [showToast]
+  );
+
+  const handleCreateJournalCategory = useCallback(
+    (catData: Omit<JournalCategory, 'id' | 'createdAt' | 'isCustom'>): JournalCategory => {
+      const nextCat: JournalCategory = {
+        ...catData,
+        id: `jcat-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        isCustom: true,
+        createdAt: Date.now()
+      };
+      setJournalCategories((prev) => [...prev, nextCat]);
+      showToast(`📔 Categoría "${nextCat.name}" creada.`);
+      return nextCat;
+    },
+    [showToast]
+  );
+
+  const handleUpdateJournalCategory = useCallback(
+    (updated: JournalCategory) => {
+      setJournalCategories((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
+      showToast('🖼️ Portada de categoría actualizada.');
+    },
+    [showToast]
+  );
+
+  const handleDeleteJournalCategory = useCallback(
+    (id: string) => {
+      setJournalCategories((prev) => prev.filter((c) => c.id !== id));
+      setJournalEntries((prev) =>
+        prev.map((e) => (e.categoryId === id ? { ...e, categoryId: 'general' } : e))
+      );
+      showToast('Categoría eliminada.');
+    },
+    [showToast]
+  );
+
   // Delete Bookmark
   const handleDeleteBookmark = (id: string) => {
     setBookmarks((prev) => prev.filter((b) => b.id !== id));
@@ -2444,10 +2937,9 @@ export default function App() {
     showToast('🐾 Clásicos Neko restaurados con éxito.');
   };
 
-  // Trigger file upload from bookshelf
+  // Trigger manual file scan from bookshelf
   const handleTriggerUpload = () => {
-    const input = document.getElementById('global-file-input') as HTMLInputElement;
-    input?.click();
+    void handlePickMultipleBooksFast();
   };
 
   // Check if active book's page is bookmarked
@@ -2469,10 +2961,10 @@ export default function App() {
       onDrop={async (e) => {
         if (!e.dataTransfer?.types || !Array.from(e.dataTransfer.types).includes('Files')) return;
         e.preventDefault();
-        const files = await extractFilesFromDataTransfer(e.dataTransfer);
+        const { files, folderPathMap } = await extractFilesFromDataTransfer(e.dataTransfer);
         if (files.length > 0) {
           setFolderFallbackPrompt(null);
-          void processBatchBooks(files);
+          void processBatchBooks(files, { folderPathMap });
         }
       }}
     >
@@ -2523,13 +3015,13 @@ export default function App() {
             <div>
               <h3 className="dark-reborn-font font-bold text-lg text-white">
                 {syncState.phase === 'scanning'
-                  ? 'Escaneando Carpeta de Libros'
-                  : 'Importando Libros a la Estantería'}
+                  ? 'Escaneo Automático en Curso'
+                  : 'Escaneando Libros a la Estantería'}
               </h3>
               <p className="text-xs text-purple-200/80 mt-1">
                 {syncState.phase === 'scanning'
                   ? 'Buscando archivos .epub, .pdf, .txt y .md...'
-                  : 'Guardando libros de forma rápida en tu biblioteca.'}
+                  : 'Guardando y organizando libros en tu biblioteca.'}
               </p>
             </div>
 
@@ -2591,7 +3083,7 @@ export default function App() {
                 <FolderSync className="w-6 h-6" />
               </div>
               <div>
-                <h3 className="font-bold text-base text-white">Subir Carpeta o Varios Libros</h3>
+                <h3 className="font-bold text-base text-white">Escaneo Automático y Manual</h3>
                 <p className="text-[11px] text-[var(--text-muted)] leading-snug mt-0.5">
                   {folderFallbackPrompt}
                 </p>
@@ -2605,7 +3097,7 @@ export default function App() {
                 className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-400 hover:to-purple-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-lg transition cursor-pointer"
               >
                 <UploadCloud className="w-4 h-4" />
-                <span>Seleccionar Varios Libros (.epub, .pdf, .txt)</span>
+                <span>Escaneo Manual (Elegir varios libros)</span>
               </button>
 
               {!isMobileSyncEnv && (
@@ -2614,7 +3106,7 @@ export default function App() {
                   className="w-full py-2.5 px-4 rounded-xl bg-black/50 border border-purple-400/40 hover:border-purple-400 text-purple-200 font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer"
                 >
                   <FolderSync className="w-4 h-4" />
-                  <span>Elegir Carpeta Completa (Solo importa los nuevos)</span>
+                  <span>Escaneo Automático de Carpeta Completa</span>
                 </label>
               )}
 
@@ -2633,10 +3125,10 @@ export default function App() {
                 onDrop={async (e) => {
                   e.preventDefault();
                   e.stopPropagation();
-                  const files = await extractFilesFromDataTransfer(e.dataTransfer);
+                  const { files, folderPathMap } = await extractFilesFromDataTransfer(e.dataTransfer);
                   setFolderFallbackPrompt(null);
                   if (files.length > 0) {
-                    void processBatchBooks(files);
+                    void processBatchBooks(files, { folderPathMap });
                   } else {
                     showToast('No se detectaron libros en esa carpeta.');
                   }
@@ -2645,8 +3137,36 @@ export default function App() {
               >
                 <span className="font-semibold text-white">📁 O arrastra y suelta tu carpeta aquí</span>
                 <span className="text-[10px] text-[var(--text-muted)]">
-                  Escanea subcarpetas automáticamente sin duplicar libros
+                  Escanea subcarpetas automáticamente y organiza por autor o serie
                 </span>
+              </div>
+
+              {/* Organization Mode Selector */}
+              <div className="rounded-xl bg-black/40 border border-white/10 p-2.5 space-y-1.5">
+                <span className="block text-[11px] text-purple-200 font-semibold">
+                  Organizar automáticamente al escanear:
+                </span>
+                <div className="grid grid-cols-4 gap-1">
+                  {([
+                    { id: 'series', label: '📚 Serie' },
+                    { id: 'author', label: '✍️ Autor' },
+                    { id: 'both', label: '✨ Ambos' },
+                    { id: 'none', label: 'No' }
+                  ] as const).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => handleSetFolderOrganizeMode(opt.id)}
+                      className={`py-1.5 px-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                        folderOrganizeMode === opt.id
+                          ? 'bg-[var(--accent-pink)] text-black shadow-sm'
+                          : 'bg-black/45 text-white/75 hover:text-white'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
           </div>
@@ -2671,7 +3191,7 @@ export default function App() {
                 <FolderSync className="w-6 h-6" />
               </div>
               <div className="min-w-0">
-                <h3 className="font-bold text-base text-white">Carpeta Vinculada</h3>
+                <h3 className="font-bold text-base text-white">Escaneo Automático de Carpeta</h3>
                 <p className="text-xs text-[var(--accent-pink)] font-mono truncate mt-0.5">
                   📁 {linkedFolderHandle.name || 'Biblioteca Local'}
                 </p>
@@ -2679,12 +3199,12 @@ export default function App() {
             </div>
 
             <p className="text-xs text-[var(--text-muted)] leading-relaxed">
-              Escanea esta carpeta y guarda solo los archivos .pdf, .epub, .txt o .md nuevos sin duplicar tu estantería.
+              Escanea esta carpeta y subcarpetas automáticamente, guarda solo los archivos nuevos sin duplicados y organízalos por autor o serie.
             </p>
 
             <label className="flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl bg-black/40 border border-white/10 cursor-pointer">
               <span className="text-xs text-white font-semibold">
-                Auto-sincronizar al abrir y volver a la app
+                Escaneo automático al abrir y volver a la app
               </span>
               <input
                 type="checkbox"
@@ -2700,6 +3220,33 @@ export default function App() {
               />
             </label>
 
+            <div className="rounded-xl bg-black/40 border border-white/10 p-2.5 space-y-1.5">
+              <span className="block text-[11px] text-purple-200 font-semibold">
+                Organizar automáticamente por:
+              </span>
+              <div className="grid grid-cols-4 gap-1">
+                {([
+                  { id: 'series', label: '📚 Serie' },
+                  { id: 'author', label: '✍️ Autor' },
+                  { id: 'both', label: '✨ Ambos' },
+                  { id: 'none', label: 'No' }
+                ] as const).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => handleSetFolderOrganizeMode(opt.id)}
+                    className={`py-1.5 px-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                      folderOrganizeMode === opt.id
+                        ? 'bg-[var(--accent-pink)] text-black shadow-sm'
+                        : 'bg-black/45 text-white/75 hover:text-white'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <div className="space-y-2.5 pt-1">
               <button
                 type="button"
@@ -2707,7 +3254,7 @@ export default function App() {
                 className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-400 hover:to-purple-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-lg transition cursor-pointer"
               >
                 <FolderSync className="w-4 h-4" />
-                <span>Sincronizar Libros Nuevos Ahora</span>
+                <span>Iniciar Escaneo Automático</span>
               </button>
 
               <div className="grid grid-cols-2 gap-2">
@@ -2760,13 +3307,13 @@ export default function App() {
               <div>
                 <h3 className="font-bold text-base text-white">
                   {nativeStorageGranted
-                    ? 'Sincronización Automática Activa'
-                    : 'Permiso de Almacenamiento Android'}
+                    ? 'Escaneo Automático Activo'
+                    : 'Permiso de Escaneo Automático'}
                 </h3>
                 <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
                   {nativeStorageGranted
-                    ? 'Todos tus nuevos PDF y EPUB del teléfono se añaden automáticamente sin duplicados.'
-                    : 'Concede permiso una vez para que NekoLover Read detecte y añada todos los PDF y EPUB de tu almacenamiento.'}
+                    ? 'Escanea tus carpetas de PDF y EPUB y organízalos automáticamente por autor o serie.'
+                    : 'Concede permiso una vez para que NekoLover Read detecte y organice todos los PDF y EPUB de tu almacenamiento.'}
                 </p>
               </div>
             </div>
@@ -2774,7 +3321,7 @@ export default function App() {
             {nativeStorageGranted && (
               <label className="flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl bg-black/40 border border-white/10 cursor-pointer">
                 <span className="text-xs text-white font-semibold">
-                  Auto-escanear al abrir la app
+                  Escaneo automático al abrir la app
                 </span>
                 <input
                   type="checkbox"
@@ -2791,6 +3338,33 @@ export default function App() {
               </label>
             )}
 
+            <div className="rounded-xl bg-black/40 border border-white/10 p-2.5 space-y-1.5">
+              <span className="block text-[11px] text-purple-200 font-semibold">
+                Organizar automáticamente por:
+              </span>
+              <div className="grid grid-cols-4 gap-1">
+                {([
+                  { id: 'series', label: '📚 Serie' },
+                  { id: 'author', label: '✍️ Autor' },
+                  { id: 'both', label: '✨ Ambos' },
+                  { id: 'none', label: 'No' }
+                ] as const).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => handleSetFolderOrganizeMode(opt.id)}
+                    className={`py-1.5 px-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                      folderOrganizeMode === opt.id
+                        ? 'bg-[var(--accent-pink)] text-black shadow-sm'
+                        : 'bg-black/45 text-white/75 hover:text-white'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <div className="space-y-2.5 pt-1">
               {nativeStorageGranted ? (
                 <button
@@ -2802,7 +3376,7 @@ export default function App() {
                   className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-400 hover:to-purple-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-lg transition cursor-pointer"
                 >
                   <FolderSync className="w-4 h-4" />
-                  <span>Escanear Todo el Almacenamiento Ahora</span>
+                  <span>Iniciar Escaneo Automático</span>
                 </button>
               ) : (
                 <button
@@ -2828,7 +3402,7 @@ export default function App() {
                 className="w-full py-2.5 px-4 rounded-xl bg-black/50 border border-purple-400/40 hover:border-purple-400 text-purple-200 font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer"
               >
                 <UploadCloud className="w-4 h-4" />
-                <span>O seleccionar archivos manualmente</span>
+                <span>Escaneo Manual (Elegir archivos)</span>
               </button>
             </div>
           </div>
@@ -2838,20 +3412,49 @@ export default function App() {
       {/* Ambient Seasonal Snowfall (paused inside Reader & OLED Night Mode) */}
       <SnowfallOverlay enabled={christmasMode && currentView !== 'reader' && !isNightMode} />
 
-      {/* Global Header - Clean without buttons next to app name */}
+      {/* Global Header - Ajustes, Tres Puntitos y Menú Escondido de Filtros arriba */}
       <Header
         currentView={currentView === 'reader' ? 'library' : currentView}
         onSwitchView={(view) => {
           if (view === 'bookmarks') {
             setIsBookmarksOpen(true);
+          } else if (view === 'journal' && !isVip) {
+            openVipModal('journal');
           } else {
             setCurrentView(view);
           }
         }}
         isVip={isVip}
-        onOpenVipModal={() => openVipModal()}
+        onOpenVipModal={(reason) => openVipModal(reason)}
         christmasMode={christmasMode}
         onToggleChristmasMode={handleToggleChristmasMode}
+        isLibraryFiltersOpen={isLibraryFiltersOpen}
+        onToggleLibraryFilters={() => setIsLibraryFiltersOpen((prev) => !prev)}
+        hasActiveLibraryFilters={hasActiveLibraryFilters}
+        onSyncFolder={handleSyncInternalStorage}
+        onTriggerUpload={handleTriggerUpload}
+        onOpenAutoOrganize={() => {
+          setCurrentView('library');
+          setOpenAutoOrganizeTick((n) => n + 1);
+        }}
+        folderOrganizeMode={folderOrganizeMode}
+        linkedFolderName={linkedFolderHandle?.name || null}
+        linkedFolderNeedsPermission={linkedFolderNeedsPermission}
+        nativeStorageGranted={nativeStorageGranted}
+        quotesCount={quotes.length}
+        journalCount={journalEntries.length}
+        bookmarksCount={bookmarks.length}
+        isNightMode={isNightMode}
+        onToggleNightMode={handleToggleNightMode}
+        onOpenAudioModal={() => {
+          if (!isVip) {
+            openVipModal('music');
+          } else {
+            setIsAudioModalOpen(true);
+          }
+        }}
+        isAudioPlaying={isAudioPlaying}
+        onOpenThemeModal={() => setIsThemeModalOpen(true)}
       />
 
       {/* Main Content View Switcher */}
@@ -2871,6 +3474,9 @@ export default function App() {
             onRestoreDefaults={handleRestoreDefaults}
             onTriggerUpload={handleTriggerUpload}
             onSyncFolder={handleSyncInternalStorage}
+            folderOrganizeMode={folderOrganizeMode}
+            onFolderOrganizeModeChange={handleSetFolderOrganizeMode}
+            onOrganizeLibrary={handleOrganizeLibrary}
             linkedFolderName={linkedFolderHandle?.name || null}
             linkedFolderNeedsPermission={linkedFolderNeedsPermission}
             onResumeLinkedFolderSync={handleSyncLinkedFolderNow}
@@ -2882,11 +3488,14 @@ export default function App() {
             onSwitchView={(view) => {
               if (view === 'bookmarks') {
                 setIsBookmarksOpen(true);
+              } else if (view === 'journal' && !isVip) {
+                openVipModal('journal');
               } else {
                 setCurrentView(view);
               }
             }}
             quotesCount={quotes.length}
+            journalCount={journalEntries.length}
             bookmarksCount={bookmarks.length}
             isNightMode={isNightMode}
             onToggleNightMode={handleToggleNightMode}
@@ -2919,6 +3528,10 @@ export default function App() {
             onOpenVipPage={() => setCurrentView('vip')}
             christmasMode={christmasMode}
             onToggleChristmasMode={handleToggleChristmasMode}
+            filtersOpen={isLibraryFiltersOpen}
+            onCloseFilters={() => setIsLibraryFiltersOpen(false)}
+            onActiveFiltersChange={setHasActiveLibraryFilters}
+            openAutoOrganizeTick={openAutoOrganizeTick}
           />
         )}
 
@@ -3023,6 +3636,60 @@ export default function App() {
               onOpenVipModal={() => openVipModal('notes')}
             />
           </Suspense>
+        )}
+
+        {currentView === 'journal' && (
+          isVip ? (
+            <Suspense fallback={<div className="flex items-center justify-center py-24"><Loader2 className="w-7 h-7 animate-spin text-[var(--accent-pink)]" /></div>}>
+              <JournalView
+                entries={journalEntries}
+                categories={journalCategories}
+                books={books}
+                quotes={quotes}
+                initialBookId={journalInitialBookId}
+                onClearInitialBook={() => setJournalInitialBookId(null)}
+                onCreateEntry={handleCreateJournalEntry}
+                onUpdateEntry={handleUpdateJournalEntry}
+                onDeleteEntry={handleDeleteJournalEntry}
+                onCreateCategory={handleCreateJournalCategory}
+                onUpdateCategory={handleUpdateJournalCategory}
+                onDeleteCategory={handleDeleteJournalCategory}
+                onOpenBook={(targetBook) => setPreviewBookId(targetBook.id)}
+              />
+            </Suspense>
+          ) : (
+            <div className="flex-1 flex items-center justify-center p-4 sm:p-8">
+              <div className="max-w-md w-full bg-[var(--card-bg)] border-2 border-amber-400/50 rounded-3xl p-6 text-center space-y-4 shadow-2xl">
+                <div className="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-tr from-amber-500 to-pink-500 text-black flex items-center justify-center shadow-lg">
+                  <Crown className="w-7 h-7 fill-black" />
+                </div>
+                <div className="space-y-1.5">
+                  <h2 className="dark-reborn-title text-xl font-bold text-amber-300">
+                    Diario de Lectura VIP 👑
+                  </h2>
+                  <p className="text-xs text-[var(--text-muted)] leading-relaxed">
+                    El Reading Journal con categorías personalizadas, registro manual y portadas/lomos a color es exclusivo para miembros del Club VIP ($2/mes).
+                  </p>
+                </div>
+                <div className="flex flex-col sm:flex-row gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => openVipModal('journal')}
+                    className="flex-1 min-h-[44px] px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-pink-500 text-black font-extrabold text-xs cursor-pointer hover:opacity-95 transition"
+                  >
+                    Desbloquear VIP 👑
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCurrentView('library')}
+                    className="min-h-[44px] px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white font-semibold text-xs cursor-pointer transition"
+                  >
+                    Volver a estantería
+                  </button>
+                </div>
+              </div>
+            </div>
+          )
         )}
 
         {currentView === 'stats' && (
@@ -3210,8 +3877,19 @@ export default function App() {
               onCreateCollection={handleCreateCollection}
               quotesCountForBook={quotes.filter((q) => q.bookId === previewBook.id).length}
               bookmarksCountForBook={bookmarks.filter((bm) => bm.bookId === previewBook.id).length}
+              journalCountForBook={journalEntries.filter((j) => j.bookId === previewBook.id).length}
               onClose={() => setPreviewBookId(null)}
               onEnterReader={handleEnterReaderFromPreview}
+              isVip={isVip}
+              onOpenJournalForBook={(targetBook) => {
+                setPreviewBookId(null);
+                if (!isVip) {
+                  openVipModal('journal');
+                  return;
+                }
+                setJournalInitialBookId(targetBook.id);
+                setCurrentView('journal');
+              }}
               onUpdateBook={handleUpdateBookMetadata}
               onToggleFavorite={handleToggleFavorite}
               onChangeCategory={handleChangeCategory}

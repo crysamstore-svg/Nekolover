@@ -1776,9 +1776,9 @@ export const Reader: React.FC<ReaderProps> = ({
       onPointerUp={onPointerUpContainer}
     >
       {/* Top Reader Navbar (Espacioso y organizado) */}
-      <div className="bg-[var(--card-bg)] border-b border-[var(--border-color)] px-2.5 sm:px-5 py-2 flex items-center justify-between gap-2 z-30 shadow-lg">
+      <div className="bg-[var(--card-bg)] border-b border-[var(--border-color)] px-2 sm:px-5 py-2 flex items-center justify-between gap-1.5 sm:gap-2 z-30 shadow-lg">
         {/* Left: Back button & Title */}
-        <div className="flex items-center gap-2 min-w-0 flex-1">
+        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1 overflow-hidden">
           <button
             onClick={onBackToLibrary}
             className="px-2 sm:px-3 py-1.5 rounded-xl text-xs font-cute font-bold bg-gradient-to-r from-pink-500/20 to-purple-500/20 border border-[var(--accent-pink)]/60 text-[var(--accent-pink)] hover:bg-[var(--accent-pink)] hover:text-black transition flex items-center gap-1.5 shadow-md active:scale-95 group shrink-0"
@@ -1799,7 +1799,7 @@ export const Reader: React.FC<ReaderProps> = ({
         </div>
 
         {/* Right: Clean Primary Controls + Overflow Tools Menu */}
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
           {/* Índice de Capítulos, Buscador y Notas del Libro */}
           <button
             type="button"
@@ -1808,10 +1808,10 @@ export const Reader: React.FC<ReaderProps> = ({
               setIndexDrawerTab('chapters');
               setIsIndexDrawerOpen(true);
             }}
-            className="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-black/40 border border-[var(--border-color)] text-[var(--text-main)] hover:text-[var(--accent-pink)] hover:border-[var(--accent-pink)] transition flex items-center gap-1.5"
+            className="px-2 sm:px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-black/40 border border-[var(--border-color)] text-[var(--text-main)] hover:text-[var(--accent-pink)] hover:border-[var(--accent-pink)] transition flex items-center gap-1 sm:gap-1.5"
             title="Índice de capítulos, buscar en el libro y notas/marcadores"
           >
-            <List className="w-3.5 h-3.5 text-[var(--accent-pink)]" />
+            <List className="w-3.5 h-3.5 text-[var(--accent-pink)] shrink-0" />
             <span className="hidden md:inline">Índice</span>
             {allBookPageNotes.length > 0 && (
               <span className="text-[10px] px-1 rounded bg-pink-500/20 text-[var(--accent-pink)] font-bold">
@@ -1835,7 +1835,7 @@ export const Reader: React.FC<ReaderProps> = ({
               }
               setIsBookmarkPickerOpen(true);
             }}
-            className={`px-2.5 py-1.5 rounded-xl text-xs transition border flex items-center gap-1.5 cursor-pointer ${
+            className={`px-2 sm:px-2.5 py-1.5 rounded-xl text-xs transition border flex items-center gap-1 sm:gap-1.5 cursor-pointer ${
               isPageMarked
                 ? 'bg-[var(--accent-pink)] text-black border-[var(--accent-pink)] font-bold shadow-sm'
                 : 'bg-black/40 border-[var(--border-color)] text-[var(--text-muted)] hover:text-white hover:border-[var(--accent-pink)]'
@@ -1847,7 +1847,7 @@ export const Reader: React.FC<ReaderProps> = ({
             }
             aria-label="Marcalibros de lectura"
           >
-            <BookmarkIcon className={`w-3.5 h-3.5 ${isPageMarked ? 'fill-current' : ''}`} />
+            <BookmarkIcon className={`w-3.5 h-3.5 shrink-0 ${isPageMarked ? 'fill-current' : ''}`} />
             <span className="hidden sm:inline">
               {isPageMarked ? 'Con marcador' : 'Marcar'}
             </span>
@@ -1860,7 +1860,7 @@ export const Reader: React.FC<ReaderProps> = ({
               setIsMoreToolsOpen(false);
               toggleReadAloud();
             }}
-            className={`px-2.5 py-1.5 rounded-xl text-xs font-semibold border transition flex items-center gap-1.5 cursor-pointer ${
+            className={`px-2 sm:px-2.5 py-1.5 rounded-xl text-xs font-semibold border transition flex items-center gap-1 sm:gap-1.5 cursor-pointer ${
               isReadingAloud
                 ? 'bg-[var(--accent-purple)] text-white border-[var(--accent-purple)] shadow-md animate-pulse'
                 : 'bg-black/40 border-[var(--border-color)] text-[var(--text-muted)] hover:text-white hover:border-[var(--accent-pink)]'
@@ -1869,9 +1869,9 @@ export const Reader: React.FC<ReaderProps> = ({
             aria-label={isReadingAloud ? 'Detener narración por voz' : 'Leer en voz alta'}
           >
             {isReadingAloud ? (
-              <VolumeX className="w-3.5 h-3.5" />
+              <VolumeX className="w-3.5 h-3.5 shrink-0" />
             ) : (
-              <Volume2 className="w-3.5 h-3.5 text-[var(--accent-purple)]" />
+              <Volume2 className="w-3.5 h-3.5 text-[var(--accent-purple)] shrink-0" />
             )}
             <span className="hidden sm:inline">{isReadingAloud ? 'Parar' : 'Voz'}</span>
           </button>
@@ -1883,10 +1883,10 @@ export const Reader: React.FC<ReaderProps> = ({
               setIsMoreToolsOpen(false);
               setIsSettingsModalOpen(true);
             }}
-            className="px-2.5 py-1.5 rounded-xl text-xs font-cute font-bold bg-gradient-to-r from-pink-500/20 via-purple-500/20 to-pink-500/10 border border-[var(--accent-pink)] text-[var(--accent-pink)] hover:bg-[var(--accent-pink)] hover:text-black transition flex items-center gap-1.5 shadow-md active:scale-95"
+            className="px-2 sm:px-2.5 py-1.5 rounded-xl text-xs font-cute font-bold bg-gradient-to-r from-pink-500/20 via-purple-500/20 to-pink-500/10 border border-[var(--accent-pink)] text-[var(--accent-pink)] hover:bg-[var(--accent-pink)] hover:text-black transition flex items-center gap-1 sm:gap-1.5 shadow-md active:scale-95"
             title="Ajustes Kawaii de Lectura: Fuente, tamaño, márgenes, contraste, iluminación y modo PDF"
           >
-            <span className="text-sm">🌸</span>
+            <span className="text-sm leading-none">🌸</span>
             <span className="hidden md:inline">Ajustes</span>
           </button>
 
@@ -1895,7 +1895,7 @@ export const Reader: React.FC<ReaderProps> = ({
             <button
               type="button"
               onClick={() => setIsMoreToolsOpen((v) => !v)}
-              className={`px-2.5 py-1.5 rounded-xl text-xs font-semibold border transition flex items-center gap-1.5 ${
+              className={`px-2 sm:px-2.5 py-1.5 rounded-xl text-xs font-semibold border transition flex items-center gap-1 sm:gap-1.5 ${
                 isMoreToolsOpen || sleepTimerRemainingSec !== null || isMusicPlaying
                   ? 'bg-purple-500/20 border-[var(--accent-purple)] text-white shadow-sm'
                   : 'bg-black/40 border-[var(--border-color)] text-[var(--text-muted)] hover:text-white hover:border-[var(--accent-pink)]'
@@ -1903,7 +1903,7 @@ export const Reader: React.FC<ReaderProps> = ({
               title="Más herramientas: Música, Stickers, Cita, Temporizador y Pantalla completa"
               aria-label="Más herramientas de lectura"
             >
-              <MoreHorizontal className="w-4 h-4" />
+              <MoreHorizontal className="w-4 h-4 shrink-0" />
               {sleepTimerRemainingSec !== null && (
                 <span className="font-mono text-[10px] font-bold text-indigo-300">
                   {Math.floor(sleepTimerRemainingSec / 60)}:{String(sleepTimerRemainingSec % 60).padStart(2, '0')}
@@ -1920,7 +1920,7 @@ export const Reader: React.FC<ReaderProps> = ({
                   className="fixed inset-0 z-40"
                   onClick={() => setIsMoreToolsOpen(false)}
                 />
-                <div className="absolute right-0 top-11 z-50 w-64 bg-[var(--card-bg)] border border-[var(--border-color)] rounded-2xl p-2.5 shadow-2xl modal-animate space-y-1.5">
+                <div className="absolute right-0 top-11 z-50 w-64 max-w-[calc(100vw-1rem)] bg-[var(--card-bg)] border border-[var(--border-color)] rounded-2xl p-2.5 shadow-2xl modal-animate space-y-1.5">
                   {/* Música */}
                   <button
                     type="button"
@@ -3095,7 +3095,7 @@ export const Reader: React.FC<ReaderProps> = ({
                       <div
                         className={`sticker-toolbar absolute ${
                           toolbarAbove ? '-top-12' : '-bottom-12'
-                        } left-1/2 -translate-x-1/2 bg-black/95 border border-[var(--border-color)] rounded-2xl px-2 py-1 flex items-center gap-1 shadow-2xl pointer-events-auto z-40 backdrop-blur-md whitespace-nowrap`}
+                        } left-1/2 -translate-x-1/2 bg-black/95 border border-[var(--border-color)] rounded-2xl px-1.5 sm:px-2 py-1 flex flex-wrap items-center justify-center gap-1 max-w-[calc(100vw-1rem)] w-max shadow-2xl pointer-events-auto z-40 backdrop-blur-md`}
                         onPointerDown={(e) => e.stopPropagation()}
                         onClick={(e) => e.stopPropagation()}
                       >
@@ -3211,24 +3211,24 @@ export const Reader: React.FC<ReaderProps> = ({
       </div>
 
       {/* Bottom Floating Reading Controls Bar (Atrás, Barra de Navegación, Conteo Pequeño y Adelante) */}
-      <div className="bg-[var(--card-bg)]/95 backdrop-blur-md border-t border-[var(--border-color)] px-2.5 sm:px-4 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex items-center justify-between gap-2 sm:gap-3 z-30 shrink-0">
+      <div className="bg-[var(--card-bg)]/95 backdrop-blur-md border-t border-[var(--border-color)] px-2 sm:px-4 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex items-center justify-between gap-1.5 sm:gap-3 z-30 shrink-0">
         {/* Left: Previous page button (Atrás) */}
         <button
           type="button"
           onClick={() => changePage(-1)}
           disabled={currentPage <= 1}
-          className="px-2.5 sm:px-3.5 py-2 sm:py-1.5 bg-black/40 border border-[var(--border-color)] rounded-xl text-xs font-semibold text-[var(--text-main)] hover:border-[var(--accent-pink)] disabled:opacity-30 disabled:hover:border-transparent transition flex items-center gap-1 shrink-0"
+          className="px-2 sm:px-3.5 py-2 sm:py-1.5 bg-black/40 border border-[var(--border-color)] rounded-xl text-xs font-semibold text-[var(--text-main)] hover:border-[var(--accent-pink)] disabled:opacity-30 disabled:hover:border-transparent transition flex items-center gap-1 shrink-0"
           title="Página anterior (Atrás)"
         >
-          <ChevronLeft className="w-3.5 h-3.5" />
+          <ChevronLeft className="w-3.5 h-3.5 shrink-0" />
           <span className="hidden sm:inline">Anterior</span>
         </button>
 
         {/* Center: Conteo de página más pequeño y barra de adelante/atrás (deslizador) */}
-        <div className="flex items-center space-x-2 sm:space-x-3 max-w-sm sm:max-w-md w-full mx-1 min-w-0">
+        <div className="flex items-center gap-1.5 sm:gap-3 max-w-sm sm:max-w-md flex-1 mx-0.5 sm:mx-1 min-w-0">
           {/* Conteo de página más pequeño junto a la barra */}
           <span 
-            className="text-[10px] font-mono text-[var(--text-muted)] shrink-0 whitespace-nowrap bg-black/50 px-2 py-0.5 rounded-md border border-white/5 select-none"
+            className="text-[10px] font-mono text-[var(--text-muted)] shrink-0 whitespace-nowrap bg-black/50 px-1.5 sm:px-2 py-0.5 rounded-md border border-white/5 select-none"
             title="Página actual y total"
           >
             <span className="text-[var(--accent-pink)] font-bold">{currentPage}</span> / {totalPages}
@@ -3241,23 +3241,23 @@ export const Reader: React.FC<ReaderProps> = ({
             max={totalPages || 1}
             value={currentPage}
             onChange={(e) => handlePageChange(parseInt(e.target.value, 10))}
-            className="w-full accent-[var(--accent-pink)] cursor-pointer h-2 sm:h-1.5 bg-black/60 rounded-lg"
+            className="w-full min-w-[40px] accent-[var(--accent-pink)] cursor-pointer h-2 sm:h-1.5 bg-black/60 rounded-lg"
             title={`Deslizar entre páginas (Pág. ${currentPage} de ${totalPages})`}
           />
 
           {/* Controles de Zoom para PDF (visibles también en móvil) */}
           {book.type === 'pdf' && (
-            <div className="flex items-center space-x-1 border-l border-[var(--border-color)] pl-1.5 sm:pl-2 shrink-0">
+            <div className="flex items-center gap-0.5 sm:gap-1 border-l border-[var(--border-color)] pl-1 sm:pl-2 shrink-0">
               <button
                 onClick={() => setZoomLevel((z) => Math.max(0.5, Number((z - 0.25).toFixed(2))))}
                 className="p-1 bg-black/40 border border-[var(--border-color)] rounded-md text-[11px] hover:border-[var(--accent-pink)] text-[var(--text-main)] transition flex items-center justify-center"
                 title="Reducir zoom (-)"
               >
-                <ZoomOut className="w-3.5 h-3.5" />
+                <ZoomOut className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
               </button>
               <button
                 onClick={() => setZoomLevel(1.0)}
-                className="text-[10px] font-mono text-[var(--accent-pink)] font-bold min-w-8 text-center hover:underline cursor-pointer"
+                className="text-[10px] font-mono text-[var(--accent-pink)] font-bold min-w-7 sm:min-w-8 text-center hover:underline cursor-pointer"
                 title="Restablecer a 100%"
               >
                 {Math.round(zoomLevel * 100)}%
@@ -3267,7 +3267,7 @@ export const Reader: React.FC<ReaderProps> = ({
                 className="p-1 bg-black/40 border border-[var(--border-color)] rounded-md text-[11px] hover:border-[var(--accent-pink)] text-[var(--text-main)] transition flex items-center justify-center"
                 title="Ampliar zoom (+)"
               >
-                <ZoomIn className="w-3.5 h-3.5" />
+                <ZoomIn className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
               </button>
             </div>
           )}
@@ -3278,11 +3278,11 @@ export const Reader: React.FC<ReaderProps> = ({
           type="button"
           onClick={() => changePage(1)}
           disabled={currentPage >= totalPages}
-          className="px-2.5 sm:px-3.5 py-1.5 bg-[var(--accent-pink)] text-black rounded-xl text-xs font-bold hover:opacity-90 disabled:opacity-30 disabled:bg-black/40 disabled:text-gray-500 transition flex items-center gap-1 shadow-md shrink-0"
+          className="px-2 sm:px-3.5 py-2 sm:py-1.5 bg-[var(--accent-pink)] text-black rounded-xl text-xs font-bold hover:opacity-90 disabled:opacity-30 disabled:bg-black/40 disabled:text-gray-500 transition flex items-center gap-1 shadow-md shrink-0"
           title="Página siguiente (Adelante)"
         >
           <span className="hidden sm:inline">Siguiente</span>
-          <ChevronRight className="w-3.5 h-3.5" />
+          <ChevronRight className="w-3.5 h-3.5 shrink-0" />
         </button>
       </div>
 

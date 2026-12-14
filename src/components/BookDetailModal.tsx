@@ -13,7 +13,8 @@ import {
   FolderHeart,
   Plus,
   Globe,
-  Search
+  Search,
+  NotebookPen
 } from 'lucide-react';
 import { Book, BookCollection } from '../types';
 import { resolveCoverGradient, normalizeBookEmoji } from '../utils/db';
@@ -34,8 +35,11 @@ interface BookDetailModalProps {
   onCreateCollection?: (name: string, emoji: string) => BookCollection | void;
   quotesCountForBook: number;
   bookmarksCountForBook: number;
+  journalCountForBook?: number;
   onClose: () => void;
   onEnterReader: (book: Book) => void;
+  onOpenJournalForBook?: (book: Book) => void;
+  isVip?: boolean;
   onUpdateBook: (updated: Book, toastMsg?: string) => void;
   onToggleFavorite: (id: string, e: React.MouseEvent) => void;
   onChangeCategory: (id: string, category: 'reading' | 'unread' | 'completed' | 'abandoned', e?: React.MouseEvent) => void;
@@ -48,8 +52,11 @@ export const BookDetailModal: React.FC<BookDetailModalProps> = ({
   onCreateCollection,
   quotesCountForBook,
   bookmarksCountForBook,
+  journalCountForBook = 0,
   onClose,
   onEnterReader,
+  onOpenJournalForBook,
+  isVip = false,
   onUpdateBook,
   onToggleFavorite,
   onChangeCategory
@@ -65,6 +72,7 @@ export const BookDetailModal: React.FC<BookDetailModalProps> = ({
   const [editGenres, setEditGenres] = useState((book.genres || []).join(', '));
   const [editYear, setEditYear] = useState(book.publishedYear || '');
   const [editPublisher, setEditPublisher] = useState(book.publisher || '');
+  const [editSeries, setEditSeries] = useState(book.series || '');
   const [editDescription, setEditDescription] = useState(book.description || '');
   const [expandBio, setExpandBio] = useState(false);
   const [newCollectionName, setNewCollectionName] = useState('');
@@ -89,6 +97,7 @@ export const BookDetailModal: React.FC<BookDetailModalProps> = ({
     setEditGenres((book.genres || []).join(', '));
     setEditYear(book.publishedYear || '');
     setEditPublisher(book.publishedYear ? book.publisher || '' : book.publisher || '');
+    setEditSeries(book.series || '');
     setEditDescription(book.description || '');
     const parts = cleanBookSearchParts(book.title, book.author);
     setWebQuery([parts.title, parts.author].filter(Boolean).join(' '));
@@ -257,6 +266,7 @@ export const BookDetailModal: React.FC<BookDetailModalProps> = ({
         genres: parsedGenres,
         publishedYear: editYear.trim() || undefined,
         publisher: editPublisher.trim() || undefined,
+        series: editSeries.trim() || undefined,
         description: editDescription.trim() || undefined,
         metadataSource: 'manual',
         metadataFetchedAt: Date.now()
@@ -273,6 +283,11 @@ export const BookDetailModal: React.FC<BookDetailModalProps> = ({
   const displayedBio = isLongBio && !expandBio ? `${bioText.slice(0, 420).trim()}...` : bioText;
 
   const metadataParts: string[] = [];
+  if (book.series) {
+    metadataParts.push(
+      book.seriesIndex !== undefined ? `${book.series} #${book.seriesIndex}` : book.series
+    );
+  }
   if (book.genres && book.genres.length > 0) {
     metadataParts.push(book.genres.slice(0, 3).join(' / '));
   }
@@ -482,15 +497,27 @@ export const BookDetailModal: React.FC<BookDetailModalProps> = ({
                   </div>
                 </div>
 
-                <div>
-                  <label className="block text-xs text-[var(--text-muted)] mb-1">Editorial / Colección</label>
-                  <input
-                    type="text"
-                    value={editPublisher}
-                    onChange={(e) => setEditPublisher(e.target.value)}
-                    placeholder="Editorial opcional"
-                    className="w-full h-10 px-3 rounded-xl bg-black/50 border border-[var(--border-color)] text-sm text-white focus:outline-none focus:border-[var(--accent-pink)]"
-                  />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs text-[var(--text-muted)] mb-1">Serie / Saga</label>
+                    <input
+                      type="text"
+                      value={editSeries}
+                      onChange={(e) => setEditSeries(e.target.value)}
+                      placeholder="Nombre de la saga"
+                      className="w-full h-10 px-3 rounded-xl bg-black/50 border border-[var(--border-color)] text-sm text-white focus:outline-none focus:border-[var(--accent-pink)]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-[var(--text-muted)] mb-1">Editorial / Colección</label>
+                    <input
+                      type="text"
+                      value={editPublisher}
+                      onChange={(e) => setEditPublisher(e.target.value)}
+                      placeholder="Editorial opcional"
+                      className="w-full h-10 px-3 rounded-xl bg-black/50 border border-[var(--border-color)] text-sm text-white focus:outline-none focus:border-[var(--accent-pink)]"
+                    />
+                  </div>
                 </div>
 
                 <div>
@@ -547,7 +574,7 @@ export const BookDetailModal: React.FC<BookDetailModalProps> = ({
                 </div>
 
                 {/* Reading Status Segmented Control */}
-                <div className="flex flex-wrap items-center gap-1.5 p-1 bg-black/40 border border-white/10 rounded-xl w-fit">
+                <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5 p-1 bg-black/40 border border-white/10 rounded-xl w-full sm:w-fit">
                   {(
                     [
                       { id: 'unread', label: 'Por leer' },
@@ -562,7 +589,7 @@ export const BookDetailModal: React.FC<BookDetailModalProps> = ({
                         key={st.id}
                         type="button"
                         onClick={(e) => onChangeCategory(book.id, st.id, e)}
-                        className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap shrink-0 cursor-pointer ${
+                        className={`min-h-[36px] px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center justify-center text-center cursor-pointer ${
                           active
                             ? st.id === 'completed'
                               ? 'bg-emerald-500 text-black shadow-sm'
@@ -905,9 +932,9 @@ export const BookDetailModal: React.FC<BookDetailModalProps> = ({
                   )}
                 </div>
 
-                {/* User's Saved Notes & Bookmarks Summary */}
-                {(quotesCountForBook > 0 || bookmarksCountForBook > 0) && (
-                  <div className="flex items-center gap-4 text-xs text-[var(--text-muted)] border-t border-white/10 pt-3">
+                {/* User's Saved Notes, Bookmarks & Journal Summary */}
+                {(quotesCountForBook > 0 || bookmarksCountForBook > 0 || journalCountForBook > 0) && (
+                  <div className="flex flex-wrap items-center gap-4 text-xs text-[var(--text-muted)] border-t border-white/10 pt-3">
                     {quotesCountForBook > 0 && (
                       <span className="flex items-center gap-1.5">
                         <QuoteIcon className="w-3.5 h-3.5 text-[var(--accent-pink)]" />
@@ -920,23 +947,50 @@ export const BookDetailModal: React.FC<BookDetailModalProps> = ({
                         <span>{bookmarksCountForBook} {bookmarksCountForBook === 1 ? 'marcador' : 'marcadores'}</span>
                       </span>
                     )}
+                    {journalCountForBook > 0 && (
+                      <span className="flex items-center gap-1.5">
+                        <NotebookPen className="w-3.5 h-3.5 text-[var(--accent-purple)]" />
+                        <span>{journalCountForBook} {journalCountForBook === 1 ? 'entrada en el diario' : 'entradas en el diario'}</span>
+                      </span>
+                    )}
                   </div>
                 )}
 
-                {/* Primary CTA: Enter Reader */}
-                <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                {/* Primary CTA: Enter Reader + Quick Journal Link */}
+                <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
                   <button
                     type="button"
                     onClick={() => onEnterReader(book)}
-                    className="flex-1 min-h-[48px] px-6 py-3 rounded-xl bg-gradient-to-r from-[var(--accent-pink)] to-[var(--accent-purple)] hover:opacity-95 text-black font-extrabold text-sm shadow-lg transition active:scale-[0.99] flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
+                    className="flex-1 min-h-[48px] px-4 sm:px-6 py-3 rounded-xl bg-gradient-to-r from-[var(--accent-pink)] to-[var(--accent-purple)] hover:opacity-95 text-black font-extrabold text-xs sm:text-sm shadow-lg transition active:scale-[0.99] flex items-center justify-center gap-2 text-center leading-tight cursor-pointer"
                   >
-                    <BookOpen className="w-4 h-4" />
+                    <BookOpen className="w-4 h-4 shrink-0" />
                     <span>
                       {(book.currentPage || 1) > 1
-                        ? `Continuar lectura · Pág. ${book.currentPage}`
+                        ? `Continuar · Pág. ${book.currentPage}`
                         : 'Entrar al lector'}
                     </span>
                   </button>
+
+                  {onOpenJournalForBook && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenJournalForBook(book)}
+                      className="min-h-[48px] px-4 py-3 rounded-xl bg-black/45 hover:bg-white/10 border border-[var(--border-color)] hover:border-[var(--accent-pink)] text-[var(--text-main)] font-bold text-xs sm:text-sm transition active:scale-[0.99] flex items-center justify-center gap-2 text-center leading-tight cursor-pointer"
+                      title={
+                        isVip
+                          ? 'Escribir una reflexión sobre este libro en tu Diario de Lectura'
+                          : 'Función VIP: Suscríbete para usar el Diario de Lectura (Journal)'
+                      }
+                    >
+                      <NotebookPen className="w-4 h-4 text-[var(--accent-pink)] shrink-0" />
+                      <span>Escribir en el Journal</span>
+                      {!isVip && (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-400/40 text-amber-300 font-bold shrink-0">
+                          VIP 👑
+                        </span>
+                      )}
+                    </button>
+                  )}
                 </div>
               </>
             )}

@@ -44,6 +44,8 @@ export interface ParsedEpub {
   publisher?: string;
   publishedYear?: string;
   language?: string;
+  series?: string;
+  seriesIndex?: number;
   chapters: ParsedEpubChapter[];
   pages: string[]; // Formatted readable pages/segments
 }
@@ -84,6 +86,89 @@ const getOpfTagTexts = (opfDoc: Document, localName: string): string[] => {
   return results;
 };
 
+const extractOpfSeriesInfo = (
+  opfDoc: Document
+): { series?: string; seriesIndex?: number } => {
+  const metas = Array.from(opfDoc.getElementsByTagNameNS('*', 'meta'));
+  const allMetas =
+    metas.length > 0 ? metas : Array.from(opfDoc.querySelectorAll('meta'));
+
+  let series: string | undefined;
+  let seriesIndex: number | undefined;
+
+  // 1. EPUB 3 belongs-to-collection + refines
+  const collectionNodes = allMetas.filter(
+    (m) => (m.getAttribute('property') || '').trim().toLowerCase() === 'belongs-to-collection'
+  );
+
+  for (const colNode of collectionNodes) {
+    const candidateName = (colNode.textContent || colNode.getAttribute('content') || '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!candidateName) continue;
+
+    const colId = colNode.getAttribute('id')?.trim();
+    let colType = '';
+    let posRaw = '';
+
+    if (colId) {
+      for (const m of allMetas) {
+        const refines = (m.getAttribute('refines') || '').trim();
+        if (refines === `#${colId}` || refines === colId) {
+          const prop = (m.getAttribute('property') || '').trim().toLowerCase();
+          const val = (m.textContent || m.getAttribute('content') || '').trim();
+          if (prop === 'collection-type') colType = val.toLowerCase();
+          if (prop === 'group-position') posRaw = val;
+        }
+      }
+    }
+
+    // Prefer explicit "series" collection-type if multiple collections exist
+    if (!series || colType === 'series') {
+      series = candidateName;
+      if (posRaw) {
+        const parsedPos = Number.parseFloat(posRaw.replace(',', '.'));
+        if (Number.isFinite(parsedPos) && parsedPos > 0) {
+          seriesIndex = parsedPos;
+        }
+      }
+      if (colType === 'series') break;
+    }
+  }
+
+  // 2. EPUB 2 / Calibre <meta name="calibre:series" content="..."/>
+  if (!series) {
+    for (const m of allMetas) {
+      const name = (m.getAttribute('name') || '').trim().toLowerCase();
+      const content = (m.getAttribute('content') || m.textContent || '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (!content) continue;
+      if (name === 'calibre:series' || name === 'series') {
+        series = content;
+      } else if (name === 'calibre:series_index' || name === 'series_index') {
+        const parsedPos = Number.parseFloat(content.replace(',', '.'));
+        if (Number.isFinite(parsedPos) && parsedPos > 0) {
+          seriesIndex = parsedPos;
+        }
+      }
+    }
+  } else if (seriesIndex === undefined) {
+    for (const m of allMetas) {
+      const name = (m.getAttribute('name') || '').trim().toLowerCase();
+      if (name === 'calibre:series_index' || name === 'series_index') {
+        const content = (m.getAttribute('content') || m.textContent || '').trim();
+        const parsedPos = Number.parseFloat(content.replace(',', '.'));
+        if (Number.isFinite(parsedPos) && parsedPos > 0) {
+          seriesIndex = parsedPos;
+        }
+      }
+    }
+  }
+
+  return { series, seriesIndex };
+};
+
 export interface ParsedEpubMetadata {
   title: string;
   author: string;
@@ -93,6 +178,8 @@ export interface ParsedEpubMetadata {
   publisher?: string;
   publishedYear?: string;
   language?: string;
+  series?: string;
+  seriesIndex?: number;
   spineCount: number;
 }
 
@@ -233,6 +320,7 @@ export async function parseEpubMetadataOnly(data: ArrayBuffer | Blob): Promise<P
   const rawDate = getOpfTagTexts(opfDoc, 'date')[0] || '';
   const yearMatch = rawDate.match(/\b(1[4-9]\d{2}|20\d{2})\b/);
   const publishedYear = yearMatch ? yearMatch[1] : undefined;
+  const { series, seriesIndex } = extractOpfSeriesInfo(opfDoc);
 
   const subjectSet = new Set<string>();
   getOpfTagTexts(opfDoc, 'subject').forEach((raw) => {
@@ -405,6 +493,8 @@ export async function parseEpubMetadataOnly(data: ArrayBuffer | Blob): Promise<P
     publisher,
     publishedYear,
     language,
+    series,
+    seriesIndex,
     spineCount,
   };
 }
@@ -456,6 +546,7 @@ export async function parseEpubFile(data: ArrayBuffer | Blob): Promise<ParsedEpu
   const rawDate = getOpfTagTexts(opfDoc, 'date')[0] || '';
   const yearMatch = rawDate.match(/\b(1[4-9]\d{2}|20\d{2})\b/);
   const publishedYear = yearMatch ? yearMatch[1] : undefined;
+  const { series, seriesIndex } = extractOpfSeriesInfo(opfDoc);
 
   const subjectSet = new Set<string>();
   getOpfTagTexts(opfDoc, 'subject').forEach((raw) => {
@@ -748,6 +839,8 @@ export async function parseEpubFile(data: ArrayBuffer | Blob): Promise<ParsedEpu
     publisher,
     publishedYear,
     language,
+    series,
+    seriesIndex,
     chapters,
     pages
   };

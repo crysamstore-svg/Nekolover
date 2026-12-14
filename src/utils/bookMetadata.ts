@@ -271,9 +271,11 @@ export function extractTxtDescription(content?: string[]): string | undefined {
 
 /**
  * Extracts PDF metadata (Title, Author, Subject/Keywords, Synopsis) and renders a cover thumbnail
- * from page 1 if available in IndexedDB.
+ * from page 1 directly from any PDF Blob/File/ArrayBuffer.
  */
-export async function extractPdfMetadataFromDB(bookId: string): Promise<LocalPdfMetadata | null> {
+export async function extractPdfMetadataFromBlob(
+  stored: Blob | ArrayBuffer
+): Promise<LocalPdfMetadata | null> {
   try {
     let pdfjsLib = (window as any)?.pdfjsLib;
     if (!pdfjsLib) {
@@ -288,9 +290,6 @@ export async function extractPdfMetadataFromDB(bookId: string): Promise<LocalPdf
     if (pdfjsLib.GlobalWorkerOptions && !pdfjsLib.GlobalWorkerOptions.workerSrc) {
       pdfjsLib.GlobalWorkerOptions.workerSrc = '/vendor/pdfjs/pdf.worker.min.js';
     }
-
-    const stored = await getFileFromDB(bookId);
-    if (!stored) return null;
 
     const buffer =
       stored instanceof Blob ? await stored.arrayBuffer() : (stored as ArrayBuffer).slice(0);
@@ -397,6 +396,20 @@ export async function extractPdfMetadataFromDB(bookId: string): Promise<LocalPdf
       totalPages: typeof pdf.numPages === 'number' ? pdf.numPages : undefined,
       coverImage,
     };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Extracts PDF metadata (Title, Author, Subject/Keywords, Synopsis) and renders a cover thumbnail
+ * from page 1 if available in IndexedDB.
+ */
+export async function extractPdfMetadataFromDB(bookId: string): Promise<LocalPdfMetadata | null> {
+  try {
+    const stored = await getFileFromDB(bookId);
+    if (!stored) return null;
+    return await extractPdfMetadataFromBlob(stored);
   } catch {
     return null;
   }
@@ -938,6 +951,8 @@ export async function extractMetadataFromBookFile(
           publisher: parsed.publisher || workingBook.publisher,
           publishedYear: parsed.publishedYear || workingBook.publishedYear,
           language: parsed.language || workingBook.language,
+          series: parsed.series || workingBook.series,
+          seriesIndex: parsed.seriesIndex ?? workingBook.seriesIndex,
           totalPages: workingBook.totalPages <= 1 && parsed.spineCount ? parsed.spineCount : workingBook.totalPages,
           metadataSource: 'epub',
           metadataFetchedAt: Date.now(),

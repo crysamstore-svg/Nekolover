@@ -90,7 +90,7 @@ interface SettingsViewProps {
   onExportBackup?: () => void;
   onImportBackup?: (file: File) => void;
   isVip?: boolean;
-  onOpenVipModal?: (reason?: 'music' | 'fonts' | 'shelf_bg' | 'stickers' | 'highlights' | 'notes' | 'shelf_decor') => void;
+  onOpenVipModal?: (reason?: 'music' | 'fonts' | 'shelf_bg' | 'stickers' | 'highlights' | 'notes' | 'shelf_decor' | 'journal') => void;
 }
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
@@ -258,77 +258,77 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       </div>
 
       {/* Settings Navigation Tabs */}
-      <div className="flex items-center space-x-2 overflow-x-auto pb-2.5 mb-5 sm:mb-6 -mx-1 px-1 scrollbar-none">
+      <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5 sm:gap-2 pb-2 mb-5 sm:mb-6">
         <button
           onClick={() => setActiveTab('contrast')}
-          className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 shrink-0 ${
+          className={`min-h-[40px] px-2.5 sm:px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 text-center ${
             activeTab === 'contrast'
               ? 'bg-[var(--accent-pink)] text-black shadow-lg'
               : 'bg-black/40 text-[var(--text-muted)] hover:text-white border border-[var(--border-color)]'
           }`}
         >
-          <Sun className="w-3.5 h-3.5" />
-          <span>Modo de Contraste</span>
+          <Sun className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">Contraste</span>
         </button>
 
         <button
           onClick={() => setActiveTab('typography')}
-          className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 shrink-0 ${
+          className={`min-h-[40px] px-2.5 sm:px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 text-center ${
             activeTab === 'typography'
               ? 'bg-[var(--accent-pink)] text-black shadow-lg'
               : 'bg-black/40 text-[var(--text-muted)] hover:text-white border border-[var(--border-color)]'
           }`}
         >
-          <Type className="w-3.5 h-3.5" />
-          <span>Tipografía</span>
+          <Type className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">Tipografía</span>
         </button>
 
         <button
           onClick={() => setActiveTab('margins')}
-          className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 shrink-0 ${
+          className={`min-h-[40px] px-2.5 sm:px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 text-center ${
             activeTab === 'margins'
               ? 'bg-[var(--accent-pink)] text-black shadow-lg'
               : 'bg-black/40 text-[var(--text-muted)] hover:text-white border border-[var(--border-color)]'
           }`}
         >
-          <Sliders className="w-3.5 h-3.5" />
-          <span>Espacio & Márgenes</span>
+          <Sliders className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">Márgenes</span>
         </button>
 
         <button
           onClick={() => setActiveTab('header')}
-          className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 shrink-0 ${
+          className={`min-h-[40px] px-2.5 sm:px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 text-center ${
             activeTab === 'header'
               ? 'bg-[var(--accent-pink)] text-black shadow-lg'
               : 'bg-black/40 text-[var(--text-muted)] hover:text-white border border-[var(--border-color)]'
           }`}
         >
-          <Layout className="w-3.5 h-3.5" />
-          <span>Botones del Header</span>
+          <Layout className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">Cabecera</span>
         </button>
 
         <button
           onClick={() => setActiveTab('shelf')}
-          className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 shrink-0 ${
+          className={`min-h-[40px] px-2.5 sm:px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 text-center ${
             activeTab === 'shelf'
               ? 'bg-[var(--accent-pink)] text-black shadow-lg'
               : 'bg-black/40 text-[var(--text-muted)] hover:text-white border border-[var(--border-color)]'
           }`}
         >
-          <BookOpen className="w-3.5 h-3.5" />
-          <span>Mi Estantería</span>
+          <BookOpen className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">Estantería</span>
         </button>
 
         <button
           onClick={() => setActiveTab('legal')}
-          className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 shrink-0 ${
+          className={`min-h-[40px] px-2.5 sm:px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 text-center ${
             activeTab === 'legal'
               ? 'bg-amber-400 text-black shadow-lg'
               : 'bg-black/40 text-amber-300 hover:text-white border border-amber-400/30'
           }`}
         >
-          <Scale className="w-3.5 h-3.5" />
-          <span>Legal & Privacidad</span>
+          <Scale className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">Legalidad</span>
         </button>
       </div>
 

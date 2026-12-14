@@ -8,6 +8,8 @@ export type ShelfViewMode = 'mixed' | 'covers' | 'spines' | 'stacks';
 
 export type BookShelfOrientation = 'spine' | 'flat' | 'cover';
 
+export type FolderOrganizeMode = 'series' | 'author' | 'both' | 'none';
+
 export interface Book {
   id: string;
   title: string;
@@ -25,6 +27,9 @@ export interface Book {
   publishedYear?: string;
   language?: string;
   isbn?: string;
+  series?: string;
+  seriesIndex?: number;
+  folderPath?: string;
   metadataSource?: 'epub' | 'pdf' | 'text' | 'public_api' | 'manual' | 'default';
   metadataFetchedAt?: number;
   fileName?: string;
@@ -42,6 +47,7 @@ export interface BookCollection {
   id: string;
   name: string;
   emoji: string;
+  kind?: 'series' | 'author' | 'folder' | 'manual';
   createdAt: number;
 }
 
@@ -296,5 +302,56 @@ export interface MusicTrack {
   isCustom: boolean;
   type?: 'soundscape-rain' | 'soundscape-purr' | 'file';
   addedAt: number;
+}
+
+export type JournalMoodId =
+  | 'enamorada'
+  | 'intrigada'
+  | 'destrozada'
+  | 'inspirada'
+  | 'relajada'
+  | 'emocionada';
+
+export type JournalCategoryMotif =
+  | 'dagger-roses'
+  | 'mafia-crown'
+  | 'moon-crystal'
+  | 'rose-ribbon'
+  | 'raven-key'
+  | 'skull-candle'
+  | 'stars-compass'
+  | 'cat-quill';
+
+export interface JournalCategory {
+  id: string;
+  name: string;
+  subtitle: string;
+  coverImage?: string;
+  accentHex: string;
+  bgFromHex: string;
+  bgToHex: string;
+  motif: JournalCategoryMotif;
+  isCustom?: boolean;
+  createdAt?: number;
+}
+
+export interface JournalEntry {
+  id: string;
+  categoryId?: string;
+  date: string; // YYYY-MM-DD
+  title: string;
+  content: string;
+  bookId?: string;
+  bookTitle?: string;
+  bookAuthor?: string;
+  bookCover?: string;
+  bookColor?: string;
+  mood?: JournalMoodId;
+  rating?: number; // 1 to 5
+  pagesRead?: number;
+  prompt?: string;
+  favoriteQuote?: string;
+  createdAt: number;
+  updatedAt?: number;
 }
 
