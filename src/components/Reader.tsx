@@ -473,6 +473,23 @@ export const Reader: React.FC<ReaderProps> = ({
   const [selectionPos, setSelectionPos] = useState<{ x: number; y: number } | null>(null);
   const [showColorPicker, setShowColorPicker] = useState<boolean>(false);
   const [toastHighlight, setToastHighlight] = useState<string | null>(null);
+  const toastHighlightTimerRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (!toastHighlight) return;
+    if (toastHighlightTimerRef.current !== null) {
+      window.clearTimeout(toastHighlightTimerRef.current);
+    }
+    toastHighlightTimerRef.current = window.setTimeout(() => {
+      toastHighlightTimerRef.current = null;
+      setToastHighlight(null);
+    }, 3200);
+    return () => {
+      if (toastHighlightTimerRef.current !== null) {
+        window.clearTimeout(toastHighlightTimerRef.current);
+        toastHighlightTimerRef.current = null;
+      }
+    };
+  }, [toastHighlight]);
   const [isPdfQuoteInputOpen, setIsPdfQuoteInputOpen] = useState(false);
   const [pdfQuoteDraft, setPdfQuoteDraft] = useState('');
 
@@ -1898,6 +1915,31 @@ export const Reader: React.FC<ReaderProps> = ({
   const emptyPagesSkippedRef = useRef<number>(0);
   const ttsPendingPageStartRef = useRef<boolean>(false);
   const expectedAndroidUttIdRef = useRef<string | null>(null);
+  const activeUtteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const ttsSpeakDelayTimerRef = useRef<number | null>(null);
+
+  const clearPendingTtsTimer = useCallback(() => {
+    if (ttsSpeakDelayTimerRef.current !== null) {
+      window.clearTimeout(ttsSpeakDelayTimerRef.current);
+      ttsSpeakDelayTimerRef.current = null;
+    }
+  }, []);
+
+  const resolveWebSpeechVoice = useCallback(
+    (voices: SpeechSynthesisVoice[], requestedId: string): SpeechSynthesisVoice | undefined => {
+      if (!voices || voices.length === 0) return undefined;
+      if (requestedId) {
+        const exact = voices.find((v) => (v.voiceURI || v.name) === requestedId);
+        if (exact) return exact;
+      }
+      const esLocal = voices.find((v) => v.lang?.toLowerCase().startsWith('es') && v.localService);
+      if (esLocal) return esLocal;
+      const esAny = voices.find((v) => v.lang?.toLowerCase().startsWith('es'));
+      if (esAny) return esAny;
+      return voices.find((v) => v.default) || voices[0];
+    },
+    []
+  );
 
   const refreshTtsVoices = useCallback(() => {
     const collected: TtsVoiceOption[] = [];
@@ -1945,6 +1987,7 @@ export const Reader: React.FC<ReaderProps> = ({
         synth.addEventListener?.('voiceschanged', refreshTtsVoices);
       } catch {}
     }
+    window.addEventListener('neko-android-tts-ready', refreshTtsVoices);
     return () => {
       window.clearTimeout(t1);
       window.clearTimeout(t2);
@@ -1953,6 +1996,7 @@ export const Reader: React.FC<ReaderProps> = ({
           synth.removeEventListener?.('voiceschanged', refreshTtsVoices);
         } catch {}
       }
+      window.removeEventListener('neko-android-tts-ready', refreshTtsVoices);
     };
   }, [refreshTtsVoices]);
 
@@ -1973,11 +2017,13 @@ export const Reader: React.FC<ReaderProps> = ({
   }, []);
 
   const stopReadAloud = useCallback(() => {
+    clearPendingTtsTimer();
     ttsSessionTokenRef.current += 1;
     ttsActiveFlagRef.current = false;
     ttsPausedRef.current = false;
     ttsPendingPageStartRef.current = false;
     expectedAndroidUttIdRef.current = null;
+    activeUtteranceRef.current = null;
     emptyPagesSkippedRef.current = 0;
     currentSegmentsRef.current = [];
     if (isAndroidNative && typeof nativeAndroidBridge?.stopSpeaking === 'function') {
@@ -1994,7 +2040,7 @@ export const Reader: React.FC<ReaderProps> = ({
     setTtsSegmentTotal(0);
     setIsTtsPaused(false);
     setIsReadingAloud(false);
-  }, [isAndroidNative, nativeAndroidBridge]);
+  }, [clearPendingTtsTimer, isAndroidNative, nativeAndroidBridge]);
 
   const speakSegmentAt = useCallback(
     (pageNum: number, segments: TtsSegment[], segIdx: number) => {
@@ -2014,6 +2060,7 @@ export const Reader: React.FC<ReaderProps> = ({
 
       const safeIdx = Math.max(0, segIdx);
       const seg = segments[safeIdx];
+      clearPendingTtsTimer();
       const token = ++ttsSessionTokenRef.current;
       currentSegmentsRef.current = segments;
       activeSegmentIdxRef.current = safeIdx;
@@ -2048,35 +2095,70 @@ export const Reader: React.FC<ReaderProps> = ({
 
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
         try {
-          window.speechSynthesis.cancel();
-          const utterance = new SpeechSynthesisUtterance(seg.text);
-          const voices = window.speechSynthesis.getVoices() || [];
-          const chosenVoice = voiceId
-            ? voices.find((v) => (v.voiceURI || v.name) === voiceId)
-            : voices.find((v) => v.lang?.toLowerCase().startsWith('es'));
-          if (chosenVoice) {
-            utterance.voice = chosenVoice;
-            utterance.lang = chosenVoice.lang || 'es-ES';
+          const synth = window.speechSynthesis;
+          const dispatchUtterance = (allowCustomVoice: boolean) => {
+            if (ttsSessionTokenRef.current !== token || !ttsActiveFlagRef.current || ttsPausedRef.current) {
+              return;
+            }
+            const utterance = new SpeechSynthesisUtterance(seg.text);
+            activeUtteranceRef.current = utterance;
+            const voices = synth.getVoices() || [];
+            const chosenVoice = allowCustomVoice
+              ? resolveWebSpeechVoice(voices, voiceId)
+              : resolveWebSpeechVoice(voices, '');
+            if (chosenVoice) {
+              utterance.voice = chosenVoice;
+              utterance.lang = chosenVoice.lang || 'es-ES';
+            } else {
+              utterance.lang = 'es-ES';
+            }
+            utterance.rate = rate;
+            utterance.onend = () => {
+              if (activeUtteranceRef.current === utterance) {
+                activeUtteranceRef.current = null;
+              }
+              if (ttsSessionTokenRef.current !== token || !ttsActiveFlagRef.current || ttsPausedRef.current) {
+                return;
+              }
+              speakSegmentAt(pageNum, segments, safeIdx + 1);
+            };
+            utterance.onerror = (ev: any) => {
+              if (activeUtteranceRef.current === utterance) {
+                activeUtteranceRef.current = null;
+              }
+              if (ttsSessionTokenRef.current !== token || !ttsActiveFlagRef.current || ttsPausedRef.current) {
+                return;
+              }
+              const errType = ev?.error;
+              if (errType === 'interrupted' || errType === 'canceled') return;
+              if (
+                allowCustomVoice &&
+                (errType === 'voice-unavailable' || errType === 'language-unavailable')
+              ) {
+                dispatchUtterance(false);
+                return;
+              }
+              stopReadAloud();
+              setToastHighlight('⚠️ No se pudo reproducir el audio de lectura en este dispositivo.');
+            };
+            if (synth.paused) {
+              try {
+                synth.resume();
+              } catch {}
+            }
+            synth.speak(utterance);
+          };
+
+          // Avoid calling cancel() synchronously before speak() when idle: Chromium cancels the new utterance on the same tick.
+          if (synth.speaking || synth.pending) {
+            synth.cancel();
+            ttsSpeakDelayTimerRef.current = window.setTimeout(() => {
+              ttsSpeakDelayTimerRef.current = null;
+              dispatchUtterance(true);
+            }, 65);
           } else {
-            utterance.lang = 'es-ES';
+            dispatchUtterance(true);
           }
-          utterance.rate = rate;
-          utterance.onend = () => {
-            if (ttsSessionTokenRef.current !== token || !ttsActiveFlagRef.current || ttsPausedRef.current) {
-              return;
-            }
-            speakSegmentAt(pageNum, segments, safeIdx + 1);
-          };
-          utterance.onerror = (ev: any) => {
-            if (ttsSessionTokenRef.current !== token || !ttsActiveFlagRef.current || ttsPausedRef.current) {
-              return;
-            }
-            const errType = ev?.error;
-            if (errType === 'interrupted' || errType === 'canceled') return;
-            stopReadAloud();
-            setToastHighlight('⚠️ Se interrumpió la lectura por voz.');
-          };
-          window.speechSynthesis.speak(utterance);
           return;
         } catch {}
       }
@@ -2084,7 +2166,7 @@ export const Reader: React.FC<ReaderProps> = ({
       stopReadAloud();
       setToastHighlight('⚠️ El motor de voz del dispositivo no está disponible.');
     },
-    [isAndroidNative, nativeAndroidBridge, stopReadAloud]
+    [clearPendingTtsTimer, isAndroidNative, nativeAndroidBridge, resolveWebSpeechVoice, stopReadAloud]
   );
 
   const extractCurrentPageSegments = useCallback((): TtsSegment[] => {
@@ -2143,8 +2225,10 @@ export const Reader: React.FC<ReaderProps> = ({
       return;
     }
     if (ttsActiveFlagRef.current) {
+      clearPendingTtsTimer();
       ttsSessionTokenRef.current += 1;
       expectedAndroidUttIdRef.current = null;
+      activeUtteranceRef.current = null;
       if (isAndroidNative && typeof nativeAndroidBridge?.stopSpeaking === 'function') {
         try {
           nativeAndroidBridge.stopSpeaking();
@@ -2324,13 +2408,36 @@ export const Reader: React.FC<ReaderProps> = ({
       return;
     }
 
+    refreshTtsVoices();
+
+    if (loadingFile || (book.type === 'pdf' && pdfPageLoading)) {
+      ttsActiveFlagRef.current = true;
+      ttsPausedRef.current = false;
+      ttsPendingPageStartRef.current = true;
+      emptyPagesSkippedRef.current = 0;
+      setIsTtsPaused(false);
+      setIsReadingAloud(true);
+      setToastHighlight('🔊 Preparando lectura por voz...');
+      return;
+    }
+
     const segments = extractCurrentPageSegments();
     if (segments.length === 0) {
+      if (currentPage < totalPages) {
+        ttsActiveFlagRef.current = true;
+        ttsPausedRef.current = false;
+        ttsPendingPageStartRef.current = true;
+        emptyPagesSkippedRef.current = 1;
+        setIsTtsPaused(false);
+        setIsReadingAloud(true);
+        setToastHighlight('🔊 Avanzando a la siguiente página con texto...');
+        changePageRef.current(1);
+        return;
+      }
       setToastHighlight('⚠️ No hay texto legible en esta página para narrar.');
       return;
     }
 
-    refreshTtsVoices();
     ttsActiveFlagRef.current = true;
     ttsPausedRef.current = false;
     ttsPendingPageStartRef.current = false;
@@ -2357,9 +2464,11 @@ export const Reader: React.FC<ReaderProps> = ({
         }
       }
     } else {
+      clearPendingTtsTimer();
       ttsPausedRef.current = true;
       ttsSessionTokenRef.current += 1;
       expectedAndroidUttIdRef.current = null;
+      activeUtteranceRef.current = null;
       if (isAndroidNative && typeof nativeAndroidBridge?.stopSpeaking === 'function') {
         try {
           nativeAndroidBridge.stopSpeaking();
@@ -2448,28 +2557,63 @@ export const Reader: React.FC<ReaderProps> = ({
       typeof nativeAndroidBridge?.speakSegment === 'function'
     ) {
       try {
-        nativeAndroidBridge.speakSegment(sample, ttsRateRef.current, voiceId || '', 'neko_preview_voice');
-        return;
+        const ok = Boolean(
+          nativeAndroidBridge.speakSegment(sample, ttsRateRef.current, voiceId || '', 'neko_preview_voice')
+        );
+        if (ok) {
+          setToastHighlight('🔊 Reproduciendo muestra de voz...');
+          return;
+        }
       } catch {}
     }
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       try {
-        window.speechSynthesis.cancel();
-        const u = new SpeechSynthesisUtterance(sample);
-        const voices = window.speechSynthesis.getVoices() || [];
-        const chosen = voiceId
-          ? voices.find((v) => (v.voiceURI || v.name) === voiceId)
-          : voices.find((v) => v.lang?.toLowerCase().startsWith('es'));
-        if (chosen) {
-          u.voice = chosen;
-          u.lang = chosen.lang || 'es-ES';
+        clearPendingTtsTimer();
+        const synth = window.speechSynthesis;
+        const dispatchPreview = () => {
+          const u = new SpeechSynthesisUtterance(sample);
+          activeUtteranceRef.current = u;
+          const voices = synth.getVoices() || [];
+          const chosen = resolveWebSpeechVoice(voices, voiceId);
+          if (chosen) {
+            u.voice = chosen;
+            u.lang = chosen.lang || 'es-ES';
+          } else {
+            u.lang = 'es-ES';
+          }
+          u.rate = ttsRateRef.current;
+          u.onend = () => {
+            if (activeUtteranceRef.current === u) {
+              activeUtteranceRef.current = null;
+            }
+          };
+          u.onerror = () => {
+            if (activeUtteranceRef.current === u) {
+              activeUtteranceRef.current = null;
+            }
+          };
+          if (synth.paused) {
+            try {
+              synth.resume();
+            } catch {}
+          }
+          synth.speak(u);
+          setToastHighlight('🔊 Reproduciendo muestra de voz...');
+        };
+
+        if (synth.speaking || synth.pending) {
+          synth.cancel();
+          ttsSpeakDelayTimerRef.current = window.setTimeout(() => {
+            ttsSpeakDelayTimerRef.current = null;
+            dispatchPreview();
+          }, 65);
         } else {
-          u.lang = 'es-ES';
+          dispatchPreview();
         }
-        u.rate = ttsRateRef.current;
-        window.speechSynthesis.speak(u);
+        return;
       } catch {}
     }
+    setToastHighlight('⚠️ El motor de voz del dispositivo no está disponible.');
   };
 
   // Get selected text for quoting
@@ -4205,9 +4349,15 @@ export const Reader: React.FC<ReaderProps> = ({
         onClose={() => setIsMusicModalOpen(false)}
         onToast={(msg) => {
           setToastHighlight(msg);
-          setTimeout(() => setToastHighlight(null), 3000);
         }}
       />
+
+      {/* Reader Feedback Toast */}
+      {toastHighlight && (
+        <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 max-w-[92vw] sm:max-w-md bg-[var(--card-bg)]/95 border border-[var(--accent-pink)] text-white px-3.5 py-2 rounded-2xl shadow-2xl modal-animate pointer-events-none backdrop-blur-md flex items-center gap-2">
+          <span className="text-xs font-semibold leading-snug text-center">{toastHighlight}</span>
+        </div>
+      )}
 
       {/* Drawer de Índice de Capítulos, Buscador y Notas/Marcadores del Libro */}
       {isIndexDrawerOpen && (

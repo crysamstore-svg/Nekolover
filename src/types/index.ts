@@ -355,3 +355,19 @@ export interface JournalEntry {
   updatedAt?: number;
 }
 
+export type WishlistPriority = 'alta' | 'media' | 'baja';
+
+export type WishlistFormat = 'cualquiera' | 'epub' | 'pdf' | 'fisico';
+
+export interface WishlistItem {
+  id: string;
+  title: string;
+  author?: string;
+  series?: string;
+  format?: WishlistFormat;
+  priority: WishlistPriority;
+  notes?: string;
+  acquired: boolean;
+  createdAt: number;
+  updatedAt?: number;
+}

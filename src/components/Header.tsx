@@ -19,6 +19,7 @@ import {
   Volume2,
   Palette,
   X,
+  BookPlus,
 } from 'lucide-react';
 import { FolderOrganizeMode } from '../types';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -30,6 +31,7 @@ export type HeaderSectionView =
   | 'journal'
   | 'bookmarks'
   | 'stats'
+  | 'wishlist'
   | 'settings'
   | 'vip';
 
@@ -55,6 +57,7 @@ interface HeaderProps {
   quotesCount?: number;
   journalCount?: number;
   bookmarksCount?: number;
+  wishlistCount?: number;
   isNightMode?: boolean;
   onToggleNightMode?: () => void;
   onOpenAudioModal?: () => void;
@@ -82,6 +85,7 @@ export const Header: React.FC<HeaderProps> = ({
   quotesCount = 0,
   journalCount = 0,
   bookmarksCount = 0,
+  wishlistCount = 0,
   isNightMode = false,
   onToggleNightMode,
   onOpenAudioModal,
@@ -429,6 +433,28 @@ export const Header: React.FC<HeaderProps> = ({
                     <BarChart3 className="w-3.5 h-3.5 text-[var(--accent-purple)] shrink-0" />
                     <span className="truncate">Estadísticas de lectura</span>
                   </span>
+                </button>
+
+                {/* Lista de Deseos */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMoreMenuOpen(false);
+                    onSwitchView('wishlist');
+                  }}
+                  className={`w-full px-3 py-2 rounded-xl text-xs font-semibold hover:bg-white/10 flex items-center justify-between transition cursor-pointer ${
+                    currentView === 'wishlist' ? 'bg-[var(--accent-pink)]/15 text-white' : 'text-[var(--text-main)]'
+                  }`}
+                >
+                  <span className="flex items-center gap-2 min-w-0">
+                    <BookPlus className="w-3.5 h-3.5 text-[var(--accent-pink)] shrink-0" />
+                    <span className="truncate">Lista de deseos</span>
+                  </span>
+                  {wishlistCount > 0 && (
+                    <span className="text-[10px] px-1.5 py-0.5 rounded-full font-bold bg-[var(--accent-pink)]/20 text-[var(--accent-pink)] tabular-nums shrink-0">
+                      {wishlistCount}
+                    </span>
+                  )}
                 </button>
 
                 <div className="my-1 border-t border-white/10" />

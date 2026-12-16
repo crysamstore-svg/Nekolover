@@ -23,6 +23,7 @@ import {
   Plus,
   RotateCw,
   Sparkles,
+  BookPlus,
 } from 'lucide-react';
 import {
   BookcaseChristmasGarland,
@@ -116,11 +117,13 @@ interface BookshelfProps {
   onReorderBooks?: (newBooks: Book[]) => void;
   onNavigateToStats?: () => void;
   onOpenSettings?: () => void;
+  onOpenWishlist?: () => void;
   // Header Action Buttons Props moved beside Search Bar
-  onSwitchView?: (view: 'library' | 'quotes' | 'journal' | 'bookmarks' | 'stats' | 'settings' | 'vip') => void;
+  onSwitchView?: (view: 'library' | 'quotes' | 'journal' | 'bookmarks' | 'stats' | 'wishlist' | 'settings' | 'vip') => void;
   quotesCount?: number;
   journalCount?: number;
   bookmarksCount?: number;
+  wishlistCount?: number;
   isNightMode?: boolean;
   onToggleNightMode?: () => void;
   onOpenThemeModal?: () => void;
@@ -178,6 +181,8 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
   shelfDecorConfig: propShelfDecorConfig,
   onUpdateShelfDecorConfig,
   isVip,
+  onOpenWishlist,
+  wishlistCount = 0,
   christmasMode = true,
   filtersOpen,
   onCloseFilters,
@@ -4513,6 +4518,27 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                   <span>Escaneo Manual</span>
                 </button>
               </div>
+
+              {onOpenWishlist && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsAutoOrganizeOpen(false);
+                    onOpenWishlist();
+                  }}
+                  className="w-full py-2.5 px-4 rounded-xl bg-black/50 border border-pink-400/40 hover:border-[var(--accent-pink)] text-white font-bold text-xs flex items-center justify-between gap-2 transition cursor-pointer"
+                >
+                  <span className="flex items-center gap-2 min-w-0">
+                    <BookPlus className="w-4 h-4 text-[var(--accent-pink)] shrink-0" />
+                    <span className="truncate">Lista de Deseos (Por conseguir)</span>
+                  </span>
+                  {wishlistCount > 0 && (
+                    <span className="px-2 py-0.5 rounded-full bg-[var(--accent-pink)]/20 text-[var(--accent-pink)] text-[10px] font-mono font-bold shrink-0">
+                      {wishlistCount}
+                    </span>
+                  )}
+                </button>
+              )}
             </div>
           </div>
         </div>

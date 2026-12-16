@@ -290,7 +290,13 @@ public class MainActivity extends AppCompatActivity {
                         @Override
                         public void onDone(String utteranceId) {
                             String safeId = utteranceId != null ? utteranceId : "";
-                            if ("neko_tts_final".equals(safeId) || safeId.startsWith("neko_seg_")) {
+                            if ("neko_preview_voice".equals(safeId)) {
+                                ttsSpeaking = false;
+                                dispatchJsEvent(
+                                    "neko-android-tts-state",
+                                    "{\"speaking\":false,\"completed\":true,\"utteranceId\":" + JSONObject.quote(safeId) + "}"
+                                );
+                            } else if ("neko_tts_final".equals(safeId) || safeId.startsWith("neko_seg_")) {
                                 ttsSpeaking = false;
                                 dispatchJsEvent(
                                     "neko-android-tts-state",
@@ -315,6 +321,7 @@ public class MainActivity extends AppCompatActivity {
                         }
                     });
                     ttsReady = true;
+                    dispatchJsEvent("neko-android-tts-ready", "{\"ready\":true}");
                 } else {
                     ttsReady = false;
                 }

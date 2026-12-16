@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react';
 import { Trash2, FolderSync, Loader2, UploadCloud, X, Crown } from 'lucide-react';
-import { Book, Quote, PageSticker, Bookmark, BookmarkStyleId, SavedBookmarkDesign, ThemeId, ReadingStatsData, TextHighlight, ReaderModeId, ShelfStyle, ShelfViewMode, ShelfBackgroundConfig, ShelfDecorConfig, ShelfDecorTheme, BookCollection, PageNote, FolderOrganizeMode, JournalEntry, JournalMoodId, JournalCategory, JournalCategoryMotif } from './types';
+import { Book, Quote, PageSticker, Bookmark, BookmarkStyleId, SavedBookmarkDesign, ThemeId, ReadingStatsData, TextHighlight, ReaderModeId, ShelfStyle, ShelfViewMode, ShelfBackgroundConfig, ShelfDecorConfig, ShelfDecorTheme, BookCollection, PageNote, FolderOrganizeMode, JournalEntry, JournalMoodId, JournalCategory, JournalCategoryMotif, WishlistItem, WishlistPriority, WishlistFormat } from './types';
 import { 
   DEFAULT_BOOKS, 
   DEFAULT_QUOTES, 
@@ -62,6 +62,7 @@ const SettingsView = lazy(() => import('./components/SettingsView').then((m) => 
 const LegalModal = lazy(() => import('./components/LegalModal').then((m) => ({ default: m.LegalModal })));
 const BookDetailModal = lazy(() => import('./components/BookDetailModal').then((m) => ({ default: m.BookDetailModal })));
 const JournalView = lazy(() => import('./components/JournalView').then((m) => ({ default: m.JournalView })));
+const WishlistView = lazy(() => import('./components/WishlistView').then((m) => ({ default: m.WishlistView })));
 
 const MAX_BOOK_FILE_BYTES = 100 * 1024 * 1024; // 100 MB (PDF/EPUB)
 const MAX_TEXT_FILE_BYTES = 20 * 1024 * 1024;  // 20 MB (TXT/MD)
@@ -144,6 +145,11 @@ export default function App() {
       (v): v is JournalCategory[] => Array.isArray(v)
     );
     return mergeJournalCategories(parsed);
+  });
+
+  const [wishlist, setWishlist] = useState<WishlistItem[]>(() => {
+    const saved = localStorage.getItem('nl_wishlist_books');
+    return safeJsonParse<WishlistItem[]>(saved, [], (v): v is WishlistItem[] => Array.isArray(v));
   });
 
   const [currentTheme, setCurrentTheme] = useState<ThemeId>(() => {
@@ -394,7 +400,7 @@ export default function App() {
   };
 
   // Navigation & Active Reading
-  const [currentView, setCurrentView] = useState<'library' | 'quotes' | 'journal' | 'bookmarks' | 'stats' | 'reader' | 'settings' | 'vip'>(() => {
+  const [currentView, setCurrentView] = useState<'library' | 'quotes' | 'journal' | 'bookmarks' | 'stats' | 'wishlist' | 'reader' | 'settings' | 'vip'>(() => {
     try {
       const params = new URLSearchParams(window.location.search);
       const viewParam = params.get('view');
@@ -603,6 +609,13 @@ export default function App() {
       localStorage.setItem('nl_journal_categories', JSON.stringify(journalCategories));
     } catch {}
   }, [journalCategories]);
+
+  // Sync wishlist books
+  useEffect(() => {
+    try {
+      localStorage.setItem('nl_wishlist_books', JSON.stringify(wishlist));
+    } catch {}
+  }, [wishlist]);
 
   const isDbInitializedRef = useRef(false);
 
@@ -2321,6 +2334,7 @@ export default function App() {
         pageNotes,
         journalEntries,
         journalCategories,
+        wishlist,
         readingStats,
         booksMeta: books.map((b) => ({
           id: b.id,
@@ -2380,6 +2394,7 @@ export default function App() {
     pageNotes,
     journalEntries,
     journalCategories,
+    wishlist,
     readingStats,
     books,
     currentTheme,
@@ -2406,7 +2421,7 @@ export default function App() {
       }
       const text = await file.text();
       const parsed = safeJsonParse<Record<string, any> | null>(text, null, isPlainRecord);
-      if (!parsed || (!Array.isArray(parsed.quotes) && !Array.isArray(parsed.collections) && !isPlainRecord(parsed.pageNotes) && !Array.isArray(parsed.journalEntries) && !Array.isArray(parsed.journalCategories))) {
+      if (!parsed || (!Array.isArray(parsed.quotes) && !Array.isArray(parsed.collections) && !isPlainRecord(parsed.pageNotes) && !Array.isArray(parsed.journalEntries) && !Array.isArray(parsed.journalCategories) && !Array.isArray(parsed.wishlist))) {
         showToast('⚠️ El archivo no es un respaldo válido de NekoLover Read.');
         return;
       }
@@ -2619,6 +2634,31 @@ export default function App() {
             createdAt: typeof c.createdAt === 'number' && Number.isFinite(c.createdAt) ? c.createdAt : undefined
           }));
         setJournalCategories(mergeJournalCategories(cleanCats));
+      }
+
+      if (Array.isArray(parsed.wishlist)) {
+        const validPriorities = new Set<WishlistPriority>(['alta', 'media', 'baja']);
+        const validFormats = new Set<WishlistFormat>(['cualquiera', 'epub', 'pdf', 'fisico']);
+        const cleanWishlist: WishlistItem[] = parsed.wishlist
+          .filter((w: any) => isPlainRecord(w) && typeof w.id === 'string' && typeof w.title === 'string')
+          .slice(0, 2000)
+          .map((w: any) => ({
+            id: String(w.id).slice(0, 80),
+            title: String(w.title).trim().slice(0, 180) || 'Libro deseado',
+            author: typeof w.author === 'string' && w.author.trim() ? w.author.trim().slice(0, 120) : undefined,
+            series: typeof w.series === 'string' && w.series.trim() ? w.series.trim().slice(0, 120) : undefined,
+            format: typeof w.format === 'string' && validFormats.has(w.format as WishlistFormat)
+              ? (w.format as WishlistFormat)
+              : 'cualquiera',
+            priority: typeof w.priority === 'string' && validPriorities.has(w.priority as WishlistPriority)
+              ? (w.priority as WishlistPriority)
+              : 'media',
+            notes: typeof w.notes === 'string' && w.notes.trim() ? w.notes.trim().slice(0, 600) : undefined,
+            acquired: Boolean(w.acquired),
+            createdAt: typeof w.createdAt === 'number' && Number.isFinite(w.createdAt) ? w.createdAt : Date.now(),
+            updatedAt: typeof w.updatedAt === 'number' && Number.isFinite(w.updatedAt) ? w.updatedAt : undefined
+          }));
+        setWishlist(cleanWishlist);
       }
 
       if (isPlainRecord(parsed.readingStats) && isPlainRecord(parsed.readingStats.dailyRecords) && Array.isArray(parsed.readingStats.sessions)) {
@@ -2919,6 +2959,50 @@ export default function App() {
         prev.map((e) => (e.categoryId === id ? { ...e, categoryId: 'general' } : e))
       );
       showToast('Categoría eliminada.');
+    },
+    [showToast]
+  );
+
+  // Wishlist CRUD
+  const handleCreateWishlistItem = useCallback(
+    (itemData: Omit<WishlistItem, 'id' | 'createdAt' | 'updatedAt'>) => {
+      const nextItem: WishlistItem = {
+        ...itemData,
+        id: `wish-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        createdAt: Date.now()
+      };
+      setWishlist((prev) => [nextItem, ...prev]);
+      showToast('💫 Libro guardado en tu Lista de Deseos.');
+    },
+    [showToast]
+  );
+
+  const handleUpdateWishlistItem = useCallback(
+    (updated: WishlistItem) => {
+      setWishlist((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+      showToast('✨ Lista de Deseos actualizada.');
+    },
+    [showToast]
+  );
+
+  const handleDeleteWishlistItem = useCallback(
+    (id: string) => {
+      setWishlist((prev) => prev.filter((item) => item.id !== id));
+      showToast('Libro eliminado de la Lista de Deseos.');
+    },
+    [showToast]
+  );
+
+  const handleToggleWishlistAcquired = useCallback(
+    (id: string) => {
+      setWishlist((prev) =>
+        prev.map((item) => {
+          if (item.id !== id) return item;
+          const nextAcquired = !item.acquired;
+          showToast(nextAcquired ? '✅ ¡Marcado como conseguido!' : '💫 Devuelto a libros por conseguir.');
+          return { ...item, acquired: nextAcquired, updatedAt: Date.now() };
+        })
+      );
     },
     [showToast]
   );
@@ -3444,6 +3528,7 @@ export default function App() {
         quotesCount={quotes.length}
         journalCount={journalEntries.length}
         bookmarksCount={bookmarks.length}
+        wishlistCount={wishlist.filter((w) => !w.acquired).length}
         isNightMode={isNightMode}
         onToggleNightMode={handleToggleNightMode}
         onOpenAudioModal={() => {
@@ -3497,6 +3582,8 @@ export default function App() {
             quotesCount={quotes.length}
             journalCount={journalEntries.length}
             bookmarksCount={bookmarks.length}
+            wishlistCount={wishlist.filter((w) => !w.acquired).length}
+            onOpenWishlist={() => setCurrentView('wishlist')}
             isNightMode={isNightMode}
             onToggleNightMode={handleToggleNightMode}
             onOpenThemeModal={() => setIsThemeModalOpen(true)}
@@ -3697,8 +3784,26 @@ export default function App() {
             <StatsPanel
               stats={readingStats}
               books={books}
+              wishlist={wishlist}
               onUpdateStats={setReadingStats}
               onNavigateToLibrary={() => setCurrentView('library')}
+              onOpenBook={handleOpenBook}
+              onChangeBookCategory={(id, category) => handleChangeCategory(id, category)}
+              onOpenWishlist={() => setCurrentView('wishlist')}
+              onToggleWishlistAcquired={handleToggleWishlistAcquired}
+            />
+          </Suspense>
+        )}
+
+        {currentView === 'wishlist' && (
+          <Suspense fallback={<div className="flex items-center justify-center py-24"><Loader2 className="w-7 h-7 animate-spin text-[var(--accent-pink)]" /></div>}>
+            <WishlistView
+              items={wishlist}
+              onCreateItem={handleCreateWishlistItem}
+              onUpdateItem={handleUpdateWishlistItem}
+              onDeleteItem={handleDeleteWishlistItem}
+              onToggleAcquired={handleToggleWishlistAcquired}
+              onOpenStats={() => setCurrentView('stats')}
             />
           </Suspense>
         )}
