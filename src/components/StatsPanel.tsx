@@ -17,9 +17,12 @@ import {
   BookPlus,
   Heart,
   Check,
+  Search,
+  Crown,
 } from 'lucide-react';
 import { ReadingAreaChart, ReadingBarChart } from './CustomReadingCharts';
-import { ReadingStatsData, Book, WishlistItem } from '../types';
+import { ReadingStatusBookShelf } from './ReadingStatusBookShelf';
+import { ReadingStatsData, Book, WishlistItem, VipFeatureReason } from '../types';
 import {
   getChartDataForDays,
   formatMinutes,
@@ -39,12 +42,62 @@ interface StatsPanelProps {
   onNavigateToLibrary: () => void;
   onOpenBook?: (book: Book) => void;
   onChangeBookCategory?: (id: string, category: Book['category']) => void;
+  onAddManualBook?: (data: {
+    title: string;
+    author?: string;
+    notes?: string;
+    category: 'reading' | 'unread' | 'completed';
+  }) => void;
+  onCreateWishlistItem?: (item: Omit<WishlistItem, 'id' | 'createdAt' | 'updatedAt'>) => void;
   onOpenWishlist?: () => void;
   onToggleWishlistAcquired?: (id: string) => void;
+  isVip?: boolean;
+  onOpenVipModal?: (reason?: VipFeatureReason) => void;
 }
 
 type StatsScreenTab = 'overview' | 'reading-status';
-type StatusFocusFilter = 'all' | 'completed' | 'reading' | 'want-to-read';
+type ModalBookCategory = 'completed' | 'reading' | 'want-to-read';
+
+const MODAL_CATEGORY_META: Record<
+  ModalBookCategory,
+  {
+    title: string;
+    subtitle: string;
+    targetBookCategory: 'completed' | 'reading' | 'unread';
+    headerBg: string;
+    accentBorder: string;
+    badgeText: string;
+    emptyText: string;
+  }
+> = {
+  completed: {
+    title: 'LEÍDO',
+    subtitle: 'El camino recorrido · Libros terminados',
+    targetBookCategory: 'completed',
+    headerBg: 'linear-gradient(135deg, #2b6770 0%, #173d44 100%)',
+    accentBorder: 'border-[#5aa7b3]/50',
+    badgeText: 'text-[#8ae0ec]',
+    emptyText: 'Aún no tienes libros marcados como Leído.',
+  },
+  reading: {
+    title: 'LEYENDO',
+    subtitle: 'En el presente · Páginas en curso',
+    targetBookCategory: 'reading',
+    headerBg: 'linear-gradient(135deg, #ab5a42 0%, #713524 100%)',
+    accentBorder: 'border-[#d6856c]/50',
+    badgeText: 'text-[#f7c59f]',
+    emptyText: 'Aún no tienes libros marcados como Leyendo.',
+  },
+  'want-to-read': {
+    title: 'POR LEER',
+    subtitle: 'Próximos destinos · Pendientes por descubrir',
+    targetBookCategory: 'unread',
+    headerBg: 'linear-gradient(135deg, #213757 0%, #0f1c2e 100%)',
+    accentBorder: 'border-[#7c9fd4]/50',
+    badgeText: 'text-[#b7d1f7]',
+    emptyText: 'Aún no tienes libros pendientes en Por leer.',
+  },
+};
 
 export const StatsPanel: React.FC<StatsPanelProps> = ({
   stats,
@@ -54,15 +107,29 @@ export const StatsPanel: React.FC<StatsPanelProps> = ({
   onNavigateToLibrary,
   onOpenBook,
   onChangeBookCategory,
+  onAddManualBook,
+  onCreateWishlistItem,
   onOpenWishlist,
   onToggleWishlistAcquired,
+  isVip = false,
+  onOpenVipModal,
 }) => {
-  const [activeScreen, setActiveScreen] = useState<StatsScreenTab>('overview');
-  const [statusFocus, setStatusFocus] = useState<StatusFocusFilter>('all');
+  const [activeScreen, setActiveScreen] = useState<StatsScreenTab>(
+    isVip ? 'reading-status' : 'overview'
+  );
+  const [modalCategory, setModalCategory] = useState<ModalBookCategory | null>(null);
   const [timeframe, setTimeframe] = useState<7 | 14 | 30>(14);
   const [showResetModal, setShowResetModal] = useState<boolean>(false);
   const [showSampleModal, setShowSampleModal] = useState<boolean>(false);
   const [resetNotice, setResetNotice] = useState<string | null>(null);
+
+  // Add/Manage modal form state
+  const [manualTitle, setManualTitle] = useState('');
+  const [manualAuthor, setManualAuthor] = useState('');
+  const [manualNotes, setManualNotes] = useState('');
+  const [wantDestination, setWantDestination] = useState<'shelf' | 'wishlist'>('shelf');
+  const [libraryFilterQuery, setLibraryFilterQuery] = useState('');
+  const [formError, setFormError] = useState<string | null>(null);
 
   // Chart data for selected timeframe
   const chartData = useMemo(() => {
@@ -111,9 +178,79 @@ export const StatsPanel: React.FC<StatsPanelProps> = ({
   const wantToReadCount = unreadBooks.length + pendingWishlist.length;
   const hasHistory = (stats.sessions && stats.sessions.length > 0) || totalMinutes > 0;
 
-  const openStatusScreen = (focus: StatusFocusFilter = 'all') => {
-    setStatusFocus(focus);
-    setActiveScreen('reading-status');
+  const openCategoryModal = (cat: ModalBookCategory) => {
+    if (!isVip && onOpenVipModal) {
+      onOpenVipModal('reading_tracker');
+      return;
+    }
+    setManualTitle('');
+    setManualAuthor('');
+    setManualNotes('');
+    setLibraryFilterQuery('');
+    setFormError(null);
+    setWantDestination('shelf');
+    setModalCategory(cat);
+  };
+
+  // Books currently in the selected modal category vs candidate books from shelf to move into it
+  const currentModalBooks = useMemo(() => {
+    if (!modalCategory) return [];
+    if (modalCategory === 'completed') return completedBooks;
+    if (modalCategory === 'reading') return readingBooks;
+    return unreadBooks;
+  }, [modalCategory, completedBooks, readingBooks, unreadBooks]);
+
+  const candidateLibraryBooks = useMemo(() => {
+    if (!modalCategory) return [];
+    const targetCat = MODAL_CATEGORY_META[modalCategory].targetBookCategory;
+    const q = libraryFilterQuery.trim().toLowerCase();
+    return books
+      .filter((b) => b.category !== targetCat)
+      .filter((b) => {
+        if (!q) return true;
+        return (
+          b.title.toLowerCase().includes(q) ||
+          (b.author || '').toLowerCase().includes(q) ||
+          (b.series || '').toLowerCase().includes(q)
+        );
+      });
+  }, [books, modalCategory, libraryFilterQuery]);
+
+  const handleManualSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!modalCategory) return;
+    const trimmedTitle = manualTitle.trim();
+    if (!trimmedTitle) {
+      setFormError('Escribe el título del libro que quieres añadir.');
+      return;
+    }
+
+    if (modalCategory === 'want-to-read' && wantDestination === 'wishlist' && onCreateWishlistItem) {
+      onCreateWishlistItem({
+        title: trimmedTitle,
+        author: manualAuthor.trim() || undefined,
+        notes: manualNotes.trim() || undefined,
+        priority: 'alta',
+        format: 'cualquiera',
+        acquired: false,
+      });
+      setResetNotice(`💫 "${trimmedTitle}" guardado en tu Lista de Deseos.`);
+    } else if (onAddManualBook) {
+      const targetCat = MODAL_CATEGORY_META[modalCategory].targetBookCategory;
+      onAddManualBook({
+        title: trimmedTitle,
+        author: manualAuthor.trim() || undefined,
+        notes: manualNotes.trim() || undefined,
+        category: targetCat,
+      });
+      setResetNotice(`📚 "${trimmedTitle}" añadido a ${MODAL_CATEGORY_META[modalCategory].title}.`);
+    }
+
+    setManualTitle('');
+    setManualAuthor('');
+    setManualNotes('');
+    setFormError(null);
+    setTimeout(() => setResetNotice(null), 3500);
   };
 
   // Add a quick sample session
@@ -152,13 +289,16 @@ export const StatsPanel: React.FC<StatsPanelProps> = ({
     return (
       <div
         key={book.id}
-        className="bg-black/35 border border-[var(--border-color)] hover:border-[var(--accent-pink)]/50 rounded-2xl p-3 flex items-center gap-3 transition"
+        className="bg-black/40 border border-[var(--border-color)] hover:border-[var(--accent-pink)]/50 rounded-2xl p-2.5 sm:p-3 flex items-center gap-3 transition"
       >
         {/* Book Mini Cover */}
         <button
           type="button"
-          onClick={() => onOpenBook?.(book)}
-          className="w-11 h-16 rounded-xl overflow-hidden shrink-0 border border-white/15 shadow-md flex items-center justify-center cursor-pointer active:scale-95 transition"
+          onClick={() => {
+            setModalCategory(null);
+            onOpenBook?.(book);
+          }}
+          className="w-10 h-14 rounded-xl overflow-hidden shrink-0 border border-white/15 shadow-md flex items-center justify-center cursor-pointer active:scale-95 transition"
           style={
             safeCover
               ? { backgroundColor: '#12101a' }
@@ -174,7 +314,7 @@ export const StatsPanel: React.FC<StatsPanelProps> = ({
               loading="lazy"
             />
           ) : (
-            <span className="text-lg drop-shadow">{book.emoji || '📖'}</span>
+            <span className="text-base drop-shadow">{book.emoji || '📖'}</span>
           )}
         </button>
 
@@ -182,7 +322,10 @@ export const StatsPanel: React.FC<StatsPanelProps> = ({
         <div className="flex-1 min-w-0">
           <button
             type="button"
-            onClick={() => onOpenBook?.(book)}
+            onClick={() => {
+              setModalCategory(null);
+              onOpenBook?.(book);
+            }}
             className="text-left w-full cursor-pointer group"
           >
             <p className="font-bold text-xs sm:text-sm text-white group-hover:text-[var(--accent-pink)] truncate transition">
@@ -194,7 +337,7 @@ export const StatsPanel: React.FC<StatsPanelProps> = ({
           </button>
 
           {mode === 'reading' && (
-            <div className="mt-1.5 space-y-1">
+            <div className="mt-1 space-y-1">
               <div className="flex items-center justify-between text-[10px] text-[var(--text-muted)]">
                 <span>Pág {book.currentPage || 1} de {book.totalPages || 1}</span>
                 <span className="font-mono font-bold text-[var(--accent-pink)]">{pct}%</span>
@@ -209,7 +352,7 @@ export const StatsPanel: React.FC<StatsPanelProps> = ({
           )}
 
           {mode === 'completed' && (
-            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+            <div className="mt-1 flex flex-wrap items-center gap-1.5">
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-500/20 border border-emerald-400/35 text-[10px] font-bold text-emerald-200">
                 <CheckCircle2 className="w-3 h-3" />
                 <span>Leído 100%</span>
@@ -223,27 +366,25 @@ export const StatsPanel: React.FC<StatsPanelProps> = ({
           )}
 
           {mode === 'unread' && (
-            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+            <div className="mt-1 flex flex-wrap items-center gap-1.5">
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-purple-500/20 border border-purple-400/35 text-[10px] font-bold text-purple-200">
                 <BookMarked className="w-3 h-3" />
                 <span>Por leer</span>
               </span>
-              {book.series && (
-                <span className="text-[10px] text-[var(--text-muted)] truncate max-w-[140px]">
-                  {book.series}
-                </span>
-              )}
             </div>
           )}
         </div>
 
         {/* Actions */}
-        <div className="flex flex-col gap-1.5 shrink-0">
+        <div className="flex flex-col gap-1 shrink-0">
           {onOpenBook && (
             <button
               type="button"
-              onClick={() => onOpenBook(book)}
-              className="min-h-[32px] px-2.5 py-1 rounded-xl text-[11px] font-bold bg-[var(--accent-pink)]/20 border border-[var(--accent-pink)]/40 text-[var(--accent-pink)] hover:bg-[var(--accent-pink)] hover:text-black transition cursor-pointer"
+              onClick={() => {
+                setModalCategory(null);
+                onOpenBook(book);
+              }}
+              className="min-h-[30px] px-2.5 py-1 rounded-xl text-[11px] font-bold bg-[var(--accent-pink)]/20 border border-[var(--accent-pink)]/40 text-[var(--accent-pink)] hover:bg-[var(--accent-pink)] hover:text-black transition cursor-pointer"
             >
               {mode === 'reading' ? 'Seguir' : mode === 'unread' ? 'Leer' : 'Abrir'}
             </button>
@@ -256,14 +397,7 @@ export const StatsPanel: React.FC<StatsPanelProps> = ({
                 else if (mode === 'reading') onChangeBookCategory(book.id, 'completed');
                 else onChangeBookCategory(book.id, 'reading');
               }}
-              className="min-h-[28px] px-2 py-0.5 rounded-xl text-[10px] font-semibold bg-white/5 hover:bg-white/15 border border-white/10 text-[var(--text-muted)] hover:text-white transition cursor-pointer"
-              title={
-                mode === 'completed'
-                  ? 'Mover a Leyendo'
-                  : mode === 'reading'
-                    ? 'Marcar como Leído'
-                    : 'Mover a Leyendo'
-              }
+              className="min-h-[26px] px-2 py-0.5 rounded-xl text-[10px] font-semibold bg-white/5 hover:bg-white/15 border border-white/10 text-[var(--text-muted)] hover:text-white transition cursor-pointer"
             >
               {mode === 'completed'
                 ? 'Releer'
@@ -295,11 +429,11 @@ export const StatsPanel: React.FC<StatsPanelProps> = ({
               </h2>
             </div>
             <p className="text-xs text-[var(--text-muted)]">
-              Tu progreso de leído, leyendo, lo que quieres leer y hábitos diarios de lectura
+              Tu progreso de leído, leyendo, por leer y hábitos diarios de lectura
             </p>
           </div>
 
-          {/* Screen Switcher + Quick Actions */}
+          {/* Quick Actions */}
           <div className="flex flex-wrap items-center gap-2 z-10">
             {activeScreen === 'overview' && (
               <>
@@ -378,6 +512,40 @@ export const StatsPanel: React.FC<StatsPanelProps> = ({
         <div className="z-10 grid grid-cols-1 sm:grid-cols-2 gap-2 bg-black/45 p-1.5 rounded-2xl border border-[var(--border-color)]">
           <button
             type="button"
+            onClick={() => setActiveScreen('reading-status')}
+            className={`min-h-[42px] px-3 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer ${
+              activeScreen === 'reading-status'
+                ? 'bg-[var(--accent-purple)] text-black shadow-md'
+                : 'text-[var(--text-muted)] hover:text-white hover:bg-white/5'
+            }`}
+          >
+            <BookOpen className="w-4 h-4 shrink-0" />
+            <span className="truncate">Leído · Leyendo · Por Leer</span>
+            {!isVip ? (
+              <span
+                className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                  activeScreen === 'reading-status'
+                    ? 'bg-black/25 text-black'
+                    : 'bg-amber-400/20 border border-amber-400/40 text-amber-300'
+                }`}
+              >
+                VIP 👑
+              </span>
+            ) : (
+              <span
+                className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono ${
+                  activeScreen === 'reading-status'
+                    ? 'bg-black/20 text-black'
+                    : 'bg-white/10 text-white'
+                }`}
+              >
+                {completedBooksCount + readingBooksCount + wantToReadCount}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
             onClick={() => setActiveScreen('overview')}
             className={`min-h-[42px] px-3 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer ${
               activeScreen === 'overview'
@@ -387,28 +555,6 @@ export const StatsPanel: React.FC<StatsPanelProps> = ({
           >
             <BarChart3 className="w-4 h-4 shrink-0" />
             <span>Gráficos, Tiempo y Racha</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => openStatusScreen('all')}
-            className={`min-h-[42px] px-3 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer ${
-              activeScreen === 'reading-status'
-                ? 'bg-[var(--accent-purple)] text-black shadow-md'
-                : 'text-[var(--text-muted)] hover:text-white hover:bg-white/5'
-            }`}
-          >
-            <BookOpen className="w-4 h-4 shrink-0" />
-            <span className="truncate">Leído · Leyendo · Quiero Leer</span>
-            <span
-              className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono ${
-                activeScreen === 'reading-status'
-                  ? 'bg-black/20 text-black'
-                  : 'bg-white/10 text-white'
-              }`}
-            >
-              {completedBooksCount + readingBooksCount + wantToReadCount}
-            </span>
           </button>
         </div>
       </div>
@@ -430,317 +576,51 @@ export const StatsPanel: React.FC<StatsPanelProps> = ({
         </div>
       )}
 
-      {/* Quick 3-Status Overview Strip (Always visible to open/jump into Leído / Leyendo / Quiero Leer) */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <button
-          type="button"
-          onClick={() => openStatusScreen('completed')}
-          className={`text-left bg-[var(--card-bg)] border rounded-2xl p-3.5 sm:p-4 shadow-xl transition flex items-center justify-between gap-3 cursor-pointer active:scale-[0.99] ${
-            activeScreen === 'reading-status' && statusFocus === 'completed'
-              ? 'border-emerald-400 ring-1 ring-emerald-400/40'
-              : 'border-[var(--border-color)] hover:border-emerald-400/70'
-          }`}
-        >
-          <div className="min-w-0">
-            <p className="text-[11px] font-cute text-emerald-300 font-bold uppercase tracking-wide">
-              ✅ Leído
-            </p>
-            <p className="dark-reborn-font text-2xl font-bold text-white mt-0.5">
-              {completedBooksCount}
-            </p>
-            <p className="text-[11px] text-[var(--text-muted)] truncate">
-              {completedBooksCount === 1 ? 'libro terminado' : 'libros terminados'}
-            </p>
-          </div>
-          <div className="w-10 h-10 rounded-2xl bg-emerald-500/15 border border-emerald-400/35 text-emerald-300 flex items-center justify-center shrink-0">
-            <CheckCircle2 className="w-5 h-5" />
-          </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => openStatusScreen('reading')}
-          className={`text-left bg-[var(--card-bg)] border rounded-2xl p-3.5 sm:p-4 shadow-xl transition flex items-center justify-between gap-3 cursor-pointer active:scale-[0.99] ${
-            activeScreen === 'reading-status' && statusFocus === 'reading'
-              ? 'border-[var(--accent-pink)] ring-1 ring-[var(--accent-pink)]/40'
-              : 'border-[var(--border-color)] hover:border-[var(--accent-pink)]/70'
-          }`}
-        >
-          <div className="min-w-0">
-            <p className="text-[11px] font-cute text-[var(--accent-pink)] font-bold uppercase tracking-wide">
-              📖 Leyendo
-            </p>
-            <p className="dark-reborn-font text-2xl font-bold text-white mt-0.5">
-              {readingBooksCount}
-            </p>
-            <p className="text-[11px] text-[var(--text-muted)] truncate">
-              {readingBooksCount === 1 ? 'lectura en curso' : 'lecturas en curso'}
-            </p>
-          </div>
-          <div className="w-10 h-10 rounded-2xl bg-[var(--accent-pink)]/15 border border-[var(--accent-pink)]/35 text-[var(--accent-pink)] flex items-center justify-center shrink-0">
-            <BookOpen className="w-5 h-5" />
-          </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => openStatusScreen('want-to-read')}
-          className={`text-left bg-[var(--card-bg)] border rounded-2xl p-3.5 sm:p-4 shadow-xl transition flex items-center justify-between gap-3 cursor-pointer active:scale-[0.99] ${
-            activeScreen === 'reading-status' && statusFocus === 'want-to-read'
-              ? 'border-[var(--accent-purple)] ring-1 ring-[var(--accent-purple)]/40'
-              : 'border-[var(--border-color)] hover:border-[var(--accent-purple)]/70'
-          }`}
-        >
-          <div className="min-w-0">
-            <p className="text-[11px] font-cute text-[var(--accent-purple)] font-bold uppercase tracking-wide">
-              💫 Lo que quiero leer
-            </p>
-            <p className="dark-reborn-font text-2xl font-bold text-white mt-0.5">
-              {wantToReadCount}
-            </p>
-            <p className="text-[11px] text-[var(--text-muted)] truncate">
-              {unreadBooks.length} en estantería · {pendingWishlist.length} deseos
-            </p>
-          </div>
-          <div className="w-10 h-10 rounded-2xl bg-[var(--accent-purple)]/15 border border-[var(--accent-purple)]/35 text-[var(--accent-purple)] flex items-center justify-center shrink-0">
-            <BookPlus className="w-5 h-5" />
-          </div>
-        </button>
-      </div>
-
       {activeScreen === 'reading-status' ? (
-        /* SCREEN 2: Dedicated Leído · Leyendo · Lo que quiero leer Screen */
-        <div className="space-y-5">
-          {/* Focus filter pills */}
-          <div className="flex flex-wrap items-center justify-between gap-2 bg-[var(--card-bg)] border border-[var(--border-color)] rounded-2xl p-2.5 sm:p-3">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {(
-                [
-                  { id: 'all', label: 'Ver todo' },
-                  { id: 'completed', label: `✅ Leído (${completedBooksCount})` },
-                  { id: 'reading', label: `📖 Leyendo (${readingBooksCount})` },
-                  { id: 'want-to-read', label: `💫 Quiero leer (${wantToReadCount})` },
-                ] as const
-              ).map((tab) => (
+        /* SCREEN 1: ONLY the 3 Illustrated Hardcover Books on Sunlit Wooden Desk (Click any book to add/manage - VIP) */
+        <div className="space-y-4">
+          {!isVip && (
+            <div className="bg-[var(--card-bg)] border-2 border-amber-400/50 rounded-2xl p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xl">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-amber-500 to-pink-500 text-black flex items-center justify-center shrink-0 shadow">
+                  <Crown className="w-5 h-5 fill-black" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs sm:text-sm font-bold text-amber-300 truncate">
+                    Control Visual Leído · Leyendo · Por Leer (VIP 👑)
+                  </p>
+                  <p className="text-[11px] text-[var(--text-muted)] leading-snug">
+                    Función exclusiva para miembros del Club VIP ($2/mes). Toca cualquier libro para desbloquear.
+                  </p>
+                </div>
+              </div>
+              {onOpenVipModal && (
                 <button
-                  key={tab.id}
                   type="button"
-                  onClick={() => setStatusFocus(tab.id)}
-                  className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-                    statusFocus === tab.id
-                      ? 'bg-[var(--accent-pink)] text-black shadow-sm'
-                      : 'bg-black/35 text-[var(--text-muted)] hover:text-white border border-white/10'
-                  }`}
+                  onClick={() => onOpenVipModal('reading_tracker')}
+                  className="min-h-[40px] px-4 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-pink-500 text-black font-extrabold text-xs shrink-0 cursor-pointer hover:opacity-95 active:scale-95 transition"
                 >
-                  {tab.label}
+                  Desbloquear VIP 👑
                 </button>
-              ))}
+              )}
             </div>
+          )}
 
-            <button
-              type="button"
-              onClick={onNavigateToLibrary}
-              className="min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/5 hover:bg-white/10 border border-white/10 text-white transition flex items-center gap-1.5 cursor-pointer"
-            >
-              <span>Ir a Estantería</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
-          </div>
-
-          {/* 3-Column / Stacked Status Lists */}
-          <div
-            className={`grid gap-4 ${
-              statusFocus === 'all'
-                ? 'grid-cols-1 lg:grid-cols-3'
-                : 'grid-cols-1'
-            }`}
-          >
-            {/* Column 1: LEÍDO */}
-            {(statusFocus === 'all' || statusFocus === 'completed') && (
-              <section className="bg-[var(--card-bg)] border border-emerald-500/35 rounded-3xl p-4 sm:p-5 shadow-2xl flex flex-col space-y-3">
-                <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/10">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-400/35 text-emerald-300 flex items-center justify-center shrink-0">
-                      <CheckCircle2 className="w-4 h-4" />
-                    </span>
-                    <div className="min-w-0">
-                      <h3 className="dark-reborn-font font-bold text-sm sm:text-base text-emerald-300 truncate">
-                        Leído
-                      </h3>
-                      <p className="text-[11px] text-[var(--text-muted)] truncate">
-                        Libros que ya terminaste
-                      </p>
-                    </div>
-                  </div>
-                  <span className="px-2.5 py-1 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-xs font-mono font-bold text-emerald-200 shrink-0">
-                    {completedBooksCount}
-                  </span>
-                </div>
-
-                {completedBooks.length === 0 ? (
-                  <div className="p-6 text-center bg-black/25 rounded-2xl border border-white/5 space-y-2">
-                    <p className="text-2xl">🏆</p>
-                    <p className="text-xs font-bold text-white">Aún no hay libros leídos</p>
-                    <p className="text-[11px] text-[var(--text-muted)]">
-                      Cuando termines un libro o lo marques como leído aparecerá aquí.
-                    </p>
-                  </div>
-                ) : (
-                  <div className="space-y-2.5 max-h-[460px] overflow-y-auto pr-1">
-                    {completedBooks.map((b, idx) => renderShelfBookCard(b, 'completed', idx))}
-                  </div>
-                )}
-              </section>
-            )}
-
-            {/* Column 2: LEYENDO */}
-            {(statusFocus === 'all' || statusFocus === 'reading') && (
-              <section className="bg-[var(--card-bg)] border border-[var(--accent-pink)]/40 rounded-3xl p-4 sm:p-5 shadow-2xl flex flex-col space-y-3">
-                <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/10">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="w-8 h-8 rounded-xl bg-[var(--accent-pink)]/15 border border-[var(--accent-pink)]/35 text-[var(--accent-pink)] flex items-center justify-center shrink-0">
-                      <BookOpen className="w-4 h-4" />
-                    </span>
-                    <div className="min-w-0">
-                      <h3 className="dark-reborn-font font-bold text-sm sm:text-base text-[var(--accent-pink)] truncate">
-                        Leyendo
-                      </h3>
-                      <p className="text-[11px] text-[var(--text-muted)] truncate">
-                        Tus lecturas activas ahora
-                      </p>
-                    </div>
-                  </div>
-                  <span className="px-2.5 py-1 rounded-xl bg-[var(--accent-pink)]/15 border border-[var(--accent-pink)]/30 text-xs font-mono font-bold text-[var(--accent-pink)] shrink-0">
-                    {readingBooksCount}
-                  </span>
-                </div>
-
-                {readingBooks.length === 0 ? (
-                  <div className="p-6 text-center bg-black/25 rounded-2xl border border-white/5 space-y-2">
-                    <p className="text-2xl">📖</p>
-                    <p className="text-xs font-bold text-white">No estás leyendo ninguno ahora</p>
-                    <p className="text-[11px] text-[var(--text-muted)]">
-                      Abre cualquier libro de tu estantería para empezar a leerlo.
-                    </p>
-                  </div>
-                ) : (
-                  <div className="space-y-2.5 max-h-[460px] overflow-y-auto pr-1">
-                    {readingBooks.map((b, idx) => renderShelfBookCard(b, 'reading', idx))}
-                  </div>
-                )}
-              </section>
-            )}
-
-            {/* Column 3: LO QUE QUIERO LEER (Por leer en estantería + Lista de Deseos) */}
-            {(statusFocus === 'all' || statusFocus === 'want-to-read') && (
-              <section className="bg-[var(--card-bg)] border border-[var(--accent-purple)]/40 rounded-3xl p-4 sm:p-5 shadow-2xl flex flex-col space-y-3">
-                <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/10">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="w-8 h-8 rounded-xl bg-[var(--accent-purple)]/15 border border-[var(--accent-purple)]/35 text-[var(--accent-purple)] flex items-center justify-center shrink-0">
-                      <BookPlus className="w-4 h-4" />
-                    </span>
-                    <div className="min-w-0">
-                      <h3 className="dark-reborn-font font-bold text-sm sm:text-base text-[var(--accent-purple)] truncate">
-                        Lo que quiero leer
-                      </h3>
-                      <p className="text-[11px] text-[var(--text-muted)] truncate">
-                        Por leer y lista de deseos
-                      </p>
-                    </div>
-                  </div>
-                  <span className="px-2.5 py-1 rounded-xl bg-[var(--accent-purple)]/15 border border-[var(--accent-purple)]/30 text-xs font-mono font-bold text-[var(--accent-purple)] shrink-0">
-                    {wantToReadCount}
-                  </span>
-                </div>
-
-                {onOpenWishlist && (
-                  <button
-                    type="button"
-                    onClick={onOpenWishlist}
-                    className="w-full min-h-[38px] px-3 py-2 rounded-xl bg-[var(--accent-purple)]/15 hover:bg-[var(--accent-purple)]/25 border border-[var(--accent-purple)]/40 text-purple-100 text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5 shrink-0" />
-                    <span>Escribir en Lista de Deseos</span>
-                  </button>
-                )}
-
-                {unreadBooks.length === 0 && pendingWishlist.length === 0 ? (
-                  <div className="p-6 text-center bg-black/25 rounded-2xl border border-white/5 space-y-2">
-                    <p className="text-2xl">💫</p>
-                    <p className="text-xs font-bold text-white">Sin libros pendientes aún</p>
-                    <p className="text-[11px] text-[var(--text-muted)]">
-                      Marca libros como "Por leer" o anota próximos títulos en tu Lista de Deseos.
-                    </p>
-                  </div>
-                ) : (
-                  <div className="space-y-3 max-h-[460px] overflow-y-auto pr-1">
-                    {unreadBooks.length > 0 && (
-                      <div className="space-y-2">
-                        <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)] px-1">
-                          En tu estantería ({unreadBooks.length})
-                        </p>
-                        {unreadBooks.map((b, idx) => renderShelfBookCard(b, 'unread', idx))}
-                      </div>
-                    )}
-
-                    {pendingWishlist.length > 0 && (
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between px-1">
-                          <p className="text-[10px] font-bold uppercase tracking-wider text-pink-200">
-                            Lista de deseos · Por conseguir ({pendingWishlist.length})
-                          </p>
-                          {onOpenWishlist && (
-                            <button
-                              type="button"
-                              onClick={onOpenWishlist}
-                              className="text-[11px] text-[var(--accent-pink)] hover:underline font-semibold cursor-pointer"
-                            >
-                              Gestionar
-                            </button>
-                          )}
-                        </div>
-                        {pendingWishlist.map((item) => (
-                          <div
-                            key={item.id}
-                            className="bg-black/35 border border-pink-500/25 rounded-2xl p-3 flex items-center justify-between gap-2.5"
-                          >
-                            <div className="min-w-0 flex-1">
-                              <p className="font-bold text-xs text-white truncate">
-                                {item.title}
-                              </p>
-                              <p className="text-[11px] text-[var(--text-muted)] truncate">
-                                {[item.author, item.series].filter(Boolean).join(' · ') || 'Por conseguir'}
-                              </p>
-                              {item.notes && (
-                                <p className="text-[10px] text-white/70 truncate mt-0.5">
-                                  {item.notes}
-                                </p>
-                              )}
-                            </div>
-
-                            {onToggleWishlistAcquired && (
-                              <button
-                                type="button"
-                                onClick={() => onToggleWishlistAcquired(item.id)}
-                                className="min-h-[32px] px-2.5 py-1 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-400/35 text-emerald-200 text-[10px] font-bold flex items-center gap-1 shrink-0 cursor-pointer transition"
-                                title="Marcar como conseguido"
-                              >
-                                <Check className="w-3 h-3" />
-                                <span>Conseguido</span>
-                              </button>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </section>
-            )}
-          </div>
+          <ReadingStatusBookShelf
+            completedCount={completedBooksCount}
+            readingCount={readingBooksCount}
+            wantToReadCount={wantToReadCount}
+            selectedStatus={modalCategory || 'all'}
+            isVip={isVip}
+            onSelectStatus={(status) => {
+              if (status !== 'all') {
+                openCategoryModal(status);
+              }
+            }}
+          />
         </div>
       ) : (
-        /* SCREEN 1: Overview, Charts & Recent Sessions */
+        /* SCREEN 2: Overview, Charts & Recent Sessions */
         <>
           {/* Clean Install / Zero State Banner */}
           {!hasHistory && (
@@ -831,10 +711,10 @@ export const StatsPanel: React.FC<StatsPanelProps> = ({
               </div>
             </div>
 
-            {/* Card 4: Books Progress (Clickable to open Reading Status screen) */}
+            {/* Card 4: Books Progress (Clickable to switch to the 3 books) */}
             <button
               type="button"
-              onClick={() => openStatusScreen('all')}
+              onClick={() => setActiveScreen('reading-status')}
               className="text-left bg-[var(--card-bg)] border border-[var(--border-color)] rounded-2xl p-4 shadow-xl flex flex-col justify-between hover:border-emerald-400 transition group cursor-pointer"
             >
               <div className="flex items-center justify-between text-xs text-[var(--text-muted)] mb-2 w-full">
@@ -971,6 +851,241 @@ export const StatsPanel: React.FC<StatsPanelProps> = ({
           </div>
         </>
       )}
+
+      {/* MODAL: Add & Manage Books for LEÍDO / LEYENDO / POR LEER */}
+      {modalCategory && (() => {
+        const meta = MODAL_CATEGORY_META[modalCategory];
+        return (
+          <div
+            className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 modal-animate"
+            onClick={() => setModalCategory(null)}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className={`w-full max-w-lg max-h-[90dvh] overflow-y-auto bg-[var(--card-bg)] border-2 ${meta.accentBorder} rounded-3xl shadow-2xl overflow-hidden flex flex-col`}
+            >
+              {/* Colored Hardcover Header */}
+              <div
+                className="p-4 sm:p-5 flex items-center justify-between gap-3 relative"
+                style={{ background: meta.headerBg }}
+              >
+                <div className="min-w-0">
+                  <p className="text-[10px] uppercase tracking-widest text-[#f7ebd4]/80 font-bold">
+                    Añadir o gestionar libros
+                  </p>
+                  <h3 className="font-serif text-xl sm:text-2xl font-bold tracking-wider text-[#f7ebd4]">
+                    {meta.title}
+                  </h3>
+                  <p className="text-[11px] text-[#f7ebd4]/85 truncate">{meta.subtitle}</p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setModalCategory(null)}
+                  className="p-2 rounded-xl bg-black/25 hover:bg-black/45 text-[#f7ebd4] transition cursor-pointer shrink-0"
+                  aria-label="Cerrar"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="p-4 sm:p-5 space-y-5 overflow-y-auto">
+                {/* 1. Manual Add Form */}
+                <form
+                  onSubmit={handleManualSubmit}
+                  className="bg-black/35 border border-white/10 rounded-2xl p-3.5 sm:p-4 space-y-3"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs font-bold text-white flex items-center gap-1.5">
+                      <Plus className="w-3.5 h-3.5 text-[var(--accent-pink)]" />
+                      <span>Añadir libro manualmente a {meta.title}</span>
+                    </p>
+                  </div>
+
+                  {formError && (
+                    <div className="bg-red-950/50 border border-red-500/40 text-red-200 text-xs rounded-xl px-3 py-2">
+                      {formError}
+                    </div>
+                  )}
+
+                  {modalCategory === 'want-to-read' && onCreateWishlistItem && (
+                    <div className="grid grid-cols-2 gap-1.5 bg-black/45 p-1 rounded-xl border border-white/10">
+                      <button
+                        type="button"
+                        onClick={() => setWantDestination('shelf')}
+                        className={`min-h-[34px] px-2 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                          wantDestination === 'shelf'
+                            ? 'bg-[var(--accent-purple)] text-black'
+                            : 'text-[var(--text-muted)] hover:text-white'
+                        }`}
+                      >
+                        📚 En estantería (Por leer)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setWantDestination('wishlist')}
+                        className={`min-h-[34px] px-2 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                          wantDestination === 'wishlist'
+                            ? 'bg-[var(--accent-pink)] text-black'
+                            : 'text-[var(--text-muted)] hover:text-white'
+                        }`}
+                      >
+                        💫 En Lista de Deseos
+                      </button>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <input
+                      type="text"
+                      value={manualTitle}
+                      onChange={(e) => {
+                        setManualTitle(e.target.value);
+                        if (formError) setFormError(null);
+                      }}
+                      placeholder="Título del libro *"
+                      maxLength={180}
+                      className="w-full min-h-[40px] bg-black/50 border border-[var(--border-color)] focus:border-[var(--accent-pink)] rounded-xl px-3 py-2 text-xs text-white placeholder:text-[var(--text-muted)] outline-none transition"
+                    />
+                    <input
+                      type="text"
+                      value={manualAuthor}
+                      onChange={(e) => setManualAuthor(e.target.value)}
+                      placeholder="Autor/a (opcional)"
+                      maxLength={120}
+                      className="w-full min-h-[40px] bg-black/50 border border-[var(--border-color)] focus:border-[var(--accent-pink)] rounded-xl px-3 py-2 text-xs text-white placeholder:text-[var(--text-muted)] outline-none transition"
+                    />
+                  </div>
+
+                  <input
+                    type="text"
+                    value={manualNotes}
+                    onChange={(e) => setManualNotes(e.target.value)}
+                    placeholder="Notas o saga (opcional)"
+                    maxLength={400}
+                    className="w-full min-h-[38px] bg-black/50 border border-[var(--border-color)] focus:border-[var(--accent-pink)] rounded-xl px-3 py-2 text-xs text-white placeholder:text-[var(--text-muted)] outline-none transition"
+                  />
+
+                  <button
+                    type="submit"
+                    className="w-full min-h-[40px] px-4 py-2 rounded-xl text-xs font-cute font-bold bg-gradient-to-r from-[var(--accent-pink)] to-[var(--accent-purple)] text-black shadow-lg hover:opacity-95 active:scale-95 transition flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4 stroke-[2.5]" />
+                    <span>Añadir a {meta.title}</span>
+                  </button>
+                </form>
+
+                {/* 2. Quick-Assign from Existing Library Books */}
+                {candidateLibraryBooks.length > 0 && onChangeBookCategory && (
+                  <div className="space-y-2.5">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <p className="text-xs font-bold text-white">
+                        O elige uno de tu estantería ({candidateLibraryBooks.length})
+                      </p>
+                      <div className="relative w-full sm:w-48">
+                        <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <input
+                          type="text"
+                          value={libraryFilterQuery}
+                          onChange={(e) => setLibraryFilterQuery(e.target.value)}
+                          placeholder="Filtrar libros..."
+                          className="w-full min-h-[34px] bg-black/45 border border-white/10 focus:border-[var(--accent-pink)] rounded-xl pl-8 pr-3 py-1 text-[11px] text-white placeholder:text-[var(--text-muted)] outline-none transition"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
+                      {candidateLibraryBooks.map((b) => (
+                        <div
+                          key={b.id}
+                          className="bg-black/30 border border-white/10 rounded-xl px-3 py-2 flex items-center justify-between gap-2"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <p className="text-xs font-semibold text-white truncate">{b.title}</p>
+                            <p className="text-[10px] text-[var(--text-muted)] truncate">
+                              {b.author || 'Autor desconocido'}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onChangeBookCategory(b.id, meta.targetBookCategory);
+                              setResetNotice(`✨ "${b.title}" movido a ${meta.title}.`);
+                              setTimeout(() => setResetNotice(null), 3000);
+                            }}
+                            className="min-h-[30px] px-2.5 py-1 rounded-lg bg-[var(--accent-pink)]/20 hover:bg-[var(--accent-pink)] border border-[var(--accent-pink)]/40 text-[var(--accent-pink)] hover:text-black text-[11px] font-bold flex items-center gap-1 shrink-0 cursor-pointer transition"
+                          >
+                            <Plus className="w-3 h-3" />
+                            <span>Añadir</span>
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* 3. Current Books in this Category */}
+                <div className="space-y-2.5 pt-2 border-t border-white/10">
+                  <div className="flex items-center justify-between">
+                    <p className={`text-xs font-bold ${meta.badgeText}`}>
+                      Guardados en {meta.title} ({modalCategory === 'want-to-read' ? wantToReadCount : currentModalBooks.length})
+                    </p>
+                    {modalCategory === 'want-to-read' && onOpenWishlist && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setModalCategory(null);
+                          onOpenWishlist();
+                        }}
+                        className="text-[11px] text-[var(--accent-pink)] hover:underline font-semibold cursor-pointer"
+                      >
+                        Abrir Lista de Deseos
+                      </button>
+                    )}
+                  </div>
+
+                  {currentModalBooks.length === 0 && (modalCategory !== 'want-to-read' || pendingWishlist.length === 0) ? (
+                    <p className="text-xs text-[var(--text-muted)] bg-black/25 rounded-xl p-4 text-center border border-white/5">
+                      {meta.emptyText}
+                    </p>
+                  ) : (
+                    <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                      {currentModalBooks.map((b, idx) =>
+                        renderShelfBookCard(b, meta.targetBookCategory, idx)
+                      )}
+
+                      {modalCategory === 'want-to-read' &&
+                        pendingWishlist.map((item) => (
+                          <div
+                            key={item.id}
+                            className="bg-black/35 border border-pink-500/25 rounded-2xl p-2.5 flex items-center justify-between gap-2.5"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <p className="font-bold text-xs text-white truncate">{item.title}</p>
+                              <p className="text-[11px] text-[var(--text-muted)] truncate">
+                                {[item.author, 'Lista de deseos'].filter(Boolean).join(' · ')}
+                              </p>
+                            </div>
+                            {onToggleWishlistAcquired && (
+                              <button
+                                type="button"
+                                onClick={() => onToggleWishlistAcquired(item.id)}
+                                className="min-h-[30px] px-2.5 py-1 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-400/35 text-emerald-200 text-[10px] font-bold flex items-center gap-1 shrink-0 cursor-pointer transition"
+                              >
+                                <Check className="w-3 h-3" />
+                                <span>Conseguido</span>
+                              </button>
+                            )}
+                          </div>
+                        ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* MODAL 1: In-App Confirmation to Reset Stats to Zero */}
       {showResetModal && (

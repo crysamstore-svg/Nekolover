@@ -23,7 +23,7 @@ import {
   Download,
   Upload
 } from 'lucide-react';
-import { ReaderModeId, ThemeId, ShelfStyle, ShelfViewMode, ShelfBackgroundConfig, ShelfDecorConfig, ShelfDecorPropId, ShelfDecorTheme } from '../types';
+import { ReaderModeId, ThemeId, ShelfStyle, ShelfViewMode, ShelfBackgroundConfig, ShelfDecorConfig, ShelfDecorPropId, ShelfDecorTheme, VipFeatureReason } from '../types';
 import { READER_MODES, FONT_OPTIONS, THEME_OPTIONS } from '../data/defaultBooks';
 import { ShelfBackgroundModal, DEFAULT_SHELF_BG } from './ShelfBackgroundModal';
 import { ShelfDecorModal } from './ShelfDecorModal';
@@ -90,7 +90,7 @@ interface SettingsViewProps {
   onExportBackup?: () => void;
   onImportBackup?: (file: File) => void;
   isVip?: boolean;
-  onOpenVipModal?: (reason?: 'music' | 'fonts' | 'shelf_bg' | 'stickers' | 'highlights' | 'notes' | 'shelf_decor' | 'journal') => void;
+  onOpenVipModal?: (reason?: VipFeatureReason) => void;
 }
 
 export const SettingsView: React.FC<SettingsViewProps> = ({

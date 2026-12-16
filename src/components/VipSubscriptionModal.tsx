@@ -16,8 +16,10 @@ import {
   Lock,
   FileText,
   KeyRound,
-  NotebookPen
+  NotebookPen,
+  BookOpen
 } from 'lucide-react';
+import { VipFeatureReason } from '../types';
 import { vipManager, VipSubscriptionData } from '../utils/vipManager';
 import {
   sincronizarPayPalConZoho,
@@ -34,7 +36,7 @@ interface VipSubscriptionModalProps {
   onClose: () => void;
   onSubscribed?: () => void;
   onOpenLegalModal?: (tab: LegalTab) => void;
-  featureReason?: 'music' | 'fonts' | 'shelf_bg' | 'stickers' | 'highlights' | 'notes' | 'shelf_decor' | 'journal' | null;
+  featureReason?: VipFeatureReason | null;
 }
 
 export const VipSubscriptionModal: React.FC<VipSubscriptionModalProps> = ({
@@ -223,6 +225,16 @@ export const VipSubscriptionModal: React.FC<VipSubscriptionModalProps> = ({
       title: 'Diario de Lectura (Journal) Exclusivo VIP',
       desc: 'Organiza tu Reading Journal por categorías personalizadas (Mafia, Dark Romance...), portadas, lomos a color y registro manual con tu suscripción VIP ($2/mes).',
       icon: '📓'
+    },
+    reading_tracker: {
+      title: 'Panel Leído · Leyendo · Por Leer VIP',
+      desc: 'Lleva el control ilustrado de tus libros leídos, en curso y por leer añadiéndolos directamente desde las portadas con tu membresía VIP ($2/mes).',
+      icon: '📚'
+    },
+    wishlist: {
+      title: 'Lista de Deseos Exclusiva VIP',
+      desc: 'Anota todos los libros y sagas que deseas conseguir con prioridad, formato y notas personalizadas siendo miembro del Club VIP ($2/mes).',
+      icon: '💫'
     }
   };
 
@@ -535,6 +547,23 @@ export const VipSubscriptionModal: React.FC<VipSubscriptionModalProps> = ({
                   <div className="text-right">
                     <span className="text-[10px] text-red-400 line-through block">Gratis: Bloqueado</span>
                     <span className="text-[11px] text-amber-300 font-bold">VIP: Ilimitado 👑</span>
+                  </div>
+                </div>
+
+                {/* 9. Control Visual Leído · Leyendo · Por Leer */}
+                <div className="flex items-center justify-between p-2.5 rounded-xl bg-black/40 border border-amber-400/20">
+                  <div className="flex items-center gap-2.5">
+                    <div className="p-1.5 rounded-lg bg-amber-500/20 text-amber-300">
+                      <BookOpen className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <span className="font-bold text-white block">Panel Leído · Leyendo · Por Leer</span>
+                      <span className="text-[10px] text-[var(--text-muted)]">Control ilustrado de libros terminados, en curso y por leer</span>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <span className="text-[10px] text-red-400 line-through block">Gratis: Bloqueado</span>
+                    <span className="text-[11px] text-amber-300 font-bold">VIP: Incluido 👑</span>
                   </div>
                 </div>
               </div>

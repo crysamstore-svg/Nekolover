@@ -21,7 +21,7 @@ import {
   X,
   BookPlus,
 } from 'lucide-react';
-import { FolderOrganizeMode } from '../types';
+import { FolderOrganizeMode, VipFeatureReason } from '../types';
 import { PWAInstallButton } from './PWAInstallButton';
 import { HeaderChristmasGarland, HeaderLogoSantaHat } from './ChristmasDecorations';
 
@@ -39,7 +39,7 @@ interface HeaderProps {
   currentView: HeaderSectionView;
   onSwitchView: (view: HeaderSectionView) => void;
   isVip?: boolean;
-  onOpenVipModal?: (reason?: 'music' | 'fonts' | 'shelf_bg' | 'stickers' | 'highlights' | 'notes' | 'shelf_decor' | 'journal') => void;
+  onOpenVipModal?: (reason?: VipFeatureReason) => void;
   christmasMode?: boolean;
   onToggleChristmasMode?: () => void;
   // Hidden filters drawer toggle (shown in library)

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react';
 import { Trash2, FolderSync, Loader2, UploadCloud, X, Crown } from 'lucide-react';
-import { Book, Quote, PageSticker, Bookmark, BookmarkStyleId, SavedBookmarkDesign, ThemeId, ReadingStatsData, TextHighlight, ReaderModeId, ShelfStyle, ShelfViewMode, ShelfBackgroundConfig, ShelfDecorConfig, ShelfDecorTheme, BookCollection, PageNote, FolderOrganizeMode, JournalEntry, JournalMoodId, JournalCategory, JournalCategoryMotif, WishlistItem, WishlistPriority, WishlistFormat } from './types';
+import { Book, Quote, PageSticker, Bookmark, BookmarkStyleId, SavedBookmarkDesign, ThemeId, ReadingStatsData, TextHighlight, ReaderModeId, ShelfStyle, ShelfViewMode, ShelfBackgroundConfig, ShelfDecorConfig, ShelfDecorTheme, BookCollection, PageNote, FolderOrganizeMode, JournalEntry, JournalMoodId, JournalCategory, JournalCategoryMotif, WishlistItem, WishlistPriority, WishlistFormat, VipFeatureReason } from './types';
 import { 
   DEFAULT_BOOKS, 
   DEFAULT_QUOTES, 
@@ -434,7 +434,7 @@ export default function App() {
   // VIP Subscription ($2 USD/month) State
   const [isVip, setIsVip] = useState<boolean>(() => vipManager.isVip());
   const [isVipModalOpen, setIsVipModalOpen] = useState<boolean>(false);
-  const [vipFeatureReason, setVipFeatureReason] = useState<'music' | 'fonts' | 'shelf_bg' | 'stickers' | 'highlights' | 'notes' | 'shelf_decor' | 'journal' | null>(null);
+  const [vipFeatureReason, setVipFeatureReason] = useState<VipFeatureReason | null>(null);
 
   // Legal Modal State (Términos, Privacidad, Cookies, Reembolso, Auditoría)
   const [isLegalModalOpen, setIsLegalModalOpen] = useState<boolean>(() => {
@@ -478,7 +478,7 @@ export default function App() {
     setIsLegalModalOpen(true);
   };
 
-  const openVipModal = (reason?: 'music' | 'fonts' | 'shelf_bg' | 'stickers' | 'highlights' | 'notes' | 'shelf_decor' | 'journal') => {
+  const openVipModal = (reason?: VipFeatureReason) => {
     setVipFeatureReason(reason || null);
     setIsVipModalOpen(true);
   };
@@ -2093,6 +2093,49 @@ export default function App() {
       prev.map((b) => (b.id === id ? { ...b, category: cat } : b))
     );
   };
+
+  // Add a quick manual book into Leído / Leyendo / Por leer
+  const handleAddManualStatusBook = useCallback(
+    (data: {
+      title: string;
+      author?: string;
+      notes?: string;
+      category: 'reading' | 'unread' | 'completed';
+    }) => {
+      const cleanTitle = data.title.trim();
+      if (!cleanTitle) return;
+      const cleanAuthor = data.author?.trim() || 'Autor desconocido';
+      const cleanNotes = data.notes?.trim();
+      const catLabel =
+        data.category === 'completed'
+          ? 'Leído'
+          : data.category === 'reading'
+            ? 'Leyendo'
+            : 'Por leer';
+      const newBook: Book = {
+        id: `manual-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        title: cleanTitle,
+        author: cleanAuthor,
+        category: data.category,
+        favorite: false,
+        emoji: getSmartEmojiForTitle(cleanTitle),
+        type: 'text',
+        content: [
+          `${cleanTitle}\nAutor: ${cleanAuthor}\nEstado: ${catLabel}${cleanNotes ? `\n\nNotas:\n${cleanNotes}` : ''}`
+        ],
+        coverGradient: getRandomGothicGradient(books.length),
+        description: cleanNotes || undefined,
+        metadataSource: 'manual',
+        currentPage: 1,
+        totalPages: 1,
+        progressPercent: data.category === 'completed' ? 100 : 0,
+        addedAt: Date.now()
+      };
+      setBooks((prev) => [newBook, ...prev]);
+      showToast(`📚 "${cleanTitle}" añadido a ${catLabel}.`);
+    },
+    [books.length, showToast]
+  );
 
   // Update Reading Progress (memoized so Reader doesn't re-bind handlers on every turn)
   const handleUpdateBookProgress = useCallback((
@@ -3789,8 +3832,12 @@ export default function App() {
               onNavigateToLibrary={() => setCurrentView('library')}
               onOpenBook={handleOpenBook}
               onChangeBookCategory={(id, category) => handleChangeCategory(id, category)}
+              onAddManualBook={handleAddManualStatusBook}
+              onCreateWishlistItem={handleCreateWishlistItem}
               onOpenWishlist={() => setCurrentView('wishlist')}
               onToggleWishlistAcquired={handleToggleWishlistAcquired}
+              isVip={isVip}
+              onOpenVipModal={openVipModal}
             />
           </Suspense>
         )}

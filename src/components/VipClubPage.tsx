@@ -17,7 +17,8 @@ import {
   RotateCcw,
   CheckCircle2,
   Clock,
-  NotebookPen
+  NotebookPen,
+  BookOpen
 } from 'lucide-react';
 import { vipManager, VipSubscriptionData } from '../utils/vipManager';
 import {
@@ -346,13 +347,23 @@ export const VipClubPage: React.FC<VipClubPageProps> = ({
                 </p>
               </div>
 
-              <div className="p-3 rounded-2xl bg-black/40 border border-pink-500/20 space-y-1 sm:col-span-2">
+              <div className="p-3 rounded-2xl bg-black/40 border border-pink-500/20 space-y-1">
                 <div className="flex items-center gap-2 text-pink-300 font-bold">
                   <NotebookPen className="w-4 h-4" />
                   <span>Diario de Lectura VIP (Journal)</span>
                 </div>
                 <p className="text-[11px] text-white/70">
                   Lleva tu diario por categorías personalizadas con registro manual, portadas y lomos a color. (Gratis: bloqueado).
+                </p>
+              </div>
+
+              <div className="p-3 rounded-2xl bg-black/40 border border-amber-500/20 space-y-1">
+                <div className="flex items-center gap-2 text-amber-300 font-bold">
+                  <BookOpen className="w-4 h-4" />
+                  <span>Panel Leído · Leyendo · Por Leer</span>
+                </div>
+                <p className="text-[11px] text-white/70">
+                  Añade y organiza tus libros terminados, en curso y por leer desde las portadas. (Gratis: bloqueado).
                 </p>
               </div>
             </div>

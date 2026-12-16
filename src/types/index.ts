@@ -371,3 +371,16 @@ export interface WishlistItem {
   createdAt: number;
   updatedAt?: number;
 }
+
+export type VipFeatureReason =
+  | 'music'
+  | 'fonts'
+  | 'shelf_bg'
+  | 'stickers'
+  | 'highlights'
+  | 'notes'
+  | 'shelf_decor'
+  | 'journal'
+  | 'reading_tracker'
+  | 'wishlist';
+
