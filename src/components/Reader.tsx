@@ -36,7 +36,8 @@ import {
   Play,
   Pause,
   SkipBack,
-  SkipForward
+  SkipForward,
+  LocateFixed
 } from 'lucide-react';
 import { Book, PageSticker, TextHighlight, HighlightColor, ReaderModeId, PageNote, Quote, Bookmark, BookmarkStyleId, SavedBookmarkDesign } from '../types';
 import { KAWAII_STICKERS, FREE_CAT_STICKERS, READER_MODES } from '../data/defaultBooks';
@@ -79,7 +80,7 @@ const splitTextIntoTtsSegments = (rawText: string): TtsSegment[] => {
 
   const splitLongRange = (rangeStart: number, rangeEnd: number) => {
     let cursor = rangeStart;
-    const maxChunk = 190;
+    const maxChunk = 145;
     while (cursor < rangeEnd) {
       while (cursor < rangeEnd && /\s/.test(rawText[cursor])) cursor++;
       if (cursor >= rangeEnd) break;
@@ -524,6 +525,10 @@ export const Reader: React.FC<ReaderProps> = ({
   const [ttsRate, setTtsRate] = useState<number>(() => {
     const saved = Number(localStorage.getItem('nl_tts_rate'));
     return Number.isFinite(saved) && saved >= 0.5 && saved <= 2.0 ? saved : 1.0;
+  });
+  const [ttsAutoFollow, setTtsAutoFollow] = useState<boolean>(() => {
+    const saved = localStorage.getItem('nl_tts_auto_follow');
+    return saved === null ? true : saved === 'true';
   });
   const [volumePageTurn, setVolumePageTurn] = useState<boolean>(() => {
     const saved = localStorage.getItem('nl_volume_page_turn');
@@ -1904,6 +1909,8 @@ export const Reader: React.FC<ReaderProps> = ({
   const ttsPausedRef = useRef<boolean>(false);
   const ttsRateRef = useRef<number>(ttsRate);
   ttsRateRef.current = ttsRate;
+  const ttsAutoFollowRef = useRef<boolean>(ttsAutoFollow);
+  ttsAutoFollowRef.current = ttsAutoFollow;
   const selectedVoiceIdRef = useRef<string>(selectedTtsVoiceId);
   selectedVoiceIdRef.current = selectedTtsVoiceId;
   const currentPageRef = useRef<number>(currentPage);
@@ -2000,20 +2007,117 @@ export const Reader: React.FC<ReaderProps> = ({
     };
   }, [refreshTtsVoices]);
 
-  const scrollActiveTtsIntoView = useCallback((el?: HTMLElement | null) => {
-    const target =
-      el ||
-      (document.querySelector('#page-container [data-tts-active="true"]') as HTMLElement | null);
-    if (!target) return;
-    const scrollContainer = containerRef.current;
-    if (scrollContainer) {
-      const cRect = scrollContainer.getBoundingClientRect();
-      const tRect = target.getBoundingClientRect();
-      if (tRect.top >= cRect.top + 68 && tRect.bottom <= cRect.bottom - 125) {
-        return;
+  const scrollActiveTtsIntoView = useCallback((el?: HTMLElement | null, force = false) => {
+    if (!force && !ttsAutoFollowRef.current) return;
+
+    const allMarked = Array.from(
+      document.querySelectorAll('#page-container [data-tts-active="true"]')
+    ) as HTMLElement[];
+    const targets = el
+      ? [el, ...allMarked.filter((node) => node !== el)]
+      : allMarked;
+    if (targets.length === 0) return;
+
+    let minTop = Infinity;
+    let maxBottom = -Infinity;
+    let minLeft = Infinity;
+    let maxRight = -Infinity;
+    let hasValidRect = false;
+
+    for (const node of targets) {
+      const rect = node.getBoundingClientRect();
+      if (rect.width === 0 && rect.height === 0) continue;
+      hasValidRect = true;
+      if (rect.top < minTop) minTop = rect.top;
+      if (rect.bottom > maxBottom) maxBottom = rect.bottom;
+      if (rect.left < minLeft) minLeft = rect.left;
+      if (rect.right > maxRight) maxRight = rect.right;
+    }
+    if (!hasValidRect) return;
+
+    const targetHeight = maxBottom - minTop;
+    const targetWidth = maxRight - minLeft;
+
+    // 1) Keep zoomed horizontal PDF wrapper centered on the highlighted words
+    const pdfHorizScroller = targets[0].closest('[data-pdf-scroll-wrapper="true"]') as HTMLElement | null;
+    if (pdfHorizScroller && pdfHorizScroller.scrollWidth > pdfHorizScroller.clientWidth + 4) {
+      const hRect = pdfHorizScroller.getBoundingClientRect();
+      const targetCenterX = minLeft + targetWidth / 2;
+      const desiredX = hRect.left + hRect.width / 2;
+      const deltaX = targetCenterX - desiredX;
+      if (Math.abs(deltaX) > 16) {
+        const nextLeft = Math.max(
+          0,
+          Math.min(
+            pdfHorizScroller.scrollWidth - pdfHorizScroller.clientWidth,
+            pdfHorizScroller.scrollLeft + deltaX
+          )
+        );
+        try {
+          pdfHorizScroller.scrollTo({ left: nextLeft, behavior: 'smooth' });
+        } catch {
+          pdfHorizScroller.scrollLeft = nextLeft;
+        }
       }
     }
-    target.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+
+    // 2) Smoothly glide #reader-viewport so the active highlighted sentence stays in the reading focus band (~36% from top)
+    const scrollContainer = containerRef.current;
+    if (scrollContainer && scrollContainer.scrollHeight > scrollContainer.clientHeight + 4) {
+      const cRect = scrollContainer.getBoundingClientRect();
+      const isTallSegment = targetHeight > cRect.height * 0.36;
+      const desiredTop = isTallSegment
+        ? cRect.top + cRect.height * 0.2
+        : cRect.top + cRect.height * 0.36 - targetHeight / 2;
+      const deltaY = minTop - desiredTop;
+
+      const maxScrollTop = Math.max(0, scrollContainer.scrollHeight - scrollContainer.clientHeight);
+      const nextTop = Math.max(0, Math.min(maxScrollTop, scrollContainer.scrollTop + deltaY));
+
+      let nextLeft = scrollContainer.scrollLeft;
+      if (scrollContainer.scrollWidth > scrollContainer.clientWidth + 4) {
+        const targetCenterX = minLeft + targetWidth / 2;
+        const desiredX = cRect.left + cRect.width / 2;
+        const deltaX = targetCenterX - desiredX;
+        if (Math.abs(deltaX) > 16) {
+          const maxScrollLeft = Math.max(0, scrollContainer.scrollWidth - scrollContainer.clientWidth);
+          nextLeft = Math.max(0, Math.min(maxScrollLeft, scrollContainer.scrollLeft + deltaX));
+        }
+      }
+
+      const movedY = Math.abs(nextTop - scrollContainer.scrollTop);
+      const movedX = Math.abs(nextLeft - scrollContainer.scrollLeft);
+      if (force || movedY > 12 || movedX > 16) {
+        try {
+          scrollContainer.scrollTo({
+            top: nextTop,
+            left: nextLeft,
+            behavior: 'smooth'
+          });
+        } catch {
+          scrollContainer.scrollTop = nextTop;
+          scrollContainer.scrollLeft = nextLeft;
+        }
+      }
+      return;
+    }
+
+    // 3) Fallback if outer document window is the scroll container
+    const desiredWindowTop =
+      targetHeight > window.innerHeight * 0.36
+        ? window.innerHeight * 0.2
+        : window.innerHeight * 0.36 - targetHeight / 2;
+    const windowDeltaY = minTop - desiredWindowTop;
+    if (force || Math.abs(windowDeltaY) > 12) {
+      try {
+        window.scrollTo({
+          top: Math.max(0, window.scrollY + windowDeltaY),
+          behavior: 'smooth'
+        });
+      } catch {
+        targets[0].scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+      }
+    }
   }, []);
 
   const stopReadAloud = useCallback(() => {
@@ -2353,23 +2457,54 @@ export const Reader: React.FC<ReaderProps> = ({
       } catch {}
     }
 
+    let rafId: number | null = null;
+    let settleTimer: number | null = null;
     if (firstMarked) {
-      scrollActiveTtsIntoView(firstMarked);
+      const targetEl = firstMarked;
+      rafId = window.requestAnimationFrame(() => {
+        scrollActiveTtsIntoView(targetEl);
+      });
+      settleTimer = window.setTimeout(() => {
+        scrollActiveTtsIntoView(targetEl);
+      }, 120);
     }
 
     return () => {
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      if (settleTimer !== null) window.clearTimeout(settleTimer);
       unwrapExisting();
     };
-  }, [activeTtsSegment, currentPage, book.type, renderedEpubHtml, scrollActiveTtsIntoView]);
+  }, [activeTtsSegment, currentPage, book.type, renderedEpubHtml, fontSize, lineHeight, scrollActiveTtsIntoView]);
 
   // Auto-scroll active TTS highlight into view for TXT, Demo & PDF modes
   useEffect(() => {
     if (book.type === 'epub' || !activeTtsSegment || activeTtsSegment.page !== currentPage) return;
-    const rafId = window.requestAnimationFrame(() => {
-      scrollActiveTtsIntoView();
+    let raf2: number | null = null;
+    const raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => {
+        scrollActiveTtsIntoView();
+      });
     });
-    return () => window.cancelAnimationFrame(rafId);
-  }, [activeTtsSegment, currentPage, book.type, pdfReflowMode, scrollActiveTtsIntoView]);
+    const settleTimer = window.setTimeout(() => {
+      scrollActiveTtsIntoView();
+    }, 140);
+    return () => {
+      window.cancelAnimationFrame(raf1);
+      if (raf2 !== null) window.cancelAnimationFrame(raf2);
+      window.clearTimeout(settleTimer);
+    };
+  }, [
+    activeTtsSegment,
+    currentPage,
+    book.type,
+    pdfReflowMode,
+    pdfTextItems.length,
+    pdfViewportDim.height,
+    fontSize,
+    lineHeight,
+    zoomLevel,
+    scrollActiveTtsIntoView
+  ]);
 
   // Precompute PDF text item indices matching active TTS segment on Fixed Canvas
   const activePdfTtsIndices = useMemo(() => {
@@ -2438,6 +2573,23 @@ export const Reader: React.FC<ReaderProps> = ({
       return;
     }
 
+    // If user currently selected text on the page, start narrating from that matching segment
+    let startIdx = 0;
+    const currentSel = (selectedText || window.getSelection()?.toString() || '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .toLowerCase();
+    if (currentSel.length >= 3) {
+      const needle = currentSel.slice(0, 48);
+      const foundIdx = segments.findIndex((seg) => {
+        const lowerSeg = seg.text.toLowerCase();
+        return lowerSeg.includes(needle) || currentSel.includes(lowerSeg.slice(0, Math.min(36, lowerSeg.length)));
+      });
+      if (foundIdx >= 0) {
+        startIdx = foundIdx;
+      }
+    }
+
     ttsActiveFlagRef.current = true;
     ttsPausedRef.current = false;
     ttsPendingPageStartRef.current = false;
@@ -2445,7 +2597,7 @@ export const Reader: React.FC<ReaderProps> = ({
     setIsTtsPaused(false);
     setIsReadingAloud(true);
     setToastHighlight(`🔊 Leyendo página ${currentPage} en voz alta (${ttsRate}x)`);
-    speakSegmentAt(currentPage, segments, 0);
+    speakSegmentAt(currentPage, segments, startIdx);
   };
 
   const handleToggleTtsPause = () => {
@@ -3427,7 +3579,9 @@ export const Reader: React.FC<ReaderProps> = ({
             lastTapRef.current = { x: touch.clientX, y: touch.clientY, time: now };
           }
         }}
-        className="flex-1 relative overflow-auto flex justify-center items-start p-2 sm:p-5 touch-manipulation"
+        className={`flex-1 relative overflow-auto flex justify-center items-start p-2 sm:p-5 touch-manipulation ${
+          isReadingAloud ? 'pb-32 sm:pb-40' : ''
+        }`}
       >
         {loadingFile ? (
           <div className="my-auto text-center py-20">
@@ -3735,7 +3889,10 @@ export const Reader: React.FC<ReaderProps> = ({
                   </div>
                 ) : (
                   /* VISTA 2: Vista Página Fija (Canvas con Capa de Selección Directa y Subrayados Visuales) */
-                  <div className="w-full flex justify-center items-center overflow-x-auto overflow-y-visible p-1">
+                  <div
+                    data-pdf-scroll-wrapper="true"
+                    className="w-full flex justify-center items-center overflow-x-auto overflow-y-visible p-1"
+                  >
                     <div 
                       className="relative mx-auto shadow-2xl rounded-lg overflow-hidden select-text"
                       style={{
@@ -3753,13 +3910,13 @@ export const Reader: React.FC<ReaderProps> = ({
                       />
 
                       {/* Capa de texto activo en lectura por voz sobre el lienzo del PDF */}
-                      {Array.from(activePdfTtsIndices).map((itemIdx, orderIdx) => {
+                      {Array.from(activePdfTtsIndices).map((itemIdx) => {
                         const item = pdfTextItems[itemIdx];
                         if (!item) return null;
                         return (
                           <div
                             key={`pdf-tts-${itemIdx}`}
-                            data-tts-active={orderIdx === 0 ? 'true' : undefined}
+                            data-tts-active="true"
                             className="absolute rounded bg-amber-300/40 ring-2 ring-[var(--accent-pink)] shadow-[0_0_10px_rgba(255,105,180,0.45)] pointer-events-none z-15 transition-all"
                             style={{
                               left: `${item.left}px`,
@@ -4186,6 +4343,31 @@ export const Reader: React.FC<ReaderProps> = ({
           </div>
 
           <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                const next = !ttsAutoFollow;
+                setTtsAutoFollow(next);
+                ttsAutoFollowRef.current = next;
+                localStorage.setItem('nl_tts_auto_follow', String(next));
+                if (next) {
+                  scrollActiveTtsIntoView(null, true);
+                  setToastHighlight('🎯 Seguimiento de pantalla activado');
+                } else {
+                  setToastHighlight('✋ Seguimiento de pantalla pausado');
+                }
+              }}
+              className={`p-1.5 rounded-lg border transition ${
+                ttsAutoFollow
+                  ? 'bg-[var(--accent-pink)]/20 border-[var(--accent-pink)]/50 text-[var(--accent-pink)]'
+                  : 'bg-white/5 border-white/10 text-[var(--text-muted)] hover:text-white'
+              }`}
+              title={ttsAutoFollow ? 'Siguiendo texto automáticamente (toca para pausar)' : 'Activar seguimiento automático del texto'}
+              aria-label="Seguimiento automático del texto"
+              aria-pressed={ttsAutoFollow}
+            >
+              <LocateFixed className="w-3.5 h-3.5" />
+            </button>
             <button
               type="button"
               onClick={() => {
