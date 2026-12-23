@@ -1,9 +1,12 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Bookmark, BookOpen, Check, Copy, Download, Sparkles, X } from 'lucide-react';
-import { BookmarkStyleId, SavedBookmarkDesign } from '../types';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Bookmark, BookOpen, Check, Copy, Download, ImagePlus, Sparkles, Type, X } from 'lucide-react';
+import { BookmarkStyleId, QuoteCardFontId, QuoteCardFormat, SavedBookmarkDesign } from '../types';
 import darkRomanceCleanImg from '../assets/images/dark_romance_clean_1796072761342.jpg';
 import fantasiaCleanImg from '../assets/images/fantasia_clean_1796072762264.jpg';
 import kawaiiDarkCleanImg from '../assets/images/kawaii_dark_clean_1796072763099.jpg';
+import parchmentQuoteBgImg from '../assets/images/parchment_quote_bg_1797952048572.jpg';
+import fantasyRealmQuoteBgImg from '../assets/images/fantasy_realm_quote_bg_1797952048394.jpg';
+import gothicDarkQuoteBgImg from '../assets/images/gothic_dark_quote_bg_1797952049446.jpg';
 
 export interface BookmarkPayload {
   text: string;
@@ -14,10 +17,99 @@ export interface BookmarkPayload {
   comment?: string;
 }
 
+export type BookmarkThemeCategory = 'fantasia' | 'pergamino' | 'oscuro' | 'pastel';
+
+export interface QuoteCardFontOption {
+  id: QuoteCardFontId;
+  label: string;
+  vibe: string;
+  cssFamily: string;
+  canvasFamily: string;
+  weight: string;
+  italic: boolean;
+  sizeScale: number;
+}
+
+export const QUOTE_CARD_FONTS: QuoteCardFontOption[] = [
+  {
+    id: 'cormorant',
+    label: 'Cormorant',
+    vibe: 'Elegante',
+    cssFamily: '"Cormorant Garamond", Georgia, serif',
+    canvasFamily: '"Cormorant Garamond", Georgia, serif',
+    weight: '600',
+    italic: true,
+    sizeScale: 1.16
+  },
+  {
+    id: 'lora',
+    label: 'Lora',
+    vibe: 'Clásica',
+    cssFamily: '"Lora", Georgia, serif',
+    canvasFamily: '"Lora", Georgia, serif',
+    weight: '500',
+    italic: true,
+    sizeScale: 1.0
+  },
+  {
+    id: 'eb-garamond',
+    label: 'Garamond',
+    vibe: 'Pergamino',
+    cssFamily: '"EB Garamond", Georgia, serif',
+    canvasFamily: '"EB Garamond", Georgia, serif',
+    weight: '500',
+    italic: false,
+    sizeScale: 1.12
+  },
+  {
+    id: 'playfair',
+    label: 'Playfair',
+    vibe: 'Editorial',
+    cssFamily: '"Playfair Display", Georgia, serif',
+    canvasFamily: '"Playfair Display", Georgia, serif',
+    weight: '600',
+    italic: true,
+    sizeScale: 0.98
+  },
+  {
+    id: 'cinzel',
+    label: 'Cinzel',
+    vibe: 'Épica',
+    cssFamily: '"Cinzel", "Lora", Georgia, serif',
+    canvasFamily: '"Cinzel", "Lora", Georgia, serif',
+    weight: '700',
+    italic: false,
+    sizeScale: 0.88
+  },
+  {
+    id: 'unifraktur',
+    label: 'Gótica',
+    vibe: 'Blackletter',
+    cssFamily: '"UnifrakturMaguntia", Georgia, serif',
+    canvasFamily: '"UnifrakturMaguntia", Georgia, serif',
+    weight: '400',
+    italic: false,
+    sizeScale: 1.1
+  },
+  {
+    id: 'pirata',
+    label: 'Medieval',
+    vibe: 'Crónica',
+    cssFamily: '"Pirata One", Georgia, serif',
+    canvasFamily: '"Pirata One", Georgia, serif',
+    weight: '400',
+    italic: false,
+    sizeScale: 1.08
+  }
+];
+
 export interface BookmarkTheme {
   id: BookmarkStyleId;
   label: string;
   tagline: string;
+  category: BookmarkThemeCategory;
+  isLightSurface?: boolean;
+  centeredArt?: boolean;
   kind?: 'vector' | 'image';
   imageSrc?: string;
   bgTop: string;
@@ -37,9 +129,77 @@ export interface BookmarkTheme {
 
 export const BOOKMARK_THEMES: BookmarkTheme[] = [
   {
+    id: 'obsidiana-gotica',
+    label: 'Obsidiana Gótica',
+    tagline: 'Filigrana dorada, rosas y velas',
+    category: 'oscuro',
+    centeredArt: true,
+    kind: 'image',
+    imageSrc: gothicDarkQuoteBgImg,
+    bgTop: '#0d090f',
+    bgMid: '#120b14',
+    bgBottom: '#08050a',
+    borderOuter: '#c9a66b',
+    borderInner: 'rgba(201, 166, 107, 0.45)',
+    textMain: '#f5ead6',
+    textMuted: '#d4b88d',
+    accent: '#dfc189',
+    secondaryAccent: '#7b1e2e',
+    ribbon: '#6e1928',
+    ribbonShade: '#3d0b14',
+    eyeletBg: '#09060b',
+    swatch: 'linear-gradient(135deg, #160c19, #c9a66b)'
+  },
+  {
+    id: 'fantasia-celestial',
+    label: 'Fantasía Celestial',
+    tagline: 'Castillo nocturno, luna y luciérnagas',
+    category: 'fantasia',
+    centeredArt: true,
+    kind: 'image',
+    imageSrc: fantasyRealmQuoteBgImg,
+    bgTop: '#0c1b3b',
+    bgMid: '#0f2347',
+    bgBottom: '#091329',
+    borderOuter: '#f0cc7a',
+    borderInner: 'rgba(240, 204, 122, 0.45)',
+    textMain: '#fdf5e1',
+    textMuted: '#c9daf5',
+    accent: '#f4d182',
+    secondaryAccent: '#588cd4',
+    ribbon: '#244d8f',
+    ribbonShade: '#152e59',
+    eyeletBg: '#081226',
+    swatch: 'linear-gradient(135deg, #0d1f44, #f0cc7a)'
+  },
+  {
+    id: 'pergamino-antiguo',
+    label: 'Pergamino Antiguo',
+    tagline: 'Papel envejecido y botánica en tinta',
+    category: 'pergamino',
+    isLightSurface: true,
+    centeredArt: true,
+    kind: 'image',
+    imageSrc: parchmentQuoteBgImg,
+    bgTop: '#f3e6cb',
+    bgMid: '#ebd8b3',
+    bgBottom: '#dec392',
+    borderOuter: '#7d5630',
+    borderInner: 'rgba(125, 86, 48, 0.42)',
+    textMain: '#2e1d0f',
+    textMuted: '#634224',
+    accent: '#7a4d22',
+    secondaryAccent: '#9e7543',
+    ribbon: '#8c5a2b',
+    ribbonShade: '#573617',
+    eyeletBg: '#2b1b0d',
+    swatch: 'linear-gradient(135deg, #f6ebd4, #a87b44)'
+  },
+  {
     id: 'dark-romance-art',
     label: 'Dark Romance',
     tagline: 'Rosa negra, vela y corona',
+    category: 'oscuro',
     kind: 'image',
     imageSrc: darkRomanceCleanImg,
     bgTop: '#12090b',
@@ -60,6 +220,7 @@ export const BOOKMARK_THEMES: BookmarkTheme[] = [
     id: 'fantasia-art',
     label: 'Fantasía',
     tagline: 'Castillo, dragón y grimorio',
+    category: 'fantasia',
     kind: 'image',
     imageSrc: fantasiaCleanImg,
     bgTop: '#0d2247',
@@ -80,6 +241,7 @@ export const BOOKMARK_THEMES: BookmarkTheme[] = [
     id: 'kawaii-dark-art',
     label: 'Kawaii Dark',
     tagline: 'Michi brujito, luna y libros',
+    category: 'oscuro',
     kind: 'image',
     imageSrc: kawaiiDarkCleanImg,
     bgTop: '#1a0e29',
@@ -100,6 +262,8 @@ export const BOOKMARK_THEMES: BookmarkTheme[] = [
     id: 'vainilla-fresa',
     label: 'Vainilla Fresa',
     tagline: 'Encaje, fresas y flores dulces',
+    category: 'pastel',
+    isLightSurface: true,
     bgTop: '#fffaf5',
     bgMid: '#fff1f4',
     bgBottom: '#ffe1ea',
@@ -118,6 +282,7 @@ export const BOOKMARK_THEMES: BookmarkTheme[] = [
     id: 'dark-reborn',
     label: 'Dark Reborn',
     tagline: 'Arco gótico, rosas y luna',
+    category: 'oscuro',
     bgTop: '#1d1229',
     bgMid: '#130b1d',
     bgBottom: '#0a0611',
@@ -136,6 +301,8 @@ export const BOOKMARK_THEMES: BookmarkTheme[] = [
     id: 'lila-pastel',
     label: 'Lila Pastel',
     tagline: 'Mariposas, guirnaldas y brillo',
+    category: 'pastel',
+    isLightSurface: true,
     bgTop: '#fcf9ff',
     bgMid: '#f3ebff',
     bgBottom: '#e5d8ff',
@@ -154,6 +321,8 @@ export const BOOKMARK_THEMES: BookmarkTheme[] = [
     id: 'azul-cielo',
     label: 'Azul Cielo',
     tagline: 'Nubes suaves y constelaciones',
+    category: 'pastel',
+    isLightSurface: true,
     bgTop: '#f5fbff',
     bgMid: '#e8f3ff',
     bgBottom: '#d6eaff',
@@ -170,8 +339,10 @@ export const BOOKMARK_THEMES: BookmarkTheme[] = [
   },
   {
     id: 'fantasia-dorada',
-    label: 'Fantasía Dorada',
+    label: 'Pergamino Real',
     tagline: 'Filigrana real y gema arcana',
+    category: 'pergamino',
+    isLightSurface: true,
     bgTop: '#fdf7e7',
     bgMid: '#f7ead0',
     bgBottom: '#eed8ae',
@@ -982,15 +1153,76 @@ function drawSoftRadialVeil(
   ctx.restore();
 }
 
+interface RenderCustomization {
+  fontId?: QuoteCardFontId;
+  format?: QuoteCardFormat;
+  veilOpacity?: number;
+  textColorOverride?: string | null;
+  customBgActive?: boolean;
+}
+
+function getQuoteFontSpec(fontId?: QuoteCardFontId): QuoteCardFontOption {
+  return QUOTE_CARD_FONTS.find((f) => f.id === fontId) || QUOTE_CARD_FONTS[0];
+}
+
+function buildQuoteCanvasFont(fontSpec: QuoteCardFontOption, sizePx: number): string {
+  const scaled = Math.max(12, Math.round(sizePx * fontSpec.sizeScale));
+  const stylePrefix = fontSpec.italic ? 'italic ' : '';
+  return `${stylePrefix}${fontSpec.weight} ${scaled}px ${fontSpec.canvasFamily}`;
+}
+
+function drawImageCover(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  dx: number,
+  dy: number,
+  dw: number,
+  dh: number
+) {
+  const imgRatio = img.naturalWidth / Math.max(1, img.naturalHeight);
+  const targetRatio = dw / Math.max(1, dh);
+  let sx = 0;
+  let sy = 0;
+  let sw = img.naturalWidth;
+  let sh = img.naturalHeight;
+  if (imgRatio > targetRatio) {
+    sw = img.naturalHeight * targetRatio;
+    sx = (img.naturalWidth - sw) / 2;
+  } else {
+    sh = img.naturalWidth / targetRatio;
+    sy = (img.naturalHeight - sh) / 2;
+  }
+  ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
+}
+
 function drawImageBookmarkToCanvas(
   canvas: HTMLCanvasElement,
   payload: BookmarkPayload,
   theme: BookmarkTheme,
   includeComment: boolean,
-  loadedImg: HTMLImageElement | null
+  loadedImg: HTMLImageElement | null,
+  options: RenderCustomization = {}
 ) {
-  const W = 856;
-  const H = 1520;
+  const format: QuoteCardFormat = options.format || 'bookmark';
+  const isPost = format === 'post';
+  const fontSpec = getQuoteFontSpec(options.fontId);
+  const veilOpacity =
+    typeof options.veilOpacity === 'number'
+      ? Math.max(0, Math.min(0.85, options.veilOpacity))
+      : theme.centeredArt
+      ? theme.isLightSurface
+        ? 0.08
+        : 0.34
+      : 0.62;
+  const resolvedTextMain = options.textColorOverride || theme.textMain;
+  const isDarkText =
+    resolvedTextMain.toLowerCase() === '#2e1d0f' ||
+    resolvedTextMain.toLowerCase() === '#2d1c0e' ||
+    resolvedTextMain.toLowerCase() === '#1d140e';
+  const resolvedTextMuted = isDarkText ? '#5c3c22' : theme.isLightSurface ? '#cbd5e1' : theme.textMuted;
+
+  const W = isPost ? 1080 : 856;
+  const H = isPost ? 1350 : 1520;
   canvas.width = W;
   canvas.height = H;
 
@@ -999,31 +1231,36 @@ function drawImageBookmarkToCanvas(
 
   ctx.clearRect(0, 0, W, H);
 
-  const cardX = 44;
-  const cardY = 74;
-  const cardW = 768;
-  const cardH = 1376;
+  const cardX = isPost ? 0 : 44;
+  const cardY = isPost ? 0 : 74;
+  const cardW = isPost ? W : 768;
+  const cardH = isPost ? H : 1376;
+  const cornerRadius = isPost ? 0 : 36;
 
-  // Soft outer drop shadow
+  if (!isPost) {
+    // Soft outer drop shadow for bookmark silhouette
+    ctx.save();
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.44)';
+    ctx.shadowBlur = 28;
+    ctx.shadowOffsetY = 12;
+    drawRoundedRectPath(ctx, cardX, cardY, cardW, cardH, cornerRadius);
+    ctx.fillStyle = theme.bgMid;
+    ctx.fill();
+    ctx.restore();
+
+    // Satin silk ribbon crest emerging behind top border
+    drawTopRibbonCrest(ctx, W / 2, cardY + 2, theme);
+  }
+
+  // Clip & draw artwork background
   ctx.save();
-  ctx.shadowColor = 'rgba(0, 0, 0, 0.44)';
-  ctx.shadowBlur = 28;
-  ctx.shadowOffsetY = 12;
-  drawRoundedRectPath(ctx, cardX, cardY, cardW, cardH, 36);
-  ctx.fillStyle = theme.bgMid;
-  ctx.fill();
-  ctx.restore();
-
-  // Satin silk ribbon crest emerging behind top border
-  drawTopRibbonCrest(ctx, W / 2, cardY + 2, theme);
-
-  // Clip & draw exact 768x1376 text-free illustration
-  ctx.save();
-  drawRoundedRectPath(ctx, cardX, cardY, cardW, cardH, 36);
-  ctx.clip();
+  if (cornerRadius > 0) {
+    drawRoundedRectPath(ctx, cardX, cardY, cardW, cardH, cornerRadius);
+    ctx.clip();
+  }
 
   if (loadedImg && loadedImg.complete && loadedImg.naturalWidth > 0) {
-    ctx.drawImage(loadedImg, cardX, cardY, cardW, cardH);
+    drawImageCover(ctx, loadedImg, cardX, cardY, cardW, cardH);
   } else {
     const grad = ctx.createLinearGradient(0, cardY, 0, cardY + cardH);
     grad.addColorStop(0, theme.bgTop);
@@ -1033,19 +1270,172 @@ function drawImageBookmarkToCanvas(
     ctx.fillRect(cardX, cardY, cardW, cardH);
   }
 
+  // Customizable contrast veil (so uploaded photos & dark/parchment styles always stay crisp)
+  if (veilOpacity > 0.01 && (theme.centeredArt || options.customBgActive || isPost)) {
+    ctx.fillStyle = theme.isLightSurface && !options.customBgActive
+      ? `rgba(247, 236, 212, ${veilOpacity})`
+      : `rgba(8, 5, 12, ${veilOpacity})`;
+    ctx.fillRect(cardX, cardY, cardW, cardH);
+  }
+
   // Crisp subtle edge rim
-  drawRoundedRectPath(ctx, cardX + 1, cardY + 1, cardW - 2, cardH - 2, 35);
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = theme.borderInner;
-  ctx.stroke();
+  if (isPost) {
+    ctx.strokeStyle = theme.borderInner;
+    ctx.lineWidth = 3;
+    ctx.strokeRect(28, 28, cardW - 56, cardH - 56);
+  } else {
+    drawRoundedRectPath(ctx, cardX + 1, cardY + 1, cardW - 2, cardH - 2, cornerRadius - 1);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = theme.borderInner;
+    ctx.stroke();
+  }
   ctx.restore();
 
   const commentText =
     includeComment && payload.comment?.trim() ? payload.comment.trim() : '';
   const formattedQuote = `“${payload.text.trim()}”`;
 
+  // Centered layout for new aesthetic themes (Obsidiana Gótica, Fantasía Celestial, Pergamino), custom uploads, or 4:5 post cards
+  if (theme.centeredArt || options.customBgActive || isPost) {
+    const centerX = W / 2;
+    const textMaxW = isPost ? 800 : 570;
+    const zoneTop = isPost ? 250 : cardY + 340;
+    const zoneBottom = isPost ? cardH - 280 : cardY + cardH - 330;
+    const availH = zoneBottom - zoneTop;
+
+    const sizes = isPost ? [42, 38, 34, 30, 27, 24, 21] : [32, 28, 25, 22, 20, 18, 16];
+    let chosenSize = sizes[sizes.length - 1];
+    let quoteLines: string[] = [];
+    let commentLines: string[] = [];
+    let quoteLh = 26;
+    let commentLh = 22;
+
+    for (const sz of sizes) {
+      ctx.font = buildQuoteCanvasFont(fontSpec, sz);
+      const qLines = wrapCanvasLines(ctx, formattedQuote, textMaxW);
+      const qLh = Math.round(sz * fontSpec.sizeScale * 1.38);
+
+      let cLines: string[] = [];
+      const cSize = Math.max(15, Math.round(sz * 0.56));
+      const cLh = Math.round(cSize * 1.36);
+      if (commentText) {
+        ctx.font = `italic 500 ${cSize}px "Lora", Georgia, serif`;
+        cLines = wrapCanvasLines(ctx, `— ${commentText}`, textMaxW - 28);
+      }
+
+      const totalH =
+        qLines.length * qLh + (cLines.length > 0 ? 28 + cLines.length * cLh : 0);
+
+      chosenSize = sz;
+      quoteLines = qLines;
+      quoteLh = qLh;
+      commentLines = cLines;
+      commentLh = cLh;
+      if (totalH <= availH) break;
+    }
+
+    const totalBlockH =
+      quoteLines.length * quoteLh +
+      (commentLines.length > 0 ? 28 + commentLines.length * commentLh : 0);
+    let cursorY = zoneTop + Math.max(0, (availH - totalBlockH) / 2) + quoteLh * 0.72;
+
+    if (!isDarkText) {
+      drawSoftRadialVeil(
+        ctx,
+        centerX,
+        zoneTop + availH / 2,
+        textMaxW * 0.65,
+        Math.max(220, totalBlockH * 0.78),
+        `rgba(8, 5, 12, ${Math.min(0.68, veilOpacity + 0.16)})`,
+        `rgba(8, 5, 12, ${Math.min(0.32, veilOpacity * 0.65)})`
+      );
+    }
+
+    // Subtle decorative opening mark above text
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.font = `700 ${isPost ? 72 : 54}px "Cormorant Garamond", Georgia, serif`;
+    ctx.fillStyle = theme.accent;
+    ctx.globalAlpha = 0.78;
+    ctx.fillText('“', centerX, Math.max(zoneTop - 16, cursorY - quoteLh * 0.72));
+    ctx.restore();
+
+    ctx.save();
+    ctx.textAlign = 'center';
+    if (!isDarkText) {
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
+      ctx.shadowBlur = 14;
+    }
+    ctx.fillStyle = resolvedTextMain;
+    ctx.font = buildQuoteCanvasFont(fontSpec, chosenSize);
+    for (const line of quoteLines) {
+      if (cursorY <= zoneBottom + 12) {
+        ctx.fillText(line, centerX, cursorY);
+      }
+      cursorY += quoteLh;
+    }
+
+    if (commentLines.length > 0) {
+      cursorY += 16;
+      const cSize = Math.max(15, Math.round(chosenSize * 0.56));
+      ctx.font = `italic 500 ${cSize}px "Lora", Georgia, serif`;
+      ctx.fillStyle = resolvedTextMuted;
+      for (const cLine of commentLines) {
+        if (cursorY <= zoneBottom + 24) {
+          ctx.fillText(cLine, centerX, cursorY);
+        }
+        cursorY += commentLh;
+      }
+    }
+    ctx.restore();
+
+    // Ornamental divider + book title/author metadata (NO watermark!)
+    const dividerY = zoneBottom + (isPost ? 52 : 54);
+    ctx.save();
+    if (!isDarkText) {
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
+      ctx.shadowBlur = 10;
+    }
+    ctx.strokeStyle = theme.borderInner;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(centerX - 110, dividerY);
+    ctx.lineTo(centerX - 20, dividerY);
+    ctx.moveTo(centerX + 20, dividerY);
+    ctx.lineTo(centerX + 110, dividerY);
+    ctx.stroke();
+    drawFourPointStar(ctx, centerX, dividerY, 8, 2.5, theme.accent);
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = resolvedTextMain;
+    ctx.font = `700 ${isPost ? 28 : 23}px "Cinzel", "Lora", Georgia, serif`;
+    const titleLines = wrapCanvasLines(
+      ctx,
+      payload.bookTitle || 'Lectura guardada',
+      textMaxW
+    ).slice(0, 2);
+    let metaY = dividerY + (isPost ? 48 : 42);
+    for (const tLine of titleLines) {
+      ctx.fillText(tLine, centerX, metaY);
+      metaY += isPost ? 34 : 28;
+    }
+
+    const metaParts: string[] = [];
+    if (payload.author?.trim()) metaParts.push(payload.author.trim());
+    if (payload.referenceLabel?.trim()) metaParts.push(payload.referenceLabel.trim());
+    if (metaParts.length > 0) {
+      ctx.font = `600 ${isPost ? 21 : 17}px "Cormorant Garamond", "Quicksand", serif`;
+      ctx.fillStyle = resolvedTextMuted;
+      const subLines = wrapCanvasLines(ctx, metaParts.join(' · '), textMaxW).slice(0, 1);
+      for (const sLine of subLines) {
+        ctx.fillText(sLine, centerX, metaY + 6);
+      }
+    }
+    ctx.restore();
+    return;
+  }
+
   if (theme.id === 'kawaii-dark-art') {
-    // Upper smoky violet area beneath full moon (keeps kitten eyes, face, bow, skull & books clear)
     const upperCenterX = W / 2;
     const upperTop = cardY + 322;
     const upperH = 172;
@@ -1067,9 +1457,9 @@ function drawImageBookmarkToCanvas(
     let qLh = 20;
 
     for (const sz of sizes) {
-      ctx.font = `italic 500 ${sz}px "Lora", Georgia, serif`;
+      ctx.font = buildQuoteCanvasFont(fontSpec, sz);
       const lines = wrapCanvasLines(ctx, formattedQuote, upperMaxW);
-      const lh = Math.round(sz * 1.35);
+      const lh = Math.round(sz * fontSpec.sizeScale * 1.32);
       qSize = sz;
       qLines = lines;
       qLh = lh;
@@ -1088,17 +1478,16 @@ function drawImageBookmarkToCanvas(
 
     ctx.save();
     ctx.textAlign = 'center';
-    ctx.fillStyle = theme.textMain;
+    ctx.fillStyle = resolvedTextMain;
     ctx.shadowColor = 'rgba(8, 3, 16, 0.96)';
     ctx.shadowBlur = 12;
-    ctx.font = `italic 500 ${qSize}px "Lora", Georgia, serif`;
+    ctx.font = buildQuoteCanvasFont(fontSpec, qSize);
     for (const line of displayLines) {
       ctx.fillText(line, upperCenterX, qCursorY);
       qCursorY += qLh;
     }
     ctx.restore();
 
-    // Lower smoky area beneath stacked spellbooks
     const lowerY = cardY + 1142;
     const lowerH = 178;
     drawSoftRadialVeil(
@@ -1115,11 +1504,11 @@ function drawImageBookmarkToCanvas(
     ctx.textAlign = 'center';
     ctx.shadowColor = 'rgba(8, 3, 16, 0.96)';
     ctx.shadowBlur = 10;
-    let metaY = lowerY + 28;
+    let metaY = lowerY + 38;
 
     if (commentText) {
       ctx.font = `600 15px "Quicksand", sans-serif`;
-      ctx.fillStyle = theme.textMuted;
+      ctx.fillStyle = resolvedTextMuted;
       const cLines = wrapCanvasLines(ctx, `“${commentText}”`, 560).slice(0, 2);
       for (const cLine of cLines) {
         ctx.fillText(cLine, W / 2, metaY);
@@ -1128,7 +1517,7 @@ function drawImageBookmarkToCanvas(
       metaY += 6;
     }
 
-    ctx.fillStyle = theme.textMain;
+    ctx.fillStyle = resolvedTextMain;
     ctx.font = `700 22px "Cinzel", "Lora", Georgia, serif`;
     const titleLines = wrapCanvasLines(
       ctx,
@@ -1145,31 +1534,26 @@ function drawImageBookmarkToCanvas(
     if (payload.referenceLabel?.trim()) metaParts.push(payload.referenceLabel.trim());
     if (metaParts.length > 0) {
       ctx.font = `600 16px "Quicksand", sans-serif`;
-      ctx.fillStyle = theme.textMuted;
+      ctx.fillStyle = resolvedTextMuted;
       const subLines = wrapCanvasLines(ctx, metaParts.join(' · '), 560).slice(0, 1);
       for (const sLine of subLines) {
         ctx.fillText(sLine, W / 2, metaY + 12);
       }
     }
-
-    ctx.font = `700 13px "Quicksand", sans-serif`;
-    ctx.fillStyle = theme.accent;
-    ctx.fillText('NEKOLOVER READ', W / 2, cardY + cardH - 54);
     ctx.restore();
     return;
   }
 
-  // Dark Romance & Fantasía: Organic floating typography over the clean open artwork zone
+  // Dark Romance & Fantasía: Organic floating typography over clean artwork zone (NO watermark)
   const isDarkRomance = theme.id === 'dark-romance-art';
   const zoneCenterX = isDarkRomance ? cardX + 318 : cardX + 432;
   const textMaxW = isDarkRomance ? 458 : 448;
   const zoneTop = isDarkRomance ? cardY + 675 : cardY + 575;
   const zoneBottom = isDarkRomance ? cardY + 995 : cardY + 905;
-  const footerH = 120;
+  const footerH = 104;
   const quoteZoneBottom = zoneBottom - footerH;
   const availH = quoteZoneBottom - zoneTop;
 
-  // Soft seamless radial shadow behind text (no hard box edges)
   drawSoftRadialVeil(
     ctx,
     zoneCenterX,
@@ -1188,9 +1572,9 @@ function drawImageBookmarkToCanvas(
   let commentLh = 19;
 
   for (const sz of sizes) {
-    ctx.font = `italic 500 ${sz}px "Lora", Georgia, serif`;
+    ctx.font = buildQuoteCanvasFont(fontSpec, sz);
     const qLines = wrapCanvasLines(ctx, formattedQuote, textMaxW);
-    const qLh = Math.round(sz * 1.38);
+    const qLh = Math.round(sz * fontSpec.sizeScale * 1.35);
 
     let cLines: string[] = [];
     const cSize = Math.max(14, Math.round(sz * 0.64));
@@ -1222,8 +1606,8 @@ function drawImageBookmarkToCanvas(
   ctx.textAlign = 'center';
   ctx.shadowColor = 'rgba(0, 0, 0, 0.92)';
   ctx.shadowBlur = 12;
-  ctx.fillStyle = theme.textMain;
-  ctx.font = `italic 500 ${chosenSize}px "Lora", Georgia, serif`;
+  ctx.fillStyle = resolvedTextMain;
+  ctx.font = buildQuoteCanvasFont(fontSpec, chosenSize);
   for (const line of quoteLines) {
     if (cursorY <= quoteZoneBottom) {
       ctx.fillText(line, zoneCenterX, cursorY);
@@ -1235,7 +1619,7 @@ function drawImageBookmarkToCanvas(
     cursorY += 8;
     const cSize = Math.max(14, Math.round(chosenSize * 0.64));
     ctx.font = `600 ${cSize}px "Quicksand", sans-serif`;
-    ctx.fillStyle = theme.textMuted;
+    ctx.fillStyle = resolvedTextMuted;
     for (const cLine of commentLines) {
       if (cursorY <= quoteZoneBottom + 12) {
         ctx.fillText(cLine, zoneCenterX, cursorY);
@@ -1245,8 +1629,7 @@ function drawImageBookmarkToCanvas(
   }
   ctx.restore();
 
-  // Delicate divider + book metadata
-  const dividerY = quoteZoneBottom + 16;
+  const dividerY = quoteZoneBottom + 18;
   ctx.save();
   ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
   ctx.shadowBlur = 10;
@@ -1261,7 +1644,7 @@ function drawImageBookmarkToCanvas(
   drawFourPointStar(ctx, zoneCenterX, dividerY, 7, 2.2, theme.accent);
 
   ctx.textAlign = 'center';
-  ctx.fillStyle = theme.textMain;
+  ctx.fillStyle = resolvedTextMain;
   ctx.font = `700 22px "Cinzel", "Lora", Georgia, serif`;
   const titleLines = wrapCanvasLines(
     ctx,
@@ -1279,16 +1662,12 @@ function drawImageBookmarkToCanvas(
   if (payload.referenceLabel?.trim()) metaParts.push(payload.referenceLabel.trim());
   if (metaParts.length > 0) {
     ctx.font = `600 16px "Quicksand", sans-serif`;
-    ctx.fillStyle = theme.textMuted;
+    ctx.fillStyle = resolvedTextMuted;
     const subLines = wrapCanvasLines(ctx, metaParts.join(' · '), textMaxW).slice(0, 1);
     for (const sLine of subLines) {
       ctx.fillText(sLine, zoneCenterX, metaY + 2);
     }
   }
-
-  ctx.font = `700 13px "Quicksand", sans-serif`;
-  ctx.fillStyle = theme.accent;
-  ctx.fillText('NEKOLOVER READ', zoneCenterX, zoneBottom + 10);
   ctx.restore();
 }
 
@@ -1297,12 +1676,17 @@ function renderBookmarkToCanvas(
   payload: BookmarkPayload,
   theme: BookmarkTheme,
   includeComment: boolean,
-  loadedImg: HTMLImageElement | null = null
+  loadedImg: HTMLImageElement | null = null,
+  options: RenderCustomization = {}
 ) {
-  if (theme.kind === 'image') {
-    drawImageBookmarkToCanvas(canvas, payload, theme, includeComment, loadedImg);
+  if (theme.kind === 'image' || options.customBgActive || options.format === 'post') {
+    drawImageBookmarkToCanvas(canvas, payload, theme, includeComment, loadedImg, options);
     return;
   }
+
+  const fontSpec = getQuoteFontSpec(options.fontId);
+  const resolvedTextMain = options.textColorOverride || theme.textMain;
+  const resolvedTextMuted = theme.textMuted;
 
   const W = 720;
   const H = 1680;
@@ -1366,10 +1750,9 @@ function renderBookmarkToCanvas(
 
   drawStyleCharm(ctx, holeX, holeY, theme);
 
-  // Content vertical box metrics (keeps generous separation from top & bottom illustrations)
   const contentMaxW = cardW - 156;
   const quoteZoneTop = cardY + 255;
-  const footerReserve = 315;
+  const footerReserve = 290;
   const quoteZoneBottom = cardY + cardH - footerReserve;
   const availableH = quoteZoneBottom - quoteZoneTop;
 
@@ -1385,9 +1768,9 @@ function renderBookmarkToCanvas(
   let commentLineHeight = 26;
 
   for (const size of candidateSizes) {
-    ctx.font = `italic 500 ${size}px "Lora", Georgia, serif`;
+    ctx.font = buildQuoteCanvasFont(fontSpec, size);
     const qLines = wrapCanvasLines(ctx, formattedQuote, contentMaxW);
-    const qLh = Math.round(size * 1.48);
+    const qLh = Math.round(size * fontSpec.sizeScale * 1.44);
 
     let cLines: string[] = [];
     const cSize = Math.max(17, Math.round(size * 0.62));
@@ -1412,7 +1795,6 @@ function renderBookmarkToCanvas(
     }
   }
 
-  // Subtle decorative quote mark watermark behind top of quote block
   const totalBlockH =
     quoteLines.length * quoteLineHeight +
     (commentLines.length > 0 ? 44 + commentLines.length * commentLineHeight : 0);
@@ -1420,17 +1802,16 @@ function renderBookmarkToCanvas(
     quoteZoneTop + Math.max(0, (availableH - totalBlockH) / 2) + quoteLineHeight * 0.72;
 
   ctx.save();
-  ctx.font = `italic 700 84px "Lora", Georgia, serif`;
+  ctx.font = `italic 700 84px "Cormorant Garamond", "Lora", Georgia, serif`;
   ctx.fillStyle = theme.borderInner;
   ctx.textAlign = 'center';
   ctx.fillText('“', W / 2, Math.max(quoteZoneTop + 20, cursorY - quoteLineHeight * 0.65));
   ctx.restore();
 
-  // Draw quote lines centered
   ctx.save();
   ctx.textAlign = 'center';
-  ctx.fillStyle = theme.textMain;
-  ctx.font = `italic 500 ${chosenSize}px "Lora", Georgia, serif`;
+  ctx.fillStyle = resolvedTextMain;
+  ctx.font = buildQuoteCanvasFont(fontSpec, chosenSize);
 
   for (const line of quoteLines) {
     if (cursorY <= quoteZoneBottom) {
@@ -1439,12 +1820,11 @@ function renderBookmarkToCanvas(
     cursorY += quoteLineHeight;
   }
 
-  // Draw optional personal reflection note
   if (commentLines.length > 0) {
     cursorY += 16;
     const cSize = Math.max(17, Math.round(chosenSize * 0.62));
     ctx.font = `600 ${cSize}px "Quicksand", sans-serif`;
-    ctx.fillStyle = theme.textMuted;
+    ctx.fillStyle = resolvedTextMuted;
     for (const line of commentLines) {
       if (cursorY <= quoteZoneBottom + 28) {
         ctx.fillText(line, W / 2, cursorY);
@@ -1454,8 +1834,8 @@ function renderBookmarkToCanvas(
   }
   ctx.restore();
 
-  // Ornamental divider before book metadata
-  const dividerY = cardY + cardH - 260;
+  // Ornamental divider before book metadata (NO watermark!)
+  const dividerY = cardY + cardH - 240;
   ctx.save();
   ctx.strokeStyle = theme.borderInner;
   ctx.lineWidth = 1.8;
@@ -1472,9 +1852,8 @@ function renderBookmarkToCanvas(
     drawFourPointStar(ctx, W / 2, dividerY, 8, 2.5, theme.accent);
   }
 
-  // Book title (up to 2 wrapped lines)
   ctx.textAlign = 'center';
-  ctx.fillStyle = theme.textMain;
+  ctx.fillStyle = resolvedTextMain;
   ctx.font = `700 25px "Cinzel", "Lora", Georgia, serif`;
   const titleLines = wrapCanvasLines(ctx, payload.bookTitle || 'Lectura guardada', contentMaxW).slice(0, 2);
   let metaY = dividerY + 48;
@@ -1483,24 +1862,18 @@ function renderBookmarkToCanvas(
     metaY += 32;
   }
 
-  // Author & page/chapter line
   const metaParts: string[] = [];
   if (payload.author?.trim()) metaParts.push(payload.author.trim());
   if (payload.referenceLabel?.trim()) metaParts.push(payload.referenceLabel.trim());
   if (metaParts.length > 0) {
     ctx.font = `600 19px "Quicksand", sans-serif`;
-    ctx.fillStyle = theme.textMuted;
+    ctx.fillStyle = resolvedTextMuted;
     const subLines = wrapCanvasLines(ctx, metaParts.join(' · '), contentMaxW).slice(0, 2);
     for (const sLine of subLines) {
       ctx.fillText(sLine, W / 2, metaY + 6);
       metaY += 26;
     }
   }
-
-  // Quiet signature at bottom
-  ctx.font = `700 16px "Quicksand", sans-serif`;
-  ctx.fillStyle = theme.accent;
-  ctx.fillText('NEKOLOVER READ', W / 2, cardY + cardH - 64);
   ctx.restore();
 }
 
@@ -1523,34 +1896,59 @@ export const BookmarkModal: React.FC<BookmarkModalProps> = ({
   initialStyleId,
   onSaveToReader
 }) => {
-  const [styleId, setStyleId] = useState<BookmarkStyleId>(initialStyleId || 'dark-romance-art');
+  const [styleId, setStyleId] = useState<BookmarkStyleId>(initialStyleId || 'obsidiana-gotica');
+  const [fontId, setFontId] = useState<QuoteCardFontId>('cormorant');
+  const [format, setFormat] = useState<QuoteCardFormat>('bookmark');
+  const [categoryFilter, setCategoryFilter] = useState<'all' | BookmarkThemeCategory>('all');
+  const [customBgUrl, setCustomBgUrl] = useState<string | null>(null);
+  const [veilOpacity, setVeilOpacity] = useState<number>(0.34);
+  const [textColorOverride, setTextColorOverride] = useState<string | null>(null);
   const [includeComment, setIncludeComment] = useState<boolean>(true);
   const [copied, setCopied] = useState<boolean>(false);
   const [downloaded, setDownloaded] = useState<boolean>(false);
   const [savedToReader, setSavedToReader] = useState<boolean>(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const bgUploadRef = useRef<HTMLInputElement | null>(null);
 
   const selectedTheme =
     BOOKMARK_THEMES.find((t) => t.id === styleId) || BOOKMARK_THEMES[0];
+
+  const visibleThemes = useMemo(() => {
+    if (categoryFilter === 'all') return BOOKMARK_THEMES;
+    return BOOKMARK_THEMES.filter((t) => t.category === categoryFilter);
+  }, [categoryFilter]);
 
   useEffect(() => {
     if (!isOpen || !payload) return;
     setDownloaded(false);
     setCopied(false);
     setSavedToReader(false);
+    setTextColorOverride(null);
 
     if (initialStyleId) {
       setStyleId(initialStyleId);
+      const t = BOOKMARK_THEMES.find((item) => item.id === initialStyleId);
+      if (t) setVeilOpacity(t.isLightSurface ? 0.08 : 0.34);
     } else if (payload.emotion?.includes('Dark') || payload.emotion?.includes('Oscuro')) {
-      setStyleId('dark-romance-art');
+      setStyleId('obsidiana-gotica');
+      setFontId('cormorant');
+      setVeilOpacity(0.32);
     } else if (payload.emotion?.includes('Melancolía')) {
       setStyleId('kawaii-dark-art');
+      setFontId('lora');
+      setVeilOpacity(0.38);
     } else if (payload.emotion?.includes('Asombro') || payload.emotion?.includes('Épico')) {
-      setStyleId('fantasia-art');
+      setStyleId('fantasia-celestial');
+      setFontId('cinzel');
+      setVeilOpacity(0.3);
     } else {
-      setStyleId('vainilla-fresa');
+      setStyleId('pergamino-antiguo');
+      setFontId('eb-garamond');
+      setVeilOpacity(0.08);
     }
   }, [isOpen, payload, initialStyleId]);
+
+  const activeImageSource = customBgUrl || (selectedTheme.kind === 'image' ? selectedTheme.imageSrc : null);
 
   useEffect(() => {
     if (!isOpen || !payload || !canvasRef.current) return;
@@ -1564,18 +1962,25 @@ export const BookmarkModal: React.FC<BookmarkModalProps> = ({
         payload,
         selectedTheme,
         includeComment,
-        loadedImg
+        loadedImg,
+        {
+          fontId,
+          format,
+          veilOpacity,
+          textColorOverride,
+          customBgActive: Boolean(customBgUrl)
+        }
       );
     };
 
-    if (selectedTheme.kind === 'image' && selectedTheme.imageSrc) {
-      const cached = bookmarkImageCache.get(selectedTheme.imageSrc);
+    if (activeImageSource) {
+      const cached = bookmarkImageCache.get(activeImageSource);
       if (cached && cached.complete && cached.naturalWidth > 0) {
         loadedImg = cached;
         paint();
       } else {
         paint();
-        void loadBookmarkImage(selectedTheme.imageSrc).then((img) => {
+        void loadBookmarkImage(activeImageSource).then((img) => {
           if (cancelled) return;
           loadedImg = img;
           paint();
@@ -1592,24 +1997,45 @@ export const BookmarkModal: React.FC<BookmarkModalProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [isOpen, payload, selectedTheme, includeComment]);
+  }, [isOpen, payload, selectedTheme, includeComment, activeImageSource, customBgUrl, fontId, format, veilOpacity, textColorOverride]);
 
   if (!isOpen || !payload) return null;
+
+  const handleSelectCustomBg = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !file.type.startsWith('image/')) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setCustomBgUrl(reader.result);
+        setVeilOpacity(0.45);
+        setTextColorOverride('#fdf5e1');
+      }
+    };
+    reader.readAsDataURL(file);
+  };
 
   const handleDownloadPng = async () => {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
     let loadedImg: HTMLImageElement | null = null;
-    if (selectedTheme.kind === 'image' && selectedTheme.imageSrc) {
+    if (activeImageSource) {
       try {
-        loadedImg = await loadBookmarkImage(selectedTheme.imageSrc);
+        loadedImg = await loadBookmarkImage(activeImageSource);
       } catch {
         loadedImg = null;
       }
     }
 
-    renderBookmarkToCanvas(canvas, payload, selectedTheme, includeComment, loadedImg);
+    renderBookmarkToCanvas(canvas, payload, selectedTheme, includeComment, loadedImg, {
+      fontId,
+      format,
+      veilOpacity,
+      textColorOverride,
+      customBgActive: Boolean(customBgUrl)
+    });
 
     const safeTitle = (payload.bookTitle || 'cita')
       .toLowerCase()
@@ -1624,7 +2050,7 @@ export const BookmarkModal: React.FC<BookmarkModalProps> = ({
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `marcalibros-${safeTitle || 'nekolover'}.png`;
+      link.download = `${format === 'post' ? 'cita' : 'marcalibros'}-${safeTitle || 'literario'}.png`;
       link.click();
       URL.revokeObjectURL(url);
       setDownloaded(true);
@@ -1640,13 +2066,21 @@ export const BookmarkModal: React.FC<BookmarkModalProps> = ({
     });
   };
 
+  const textColorSwatches = [
+    { label: 'Auto', value: null, swatch: 'linear-gradient(135deg, #2e1d0f 50%, #fdf5e1 50%)' },
+    { label: 'Marfil', value: '#fdf5e1', swatch: '#fdf5e1' },
+    { label: 'Dorado', value: '#f0cc7a', swatch: '#f0cc7a' },
+    { label: 'Blanco', value: '#ffffff', swatch: '#ffffff' },
+    { label: 'Tinta', value: '#2e1d0f', swatch: '#2e1d0f' }
+  ];
+
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-2.5 sm:p-5 overflow-y-auto"
       onClick={onClose}
     >
       <div
-        className="bg-[var(--card-bg)] border border-[var(--border-color)] rounded-3xl p-4 sm:p-6 max-w-4xl w-full shadow-2xl relative modal-animate my-auto max-h-[92dvh] flex flex-col"
+        className="bg-[var(--card-bg)] border border-[var(--border-color)] rounded-3xl p-4 sm:p-6 max-w-5xl w-full shadow-2xl relative modal-animate my-auto max-h-[94dvh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -1657,10 +2091,10 @@ export const BookmarkModal: React.FC<BookmarkModalProps> = ({
             </div>
             <div className="min-w-0">
               <h3 className="dark-reborn-font font-bold text-base sm:text-lg text-[var(--accent-pink)] truncate">
-                Marcalibros Literario
+                Estudio de Citas Descargables
               </h3>
               <p className="text-[11px] text-[var(--text-muted)] truncate">
-                Personaliza el diseño ilustrado de tu cita y descárgalo en alta resolución
+                Fondos de fantasía, pergamino y oscuros · Tipografías góticas · Sin marca de agua
               </p>
             </div>
           </div>
@@ -1669,39 +2103,166 @@ export const BookmarkModal: React.FC<BookmarkModalProps> = ({
             type="button"
             onClick={onClose}
             className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-[var(--text-muted)] hover:text-white hover:bg-white/10 transition cursor-pointer"
-            aria-label="Cerrar marcalibros"
+            aria-label="Cerrar estudio de citas"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Body: Preview + Controls */}
-        <div className="flex-1 overflow-y-auto pt-4 grid grid-cols-1 md:grid-cols-12 gap-5 items-center scrollbar-none">
-          {/* Bookmark Live Preview */}
-          <div className="md:col-span-5 flex items-center justify-center bg-black/25 border border-[var(--border-color)] rounded-2xl p-4 min-h-[340px]">
+        <div className="flex-1 overflow-y-auto pt-4 grid grid-cols-1 md:grid-cols-12 gap-5 items-start scrollbar-none">
+          {/* Live Preview */}
+          <div className="md:col-span-5 flex flex-col items-center justify-center gap-2.5 bg-black/25 border border-[var(--border-color)] rounded-2xl p-3 sm:p-4 min-h-[300px] md:sticky md:top-0">
             <canvas
               ref={canvasRef}
-              aria-label={`Vista previa de marcalibros de ${payload.bookTitle}`}
-              className="max-h-[58dvh] w-auto h-auto rounded-[22px] shadow-xl"
+              aria-label={`Vista previa de cita de ${payload.bookTitle}`}
+              className="max-h-[54dvh] w-auto h-auto rounded-[18px] shadow-2xl"
             />
+            <span className="text-[10px] text-emerald-300/90 font-semibold flex items-center gap-1">
+              <Check className="w-3 h-3" /> Exportación limpia en alta resolución · Sin marca de agua
+            </span>
           </div>
 
-          {/* Style Picker & Actions */}
-          <div className="md:col-span-7 flex flex-col justify-between gap-4 h-full">
+          {/* Style, Font, Format & Actions */}
+          <div className="md:col-span-7 flex flex-col justify-between gap-4">
             <div className="space-y-4">
+              {/* Format Toggle */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 bg-black/30 p-1 rounded-xl border border-[var(--border-color)]">
+                  <button
+                    type="button"
+                    onClick={() => setFormat('bookmark')}
+                    className={`min-h-[34px] px-3 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                      format === 'bookmark'
+                        ? 'bg-[var(--accent-pink)] text-black shadow-sm'
+                        : 'text-[var(--text-muted)] hover:text-white'
+                    }`}
+                  >
+                    Marcalibros (9:16)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFormat('post')}
+                    className={`min-h-[34px] px-3 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                      format === 'post'
+                        ? 'bg-[var(--accent-pink)] text-black shadow-sm'
+                        : 'text-[var(--text-muted)] hover:text-white'
+                    }`}
+                  >
+                    Tarjeta Post (4:5)
+                  </button>
+                </div>
+
+                <input
+                  ref={bgUploadRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={handleSelectCustomBg}
+                />
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => bgUploadRef.current?.click()}
+                    className="min-h-[36px] px-3 rounded-xl bg-black/35 border border-[var(--border-color)] hover:border-[var(--accent-pink)] text-[11px] font-semibold text-[var(--text-main)] flex items-center gap-1.5 cursor-pointer transition"
+                  >
+                    <ImagePlus className="w-3.5 h-3.5 text-[var(--accent-pink)]" />
+                    <span>{customBgUrl ? 'Cambiar foto' : 'Subir fondo'}</span>
+                  </button>
+                  {customBgUrl && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCustomBgUrl(null);
+                        setTextColorOverride(null);
+                        setVeilOpacity(selectedTheme.isLightSurface ? 0.08 : 0.34);
+                      }}
+                      className="min-h-[36px] px-2.5 rounded-xl bg-red-500/15 border border-red-500/35 text-red-300 text-[11px] font-bold cursor-pointer hover:bg-red-500/25"
+                    >
+                      Quitar
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Typography Picker (Gothic & Elegant) */}
               <div>
                 <h4 className="text-xs font-bold text-[var(--text-main)] mb-2 flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-[var(--accent-pink)]" />
-                  <span>Estilo Decorativo</span>
+                  <Type className="w-3.5 h-3.5 text-[var(--accent-pink)]" />
+                  <span>Tipografía Gótica & Elegante</span>
                 </h4>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {BOOKMARK_THEMES.map((theme) => {
-                    const isSelected = theme.id === styleId;
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                  {QUOTE_CARD_FONTS.map((f) => {
+                    const active = f.id === fontId;
+                    return (
+                      <button
+                        key={f.id}
+                        type="button"
+                        onClick={() => setFontId(f.id)}
+                        className={`min-h-[48px] px-2 py-1.5 rounded-xl border text-center transition cursor-pointer flex flex-col items-center justify-center ${
+                          active
+                            ? 'border-[var(--accent-pink)] bg-[var(--accent-pink)]/15 text-white shadow-sm'
+                            : 'border-[var(--border-color)] bg-black/25 text-[var(--text-muted)] hover:text-white hover:border-[var(--accent-purple)]'
+                        }`}
+                      >
+                        <span
+                          className="text-sm leading-tight truncate max-w-full"
+                          style={{ fontFamily: f.cssFamily, fontStyle: f.italic ? 'italic' : 'normal' }}
+                        >
+                          {f.label}
+                        </span>
+                        <span className="text-[9px] opacity-70">{f.vibe}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Background Theme Category Filter + Picker */}
+              <div>
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                  <h4 className="text-xs font-bold text-[var(--text-main)] flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-[var(--accent-pink)]" />
+                    <span>Fondo Estético</span>
+                  </h4>
+                  <div className="flex items-center gap-1 overflow-x-auto scrollbar-none">
+                    {(
+                      [
+                        { id: 'all', label: 'Todos' },
+                        { id: 'oscuro', label: 'Oscuros' },
+                        { id: 'fantasia', label: 'Fantasía' },
+                        { id: 'pergamino', label: 'Pergamino' },
+                        { id: 'pastel', label: 'Pastel' }
+                      ] as const
+                    ).map((cat) => (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => setCategoryFilter(cat.id)}
+                        className={`px-2 py-1 rounded-lg text-[10px] font-bold transition cursor-pointer shrink-0 ${
+                          categoryFilter === cat.id
+                            ? 'bg-[var(--accent-purple)] text-black'
+                            : 'bg-black/30 text-[var(--text-muted)] hover:text-white'
+                        }`}
+                      >
+                        {cat.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[210px] overflow-y-auto pr-0.5 scrollbar-none">
+                  {visibleThemes.map((theme) => {
+                    const isSelected = !customBgUrl && theme.id === styleId;
                     return (
                       <button
                         key={theme.id}
                         type="button"
-                        onClick={() => setStyleId(theme.id)}
+                        onClick={() => {
+                          setCustomBgUrl(null);
+                          setStyleId(theme.id);
+                          setTextColorOverride(null);
+                          setVeilOpacity(theme.isLightSurface ? 0.08 : 0.34);
+                        }}
                         className={`min-h-[52px] px-2.5 py-2 rounded-xl border text-left transition flex items-center gap-2.5 cursor-pointer ${
                           isSelected
                             ? 'border-[var(--accent-pink)] bg-[var(--accent-pink)]/15 text-[var(--text-main)] shadow-sm'
@@ -1713,11 +2274,11 @@ export const BookmarkModal: React.FC<BookmarkModalProps> = ({
                             src={theme.imageSrc}
                             alt=""
                             referrerPolicy="no-referrer"
-                            className="w-6 h-10 rounded-md object-cover border border-white/25 shrink-0"
+                            className="w-7 h-10 rounded-md object-cover border border-white/25 shrink-0"
                           />
                         ) : (
                           <span
-                            className="w-6 h-6 rounded-full border border-white/25 shrink-0"
+                            className="w-7 h-7 rounded-full border border-white/25 shrink-0"
                             style={{ background: theme.swatch }}
                           />
                         )}
@@ -1731,10 +2292,56 @@ export const BookmarkModal: React.FC<BookmarkModalProps> = ({
                 </div>
               </div>
 
+              {/* Fine-tune Contrast & Text Color */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-xl bg-black/25 border border-[var(--border-color)]">
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px] font-semibold text-[var(--text-main)]">
+                    <span>Contraste del fondo</span>
+                    <span className="font-mono text-[10px] text-[var(--accent-pink)]">
+                      {Math.round(veilOpacity * 100)}%
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={0.8}
+                    step={0.04}
+                    value={veilOpacity}
+                    onChange={(e) => setVeilOpacity(Number(e.target.value))}
+                    className="w-full accent-[var(--accent-pink)] cursor-pointer"
+                    aria-label="Intensidad del velo de contraste del fondo"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <span className="text-[11px] font-semibold text-[var(--text-main)] block">
+                    Color de tinta
+                  </span>
+                  <div className="flex items-center gap-2">
+                    {textColorSwatches.map((sw) => {
+                      const active = textColorOverride === sw.value;
+                      return (
+                        <button
+                          key={sw.label}
+                          type="button"
+                          title={sw.label}
+                          onClick={() => setTextColorOverride(sw.value)}
+                          className={`w-7 h-7 rounded-full border-2 transition cursor-pointer ${
+                            active
+                              ? 'border-[var(--accent-pink)] scale-110 shadow-md'
+                              : 'border-white/25 hover:scale-105'
+                          }`}
+                          style={{ background: sw.swatch }}
+                        />
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
               {payload.comment?.trim() && (
                 <label className="flex items-center justify-between gap-3 p-3 rounded-xl bg-black/25 border border-[var(--border-color)] cursor-pointer">
                   <span className="text-xs text-[var(--text-main)] font-medium">
-                    Incluir mi reflexión personal en el marcalibros
+                    Incluir mi reflexión personal en la imagen
                   </span>
                   <input
                     type="checkbox"
@@ -1744,20 +2351,10 @@ export const BookmarkModal: React.FC<BookmarkModalProps> = ({
                   />
                 </label>
               )}
-
-              <div className="p-3 rounded-xl bg-black/20 border border-[var(--border-color)] text-[11px] text-[var(--text-muted)] space-y-1">
-                <p className="font-semibold text-[var(--text-main)] truncate">
-                  {payload.bookTitle}
-                </p>
-                <p>
-                  {payload.author ? `${payload.author} · ` : ''}
-                  {payload.referenceLabel}
-                </p>
-              </div>
             </div>
 
             {/* Action Buttons */}
-            <div className="space-y-2 pt-2">
+            <div className="space-y-2 pt-1">
               <button
                 type="button"
                 onClick={handleDownloadPng}
@@ -1766,69 +2363,72 @@ export const BookmarkModal: React.FC<BookmarkModalProps> = ({
                 {downloaded ? (
                   <>
                     <Check className="w-4 h-4 stroke-[2.5]" />
-                    <span>¡Marcalibros Descargado!</span>
+                    <span>¡Imagen Descargada sin marca de agua!</span>
                   </>
                 ) : (
                   <>
                     <Download className="w-4 h-4" />
-                    <span>Descargar Marcalibros (PNG)</span>
+                    <span>Descargar Cita en PNG (Sin marca de agua)</span>
                   </>
                 )}
               </button>
 
-              {onSaveToReader && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {onSaveToReader && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onSaveToReader({
+                        title: payload.bookTitle || 'Marcalibros personalizado',
+                        quoteText: payload.text.trim(),
+                        author: payload.author,
+                        referenceLabel: payload.referenceLabel,
+                        comment: payload.comment,
+                        styleId,
+                        fontId,
+                        includeComment
+                      });
+                      setSavedToReader(true);
+                      setTimeout(() => setSavedToReader(false), 2600);
+                    }}
+                    className={`w-full min-h-[42px] px-3 py-2 rounded-xl border text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${
+                      savedToReader
+                        ? 'bg-emerald-500/20 border-emerald-400 text-emerald-300'
+                        : 'bg-[var(--accent-pink)]/15 border-[var(--accent-pink)]/60 text-[var(--accent-pink)] hover:bg-[var(--accent-pink)]/25'
+                    }`}
+                  >
+                    {savedToReader ? (
+                      <>
+                        <Check className="w-3.5 h-3.5" />
+                        <span>¡Guardado!</span>
+                      </>
+                    ) : (
+                      <>
+                        <BookOpen className="w-3.5 h-3.5" />
+                        <span>Usar en el lector</span>
+                      </>
+                    )}
+                  </button>
+                )}
+
                 <button
                   type="button"
-                  onClick={() => {
-                    onSaveToReader({
-                      title: payload.bookTitle || 'Marcalibros personalizado',
-                      quoteText: payload.text.trim(),
-                      author: payload.author,
-                      referenceLabel: payload.referenceLabel,
-                      comment: payload.comment,
-                      styleId,
-                      includeComment
-                    });
-                    setSavedToReader(true);
-                    setTimeout(() => setSavedToReader(false), 2600);
-                  }}
-                  className={`w-full min-h-[44px] px-4 py-2 rounded-xl border text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer ${
-                    savedToReader
-                      ? 'bg-emerald-500/20 border-emerald-400 text-emerald-300'
-                      : 'bg-[var(--accent-pink)]/15 border-[var(--accent-pink)]/60 text-[var(--accent-pink)] hover:bg-[var(--accent-pink)]/25'
-                  }`}
+                  onClick={handleCopyQuote}
+                  className="w-full min-h-[42px] px-3 py-2 rounded-xl bg-black/30 border border-[var(--border-color)] hover:border-[var(--accent-pink)] text-[var(--text-main)] text-xs font-semibold transition flex items-center justify-center gap-1.5 cursor-pointer"
                 >
-                  {savedToReader ? (
+                  {copied ? (
                     <>
-                      <Check className="w-4 h-4" />
-                      <span>¡Guardado para usar en el lector!</span>
+                      <Check className="w-3.5 h-3.5 text-emerald-400" />
+                      <span>Cita copiada</span>
                     </>
                   ) : (
                     <>
-                      <BookOpen className="w-4 h-4" />
-                      <span>Guardar para usar en el lector</span>
+                      <Copy className="w-3.5 h-3.5 text-[var(--accent-purple)]" />
+                      <span>Copiar texto</span>
                     </>
                   )}
                 </button>
-              )}
-
-              <button
-                type="button"
-                onClick={handleCopyQuote}
-                className="w-full min-h-[42px] px-4 py-2 rounded-xl bg-black/30 border border-[var(--border-color)] hover:border-[var(--accent-pink)] text-[var(--text-main)] text-xs font-semibold transition flex items-center justify-center gap-2 cursor-pointer"
-              >
-                {copied ? (
-                  <>
-                    <Check className="w-3.5 h-3.5 text-emerald-400" />
-                    <span>Cita copiada</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="w-3.5 h-3.5 text-[var(--accent-purple)]" />
-                    <span>Copiar texto de la cita</span>
-                  </>
-                )}
-              </button>
+              </div>
             </div>
           </div>
         </div>

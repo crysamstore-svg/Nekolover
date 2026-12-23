@@ -394,10 +394,10 @@ export const QuotesVault: React.FC<QuotesVaultProps> = ({
                               })
                             }
                             className="px-2 py-1.5 rounded-lg border bg-black/40 border-[var(--border-color)] text-[var(--accent-pink)] hover:bg-[var(--accent-pink)]/15 hover:border-[var(--accent-pink)] transition flex items-center gap-1 font-semibold cursor-pointer"
-                            title="Ver y descargar en marcalibros"
+                            title="Personalizar fondo, tipografía gótica y descargar sin marca de agua"
                           >
                             <Bookmark className="w-3.5 h-3.5" />
-                            <span>Marcalibros</span>
+                            <span>Diseñar</span>
                           </button>
                           <button
                             onClick={() => handleCopy(q)}
@@ -471,10 +471,10 @@ export const QuotesVault: React.FC<QuotesVaultProps> = ({
                               })
                             }
                             className="px-2 py-1.5 rounded-lg border bg-black/40 border-[var(--border-color)] text-[var(--accent-pink)] hover:bg-[var(--accent-pink)]/15 hover:border-[var(--accent-pink)] transition flex items-center gap-1 font-semibold cursor-pointer"
-                            title="Ver y descargar en marcalibros"
+                            title="Personalizar fondo, tipografía gótica y descargar sin marca de agua"
                           >
                             <Bookmark className="w-3.5 h-3.5" />
-                            <span>Marcalibros</span>
+                            <span>Diseñar</span>
                           </button>
                           <button
                             onClick={() => onOpenAddQuote(hl.text)}

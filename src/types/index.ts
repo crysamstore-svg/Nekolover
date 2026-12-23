@@ -87,11 +87,25 @@ export type BookmarkStyleId =
   | 'dark-romance-art'
   | 'fantasia-art'
   | 'kawaii-dark-art'
+  | 'pergamino-antiguo'
+  | 'fantasia-celestial'
+  | 'obsidiana-gotica'
   | 'vainilla-fresa'
   | 'dark-reborn'
   | 'lila-pastel'
   | 'azul-cielo'
   | 'fantasia-dorada';
+
+export type QuoteCardFontId =
+  | 'lora'
+  | 'cormorant'
+  | 'playfair'
+  | 'cinzel'
+  | 'unifraktur'
+  | 'pirata'
+  | 'eb-garamond';
+
+export type QuoteCardFormat = 'bookmark' | 'post';
 
 export interface SavedBookmarkDesign {
   id: string;
@@ -101,6 +115,7 @@ export interface SavedBookmarkDesign {
   referenceLabel?: string;
   comment?: string;
   styleId: BookmarkStyleId;
+  fontId?: QuoteCardFontId;
   includeComment: boolean;
   createdAt: number;
 }
