@@ -24,7 +24,7 @@ declare const Deno: {
 };
 
 const DEFAULT_PAYPAL_PLAN_ID = 'P-0GH31223S1526604TNLUBBEQ';
-const DEFAULT_SENDER_EMAIL = 'nekolover.online@nekolover.Online';
+const DEFAULT_SENDER_EMAIL = 'nekolover.online@nekolover.online';
 const EMAIL_REGEX = /^[^\s@<>()[\]\\,;:\s"]+@[^\s@<>()[\]\\,;:\s"]+\.[^\s@<>()[\]\\,;:\s"]{2,}$/;
 const PAYPAL_SUB_ID_REGEX = /^[A-Za-z0-9-]{6,64}$/;
 const REPORTE_ID_REGEX = /^PM-[A-Za-z0-9-]{4,48}$/;
@@ -457,10 +457,11 @@ async function upsertAndDeliverPayPalCode(params: {
   supabase: ReturnType<typeof createClient>;
   subscriptionId: string;
   recipientEmail: string | null;
+  preferVerifiedEmail?: boolean;
   expiresAtIso: string;
   eventType: string;
   externalEventId?: string;
-}): Promise<{ codigo: string; emailSent: boolean; emailError?: string }> {
+}): Promise<{ codigo: string; emailSent: boolean; emailError?: string; effectiveEmail: string | null }> {
   const { supabase, subscriptionId, recipientEmail, expiresAtIso, eventType, externalEventId } = params;
 
   const { data: existing } = await supabase
@@ -470,7 +471,11 @@ async function upsertAndDeliverPayPalCode(params: {
     .maybeSingle();
 
   let codigo = existing?.codigo ? String(existing.codigo) : generateVipCode();
-  const targetEmail = recipientEmail || (existing?.email ? String(existing.email) : null);
+  const existingEmail = existing?.email ? String(existing.email).trim() : null;
+  const targetEmail =
+    params.preferVerifiedEmail && recipientEmail
+      ? recipientEmail
+      : existingEmail || recipientEmail || null;
 
   if (existing?.codigo) {
     await supabase
@@ -553,7 +558,7 @@ async function upsertAndDeliverPayPalCode(params: {
     emailSent = true;
   }
 
-  return { codigo, emailSent, emailError };
+  return { codigo, emailSent, emailError, effectiveEmail: targetEmail };
 }
 
 async function handlePagoMovilApproval(params: {
@@ -722,12 +727,13 @@ Deno.serve(async (req: Request) => {
           supabase,
           subscriptionId,
           recipientEmail: subscriberEmail,
+          preferVerifiedEmail: Boolean(subscriberEmail),
           expiresAtIso,
           eventType,
           externalEventId: eventId
         });
 
-        return jsonResponse(req, 200, { ok: true, ...res });
+        return jsonResponse(req, 200, { ok: true, emailSent: res.emailSent });
       }
 
       if (
@@ -862,10 +868,10 @@ Deno.serve(async (req: Request) => {
         typeof subDetails?.subscriber?.email_address === 'string' && EMAIL_REGEX.test(subDetails.subscriber.email_address)
           ? subDetails.subscriber.email_address.trim()
           : null;
-      const subscriberEmail =
-        clientEmail && EMAIL_REGEX.test(clientEmail)
-          ? clientEmail
-          : paypalSubscriberEmail;
+      // Seguridad: priorizar siempre el correo verificado por PayPal; solo usar el correo enviado por el cliente
+      // si PayPal no devolvió uno y la suscripción aún no tiene correo registrado.
+      const fallbackClientEmail = clientEmail && EMAIL_REGEX.test(clientEmail) ? clientEmail : null;
+      const subscriberEmail = paypalSubscriberEmail || fallbackClientEmail;
 
       const nextBillingRaw = subDetails?.billing_info?.next_billing_time;
       const nextBillingMs = typeof nextBillingRaw === 'string' ? Date.parse(nextBillingRaw) : NaN;
@@ -878,15 +884,17 @@ Deno.serve(async (req: Request) => {
         supabase,
         subscriptionId,
         recipientEmail: subscriberEmail,
+        preferVerifiedEmail: Boolean(paypalSubscriberEmail),
         expiresAtIso,
         eventType: 'paypal_checkout_sync'
       });
 
+      const resolvedEmail = res.effectiveEmail || subscriberEmail;
       return jsonResponse(req, 200, {
         ok: true,
         emailSent: res.emailSent,
-        maskedEmail: subscriberEmail ? maskEmail(subscriberEmail) : null,
-        error: res.emailSent ? undefined : res.emailError
+        maskedEmail: resolvedEmail ? maskEmail(resolvedEmail) : null,
+        error: res.emailSent ? undefined : 'No se pudo enviar el correo en este momento'
       });
     }
 
@@ -896,17 +904,24 @@ Deno.serve(async (req: Request) => {
         return jsonResponse(req, 400, { ok: false, error: 'ID de reporte inválido' });
       }
 
-      const { data: row } = await supabase
+      // Reclamar atómicamente admin_notified para evitar envíos duplicados o spam concurrente
+      const { data: claimed } = await supabase
         .from('pagos_moviles')
-        .select('*')
+        .update({ admin_notified: true })
         .eq('reporte_id', reportId)
+        .eq('admin_notified', false)
+        .select('*')
         .maybeSingle();
 
-      if (!row) {
-        return jsonResponse(req, 404, { ok: false, error: 'Reporte no encontrado' });
-      }
-
-      if (row.admin_notified) {
+      if (!claimed) {
+        const { data: exists } = await supabase
+          .from('pagos_moviles')
+          .select('reporte_id')
+          .eq('reporte_id', reportId)
+          .maybeSingle();
+        if (!exists) {
+          return jsonResponse(req, 404, { ok: false, error: 'Reporte no encontrado' });
+        }
         return jsonResponse(req, 200, { ok: true, alreadyNotified: true });
       }
 
@@ -914,11 +929,11 @@ Deno.serve(async (req: Request) => {
       const sendRes = await sendEmailViaZoho({
         to: adminEmail,
         subject: `🇻🇪 Nuevo Pago Móvil reportado (${reportId})`,
-        html: buildAdminPagoMovilAlertHtml(row)
+        html: buildAdminPagoMovilAlertHtml(claimed)
       });
 
-      if (sendRes.sent) {
-        await supabase.from('pagos_moviles').update({ admin_notified: true }).eq('reporte_id', reportId);
+      if (!sendRes.sent) {
+        await supabase.from('pagos_moviles').update({ admin_notified: false }).eq('reporte_id', reportId);
       }
 
       await supabase.from('zoho_mail_logs').insert({
@@ -1043,7 +1058,8 @@ Deno.serve(async (req: Request) => {
           origen: 'admin_zoho'
         });
         if (insErr) {
-          return jsonResponse(req, 500, { ok: false, error: insErr.message });
+          console.error('issue_vip_code insert error:', insErr);
+          return jsonResponse(req, 500, { ok: false, error: 'Error creando el código VIP en la base de datos' });
         }
 
         let emailSent = false;
@@ -1071,7 +1087,7 @@ Deno.serve(async (req: Request) => {
     console.error('zoho-vip-sync error:', err);
     return jsonResponse(req, 500, {
       ok: false,
-      error: err instanceof Error ? err.message : 'Error interno en zoho-vip-sync'
+      error: 'Error interno procesando la solicitud'
     });
   }
 });

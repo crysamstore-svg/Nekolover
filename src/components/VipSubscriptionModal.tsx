@@ -297,6 +297,12 @@ export const VipSubscriptionModal: React.FC<VipSubscriptionModalProps> = ({
                 La experiencia literaria definitiva sin límites
               </p>
 
+              {vipManager.isGlobalVipPromoActive() && !isVip && (
+                <div className="mt-2.5 mx-auto max-w-sm rounded-2xl border border-amber-300/40 bg-amber-400/10 px-3.5 py-2 text-[11px] text-amber-100 leading-snug">
+                  <strong>🎁 ¡VIP abierto gratis hasta el 31 de diciembre!</strong> Ya tienes todo desbloqueado temporalmente. Al finalizar el 31 de diciembre volverá automáticamente a tu plan anterior, o puedes suscribirte aquí para mantenerlo siempre.
+                </div>
+              )}
+
               {/* Price Tag - PayPal + Pago Móvil Venezuela */}
               <div className="inline-flex flex-col items-center mt-2.5 gap-1.5">
                 <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-[11px] font-extrabold tracking-wide shadow-[0_0_12px_rgba(16,185,129,0.25)]">

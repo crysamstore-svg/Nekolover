@@ -368,44 +368,76 @@ body {
 }
 
 /* ==========================================================================
-   Bookcase / Library Architectural System (2D Plano y Estable sin Mareo)
+   Bookcase / Library Architectural System (Carpintería Real sin Fotos)
    ========================================================================== */
 
 .bookcase-cabinet {
   position: relative;
-  border-radius: 1.25rem;
+  border-radius: 6px;
   overflow: clip;
   display: flex;
   flex-direction: column;
   box-shadow:
-    0 18px 38px rgba(0, 0, 0, 0.72),
-    0 4px 12px rgba(0, 0, 0, 0.45);
+    0 26px 56px -8px rgba(0, 0, 0, 0.86),
+    0 8px 20px -4px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.65);
 }
 
-/* Top Crown Molding / Cornice */
+/* Top Crown Molding / Stepped Cornice */
 .bookcase-crown {
   position: relative;
-  height: 18px;
+  height: 22px;
   width: 100%;
   z-index: 20;
   display: flex;
   align-items: center;
   justify-content: center;
+  overflow: hidden;
+}
+.bookcase-crown::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.22) 0%,
+    rgba(255, 255, 255, 0.08) 12%,
+    rgba(0, 0, 0, 0.34) 24%,
+    rgba(255, 255, 255, 0.1) 34%,
+    rgba(0, 0, 0, 0.1) 52%,
+    rgba(0, 0, 0, 0.32) 70%,
+    rgba(255, 255, 255, 0.08) 78%,
+    rgba(0, 0, 0, 0.65) 100%
+  );
+  pointer-events: none;
+}
+.bookcase-crown::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.65), rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0.65));
+  pointer-events: none;
 }
 @media (min-width: 640px) {
   .bookcase-crown {
-    height: 22px;
+    height: 28px;
   }
 }
 
 .bookcase-crown-ornament {
-  width: 68px;
-  height: 6px;
+  position: relative;
+  z-index: 2;
+  width: 72px;
+  height: 2px;
   border-radius: 999px;
-  opacity: 0.75;
+  opacity: 0.72;
 }
 
-/* Body containing left upright pillar, recessed backwall, and right upright pillar */
+/* Body containing left upright pilaster, recessed backwall, and right upright pilaster */
 .bookcase-body {
   position: relative;
   display: flex;
@@ -414,14 +446,34 @@ body {
 }
 
 .bookcase-pillar {
-  width: 10px;
+  width: 15px;
   flex-shrink: 0;
   position: relative;
   z-index: 15;
+  overflow: hidden;
+}
+.bookcase-pillar::before {
+  content: '';
+  position: absolute;
+  inset: 0 3px;
+  border-left: 1px solid rgba(255, 255, 255, 0.12);
+  border-right: 1px solid rgba(0, 0, 0, 0.44);
+  background: linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 0.28) 0%,
+    rgba(255, 255, 255, 0.08) 28%,
+    rgba(0, 0, 0, 0.14) 52%,
+    rgba(255, 255, 255, 0.06) 76%,
+    rgba(0, 0, 0, 0.34) 100%
+  );
+  pointer-events: none;
 }
 @media (min-width: 640px) {
   .bookcase-pillar {
-    width: 18px;
+    width: 26px;
+  }
+  .bookcase-pillar::before {
+    inset: 0 5px;
   }
 }
 
@@ -433,13 +485,13 @@ body {
   flex-direction: column;
   overflow: clip;
   box-shadow:
-    inset 0 14px 22px -8px rgba(0, 0, 0, 0.82),
-    inset 10px 0 16px -8px rgba(0, 0, 0, 0.72),
-    inset -10px 0 16px -8px rgba(0, 0, 0, 0.72),
-    inset 0 -10px 18px -10px rgba(0, 0, 0, 0.75);
+    inset 0 22px 30px -10px rgba(0, 0, 0, 0.85),
+    inset 16px 0 24px -10px rgba(0, 0, 0, 0.78),
+    inset -16px 0 24px -10px rgba(0, 0, 0, 0.78),
+    inset 0 -18px 26px -12px rgba(0, 0, 0, 0.82);
 }
 
-/* Static Backwall Layer inside the bookcase interior */
+/* Recessed Architectural Backwall (Tongue-and-Groove Paneling) */
 .bookcase-backwall-layer {
   position: absolute;
   inset: 0;
@@ -447,20 +499,36 @@ body {
   z-index: 0;
 }
 
-/* Bottom Bookcase Plinth / Base */
+/* Bottom Bookcase Stepped Plinth / Baseboard */
 .bookcase-base {
   position: relative;
-  height: 16px;
+  height: 20px;
   width: 100%;
   z-index: 20;
+  overflow: hidden;
+}
+.bookcase-base::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.2) 0%,
+    rgba(255, 255, 255, 0.06) 14%,
+    rgba(0, 0, 0, 0.32) 30%,
+    rgba(255, 255, 255, 0.07) 42%,
+    rgba(0, 0, 0, 0.14) 72%,
+    rgba(0, 0, 0, 0.56) 100%
+  );
+  pointer-events: none;
 }
 @media (min-width: 640px) {
   .bookcase-base {
-    height: 20px;
+    height: 28px;
   }
 }
 
-/* Individual Shelf Row & Flat Plank */
+/* Individual Shelf Row & Solid Plank */
 .conventional-shelf-row {
   position: relative;
   padding-top: 0.9rem;
@@ -469,16 +537,15 @@ body {
   flex-direction: column;
 }
 
-/* Soft ambient light pool behind books & figures in every shelf niche */
+/* Gentle recessed gallery illumination inside each shelf cubby */
 .conventional-shelf-row::before {
   content: '';
   position: absolute;
-  inset: 0 2px 18px 2px;
-  border-radius: 12px;
+  inset: 0 2px 20px 2px;
   background: radial-gradient(
-    ellipse 88% 72% at 50% 62%,
-    rgba(255, 255, 255, 0.14) 0%,
-    rgba(255, 255, 255, 0.05) 55%,
+    ellipse 92% 76% at 50% 48%,
+    rgba(255, 248, 232, 0.09) 0%,
+    rgba(255, 248, 232, 0.03) 56%,
     transparent 88%
   );
   pointer-events: none;
@@ -488,7 +555,7 @@ body {
 .bookcase-books-layer {
   position: relative;
   z-index: 14;
-  margin-bottom: -5px;
+  margin-bottom: -4px;
 }
 
 .bookcase-plank-wrap {
@@ -509,11 +576,14 @@ body {
   }
 }
 
-/* Top horizontal ledge where books rest */
+/* Top horizontal surface where books physically rest */
 .bookcase-plank-top {
   height: 8px;
   width: 100%;
   position: relative;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.26);
 }
 @media (min-width: 640px) {
   .bookcase-plank-top {
@@ -521,7 +591,7 @@ body {
   }
 }
 
-/* Front vertical fascia of the shelf plank */
+/* Solid front vertical fascia edge of the shelf plank */
 .bookcase-plank-front {
   height: 14px;
   width: 100%;
@@ -529,52 +599,508 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 10px;
-  border-radius: 0 0 3px 3px;
+  gap: 10px;
+  padding: 0 12px;
+  border-radius: 0 0 2px 2px;
 }
 @media (min-width: 640px) {
   .bookcase-plank-front {
-    height: 17px;
-    padding: 0 16px;
+    height: 16px;
+    padding: 0 18px;
   }
 }
 
-/* Left & right shelf support brackets / corbels under the plank */
+/* Subtle recessed brass/pewter shelf pins & milled horizontal shadow groove */
+.bookcase-plank-pin {
+  width: 4px;
+  height: 4px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  opacity: 0.72;
+  background: radial-gradient(circle at 35% 30%, rgba(255, 250, 235, 0.9), rgba(145, 118, 82, 0.85) 60%, rgba(30, 20, 10, 0.9) 100%);
+  box-shadow: inset 0 -1px 1px rgba(0, 0, 0, 0.5), 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+.bookcase-plank-groove {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(0, 0, 0, 0.45) 12%,
+    rgba(255, 255, 255, 0.14) 50%,
+    rgba(0, 0, 0, 0.45) 88%,
+    transparent 100%
+  );
+  opacity: 0.65;
+}
+
+/* Left & right sculpted shelf support corbel brackets under the plank */
 .bookcase-plank-brackets {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  padding: 0 6px;
-  height: 14px;
+  padding: 0 4px;
+  height: 16px;
   pointer-events: none;
   position: relative;
 }
 @media (min-width: 640px) {
   .bookcase-plank-brackets {
-    padding: 0 10px;
-    height: 16px;
+    padding: 0 6px;
+    height: 20px;
   }
 }
 
 .bookcase-bracket-left,
 .bookcase-bracket-right {
   width: 14px;
-  height: 12px;
-  opacity: 0.9;
+  height: 13px;
+  opacity: 0.95;
+  box-shadow: 0 6px 10px rgba(0, 0, 0, 0.55);
 }
 .bookcase-bracket-left {
-  clip-path: polygon(0 0, 100% 0, 0 100%);
+  border-radius: 0 0 100% 0;
+  border-right: 1px solid rgba(255, 255, 255, 0.12);
 }
 .bookcase-bracket-right {
-  clip-path: polygon(0 0, 100% 0, 100% 100%);
+  border-radius: 0 0 0 100%;
+  border-left: 1px solid rgba(255, 255, 255, 0.12);
 }
 
-/* Subtle shadow below the shelf plank */
+/* Natural underside cast shadow onto the shelf cubby below */
 .bookcase-plank-shadow {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0%, rgba(0, 0, 0, 0.42) 38%, transparent 100%);
+  background: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.62) 0%,
+    rgba(0, 0, 0, 0.28) 45%,
+    transparent 100%
+  );
   pointer-events: none;
+}
+
+/* ==========================================================================
+   Pure Architectural Exterior Pediments, Finials & Molded Plinth Feet
+   ========================================================================== */
+
+.bookcase-foot-flip {
+  transform: scaleX(-1);
+}
+
+/* Plum Built-in Pediment & Lathe-Turned Bun Feet */
+.bookcase-pediment-plum {
+  position: relative;
+  width: 168px;
+  height: 18px;
+  border-radius: 999px 999px 0 0;
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.02) 0px, rgba(255, 255, 255, 0.02) 2px, transparent 2px, transparent 10px),
+    linear-gradient(180deg, #56426d 0%, #382a49 58%, #22182f 100%);
+  border: 1.5px solid #765e91;
+  border-bottom: none;
+  box-shadow:
+    inset 0 2px 3px rgba(243, 232, 255, 0.28),
+    0 -4px 14px rgba(0, 0, 0, 0.48);
+}
+@media (min-width: 640px) {
+  .bookcase-pediment-plum {
+    width: 232px;
+    height: 22px;
+  }
+}
+.bookcase-pediment-plum-ridge {
+  position: absolute;
+  left: 16%;
+  right: 16%;
+  bottom: 4px;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, rgba(233, 213, 255, 0.48), transparent);
+}
+.bookcase-pediment-plum-finial {
+  position: absolute;
+  left: 50%;
+  top: -7px;
+  transform: translateX(-50%);
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: radial-gradient(circle at 35% 30%, #f3e8ff 0%, #9b7bb8 45%, #372747 100%);
+  border: 1px solid rgba(233, 213, 255, 0.55);
+  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.65);
+}
+
+.bookcase-foot-plum {
+  position: relative;
+  width: 44px;
+  height: 18px;
+  border-radius: 3px 3px 22px 22px;
+  background:
+    radial-gradient(ellipse 80% 55% at 36% 24%, rgba(233, 213, 255, 0.26), transparent 62%),
+    linear-gradient(90deg, #1b1325 0%, #4b3960 36%, #2c203b 72%, #130d1c 100%);
+  border: 1px solid rgba(167, 139, 200, 0.42);
+  border-top: none;
+  box-shadow:
+    inset 0 -3px 6px rgba(0, 0, 0, 0.65),
+    0 10px 14px -2px rgba(0, 0, 0, 0.85);
+}
+@media (min-width: 640px) {
+  .bookcase-foot-plum {
+    width: 60px;
+    height: 22px;
+    border-radius: 4px 4px 28px 28px;
+  }
+}
+.bookcase-foot-neck {
+  position: absolute;
+  top: 2px;
+  left: 6px;
+  right: 6px;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.55), rgba(233, 213, 255, 0.3), rgba(0, 0, 0, 0.55));
+}
+
+.bookcase-apron-plum {
+  position: relative;
+  width: 96px;
+  height: 15px;
+  border-radius: 0 0 18px 18px;
+  background: linear-gradient(180deg, #3c2b50 0%, #20152e 100%);
+  border: 1px solid rgba(196, 181, 253, 0.35);
+  border-top: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8px 14px -2px rgba(0, 0, 0, 0.8);
+}
+@media (min-width: 640px) {
+  .bookcase-apron-plum {
+    width: 136px;
+    height: 18px;
+  }
+}
+
+/* Classic Wood-Oak Study Pediment, Block Feet & Brass-Plated Apron */
+.bookcase-pediment-oak {
+  position: relative;
+  width: 168px;
+  height: 16px;
+  border-radius: 4px 4px 0 0;
+  background: linear-gradient(180deg, #694326 0%, #442916 58%, #26150a 100%);
+  border: 1.5px solid #8a5b35;
+  border-bottom: none;
+  box-shadow:
+    inset 0 2px 3px rgba(255, 232, 198, 0.24),
+    0 -4px 12px rgba(0, 0, 0, 0.52);
+}
+@media (min-width: 640px) {
+  .bookcase-pediment-oak {
+    width: 220px;
+    height: 20px;
+  }
+}
+
+.bookcase-foot-oak {
+  position: relative;
+  width: 44px;
+  height: 16px;
+  border-radius: 0 0 6px 6px;
+  background: linear-gradient(90deg, #211208 0%, #5e3a20 40%, #3d2413 78%, #1a0e06 100%);
+  border: 1px solid rgba(186, 134, 82, 0.4);
+  border-top: none;
+  box-shadow: 0 10px 14px -2px rgba(0, 0, 0, 0.85);
+}
+@media (min-width: 640px) {
+  .bookcase-foot-oak {
+    width: 58px;
+    height: 20px;
+  }
+}
+.bookcase-foot-oak-shoe {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  bottom: 0;
+  height: 3px;
+  border-radius: 0 0 4px 4px;
+  background: linear-gradient(90deg, #7c5218, #f5dc8f, #7c5218);
+  opacity: 0.78;
+}
+
+.bookcase-apron-oak {
+  position: relative;
+  width: 92px;
+  height: 12px;
+  border-radius: 0 0 8px 8px;
+  background: linear-gradient(180deg, #4b2f1b 0%, #24150b 100%);
+  border: 1px solid rgba(186, 134, 82, 0.35);
+  border-top: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8px 14px -2px rgba(0, 0, 0, 0.8);
+}
+@media (min-width: 640px) {
+  .bookcase-apron-oak {
+    width: 128px;
+    height: 15px;
+  }
+}
+.bookcase-apron-oak-plate {
+  width: 44px;
+  height: 5px;
+  border-radius: 2px;
+  border: 1px solid rgba(212, 160, 74, 0.65);
+  background: linear-gradient(90deg, rgba(124, 82, 24, 0.55), rgba(245, 220, 143, 0.55), rgba(124, 82, 24, 0.55));
+}
+
+/* Contemporary Digital-Neon Aluminum Header Bar & Minimal Risers */
+.bookcase-pediment-neon {
+  position: relative;
+  width: 176px;
+  height: 14px;
+  border-radius: 4px 4px 0 0;
+  background: linear-gradient(180deg, #2b1a4a 0%, #140b24 100%);
+  border: 1px solid rgba(196, 181, 253, 0.45);
+  border-bottom: none;
+  box-shadow: 0 -2px 14px rgba(103, 232, 249, 0.22);
+}
+@media (min-width: 640px) {
+  .bookcase-pediment-neon {
+    width: 228px;
+    height: 18px;
+  }
+}
+
+.bookcase-foot-neon {
+  width: 40px;
+  height: 12px;
+  border-radius: 0 0 4px 4px;
+  background: linear-gradient(180deg, #271742 0%, #0d0718 100%);
+  border: 1px solid rgba(165, 243, 252, 0.35);
+  border-top: none;
+  box-shadow: 0 6px 12px rgba(0, 0, 0, 0.85), 0 1px 6px rgba(103, 232, 249, 0.2);
+}
+@media (min-width: 640px) {
+  .bookcase-foot-neon {
+    width: 54px;
+    height: 14px;
+  }
+}
+
+.bookcase-apron-neon {
+  width: 96px;
+  height: 10px;
+  border-radius: 0 0 6px 6px;
+  background: #120922;
+  border: 1px solid rgba(196, 181, 253, 0.28);
+  border-top: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+@media (min-width: 640px) {
+  .bookcase-apron-neon {
+    width: 132px;
+    height: 12px;
+  }
+}
+.bookcase-apron-neon-strip {
+  width: 62%;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, #67e8f9, #f0abfc, transparent);
+  opacity: 0.8;
+}
+
+/* Classical Mahogany & Satin-Brass Pediment, Bracket Feet & Apron */
+.bookcase-pediment-mahogany {
+  position: relative;
+  width: 196px;
+  height: 18px;
+  border-radius: 5px 5px 0 0;
+  background:
+    repeating-linear-gradient(180deg, rgba(255, 232, 185, 0.03) 0px, rgba(255, 232, 185, 0.03) 1px, transparent 1px, transparent 4px),
+    linear-gradient(180deg, #6e3c20 0%, #472412 52%, #291308 100%);
+  border: 1.5px solid #9f7036;
+  border-bottom: none;
+  box-shadow:
+    inset 0 2px 3px rgba(254, 240, 138, 0.28),
+    0 -4px 14px rgba(0, 0, 0, 0.58);
+}
+@media (min-width: 640px) {
+  .bookcase-pediment-mahogany {
+    width: 268px;
+    height: 22px;
+  }
+}
+.bookcase-pediment-mahogany-step {
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  bottom: 4px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #d4a64c 25%, #f5dc8f 50%, #d4a64c 75%, transparent);
+  opacity: 0.78;
+}
+.bookcase-pediment-mahogany-keystone {
+  position: absolute;
+  left: 50%;
+  top: -6px;
+  transform: translateX(-50%);
+  width: 24px;
+  height: 18px;
+  border-radius: 2px 2px 1px 1px;
+  background: linear-gradient(180deg, #7c4625 0%, #3f1f0e 100%);
+  border: 1px solid #c99a3e;
+  box-shadow:
+    inset 0 1px 2px rgba(254, 240, 138, 0.35),
+    0 3px 6px rgba(0, 0, 0, 0.7);
+}
+
+.bookcase-foot-mahogany {
+  position: relative;
+  width: 48px;
+  height: 18px;
+  border-radius: 0 0 20px 3px;
+  background:
+    linear-gradient(90deg, #1d0c05 0%, #5e3118 35%, #3d1f0e 74%, #180903 100%);
+  border: 1px solid rgba(201, 154, 62, 0.5);
+  border-top: none;
+  box-shadow:
+    inset 0 -3px 6px rgba(0, 0, 0, 0.72),
+    0 10px 16px -2px rgba(0, 0, 0, 0.88);
+}
+@media (min-width: 640px) {
+  .bookcase-foot-mahogany {
+    width: 66px;
+    height: 22px;
+    border-radius: 0 0 26px 4px;
+  }
+}
+
+.bookcase-apron-mahogany {
+  position: relative;
+  width: 96px;
+  height: 12px;
+  border-radius: 0 0 18px 18px;
+  background: linear-gradient(180deg, #4d2814 0%, #261208 100%);
+  border: 1px solid rgba(201, 154, 62, 0.42);
+  border-top: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8px 14px -2px rgba(0, 0, 0, 0.8);
+}
+@media (min-width: 640px) {
+  .bookcase-apron-mahogany {
+    width: 140px;
+    height: 15px;
+  }
+}
+.bookcase-apron-mahogany-inlay {
+  width: 58%;
+  height: 1.5px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, #d4a64c, #f3d98b, #d4a64c, transparent);
+  opacity: 0.75;
+}
+
+/* Carved Charcoal-Ebony Gothic Cornice Pediment, Low Corner Caps & Ogee Feet */
+.bookcase-finial-ebony {
+  width: 22px;
+  height: 14px;
+  border-radius: 3px 3px 0 0;
+  background: linear-gradient(180deg, #3b3340 0%, #201a24 62%, #0e0b10 100%);
+  border: 1px solid #5a5061;
+  border-bottom: none;
+  box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.16), 0 -2px 8px rgba(0, 0, 0, 0.6);
+}
+@media (min-width: 640px) {
+  .bookcase-finial-ebony {
+    width: 30px;
+    height: 18px;
+  }
+}
+
+.bookcase-pediment-ebony {
+  position: relative;
+  width: 168px;
+  height: 20px;
+  border-radius: 10px 10px 0 0;
+  background: linear-gradient(180deg, #3c3442 0%, #211b24 58%, #0f0c12 100%);
+  border: 1px solid rgba(113, 113, 122, 0.48);
+  border-bottom: none;
+  box-shadow:
+    inset 0 1px 2px rgba(255, 255, 255, 0.14),
+    0 -4px 14px rgba(0, 0, 0, 0.72);
+}
+@media (min-width: 640px) {
+  .bookcase-pediment-ebony {
+    width: 236px;
+    height: 24px;
+  }
+}
+.bookcase-pediment-ebony-arch {
+  position: absolute;
+  inset: 3px 16% 0 16%;
+  clip-path: polygon(0 100%, 12% 38%, 50% 0, 88% 38%, 100% 100%);
+  background: linear-gradient(180deg, rgba(161, 161, 170, 0.18) 0%, rgba(12, 10, 14, 0.6) 100%);
+}
+.bookcase-pediment-ebony-ridge {
+  position: absolute;
+  left: 22%;
+  right: 22%;
+  bottom: 3px;
+  height: 1.5px;
+  background: linear-gradient(90deg, transparent, rgba(212, 212, 216, 0.42), transparent);
+}
+
+.bookcase-foot-ebony {
+  position: relative;
+  width: 46px;
+  height: 18px;
+  border-radius: 0 0 18px 2px;
+  background: linear-gradient(90deg, #070508 0%, #342c39 36%, #1c1720 74%, #060407 100%);
+  border: 1px solid rgba(113, 113, 122, 0.42);
+  border-top: none;
+  box-shadow:
+    inset 0 -3px 6px rgba(0, 0, 0, 0.85),
+    0 10px 16px -2px rgba(0, 0, 0, 0.92);
+}
+@media (min-width: 640px) {
+  .bookcase-foot-ebony {
+    width: 64px;
+    height: 22px;
+    border-radius: 0 0 24px 3px;
+  }
+}
+
+.bookcase-apron-ebony {
+  position: relative;
+  width: 92px;
+  height: 12px;
+  border-radius: 0 0 14px 14px;
+  background: linear-gradient(180deg, #251f29 0%, #0d0a10 100%);
+  border: 1px solid rgba(113, 113, 122, 0.36);
+  border-top: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8px 14px -2px rgba(0, 0, 0, 0.88);
+}
+@media (min-width: 640px) {
+  .bookcase-apron-ebony {
+    width: 132px;
+    height: 15px;
+  }
+}
+.bookcase-apron-ebony-seam {
+  width: 52%;
+  height: 1.5px;
+  background: linear-gradient(90deg, transparent, rgba(161, 161, 170, 0.42), transparent);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -585,463 +1111,471 @@ body {
 }
 
 /* --------------------------------------------------------------------------
-   1. WOOD OAK (Estantería Roble & Nogal - Madera natural con fondo crema iluminado)
+   1. WOOD OAK (Estantería Roble & Nogal — Madera noble aceitada con duelas)
    -------------------------------------------------------------------------- */
 .shelf-wood-oak {
-  background: linear-gradient(180deg, #352114 0%, #26170d 55%, #1a0f08 100%);
-  border: 2px solid #8a5b3a;
+  background: linear-gradient(180deg, #4b2f1c 0%, #311d10 55%, #1f1209 100%);
+  border: 3px solid #6f472a;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 232, 198, 0.28),
+    inset 0 -3px 8px rgba(14, 7, 3, 0.72),
+    0 24px 50px -8px rgba(0, 0, 0, 0.86);
 }
 .shelf-wood-oak .bookcase-interior {
-  background: linear-gradient(180deg, #473224 0%, #342318 55%, #24170f 100%);
+  background: #24150b;
 }
 .shelf-wood-oak .bookcase-backwall-layer {
   background:
-    radial-gradient(circle at 50% 18%, rgba(255, 252, 244, 0.34), transparent 62%),
-    radial-gradient(circle at 75% 75%, rgba(255, 246, 230, 0.18), transparent 55%),
     repeating-linear-gradient(
-      0deg,
-      rgba(255, 249, 240, 0.1) 0px,
-      rgba(255, 249, 240, 0.1) 1px,
-      transparent 1px,
+      90deg,
+      rgba(0, 0, 0, 0.26) 0px,
+      rgba(0, 0, 0, 0.26) 1px,
+      rgba(255, 224, 185, 0.045) 2px,
+      transparent 3px,
       transparent 44px
     ),
     repeating-linear-gradient(
       90deg,
-      rgba(255, 246, 232, 0.07) 0px,
-      rgba(255, 246, 232, 0.07) 1px,
-      rgba(120, 82, 52, 0.22) 1px,
-      rgba(120, 82, 52, 0.22) 54px
-    );
+      rgba(255, 230, 190, 0.018) 0px,
+      rgba(255, 230, 190, 0.018) 1px,
+      transparent 1px,
+      transparent 7px
+    ),
+    linear-gradient(180deg, #2d1b0f 0%, #24150b 52%, #1a0f07 100%);
 }
 .shelf-wood-oak .bookcase-crown {
-  background: linear-gradient(180deg, #8b5b39 0%, #684227 55%, #462a16 100%);
-  border-bottom: 2px solid #211108;
-  box-shadow: inset 0 2px 3px rgba(255, 255, 255, 0.36), 0 6px 14px rgba(0, 0, 0, 0.65);
+  background:
+    repeating-linear-gradient(180deg, rgba(255, 228, 192, 0.03) 0px, rgba(255, 228, 192, 0.03) 1px, transparent 1px, transparent 4px),
+    linear-gradient(180deg, #694326 0%, #492d19 60%, #2c1a0e 100%);
+  border-bottom: 2px solid #1b0f07;
 }
 .shelf-wood-oak .bookcase-crown-ornament {
-  background: linear-gradient(90deg, transparent, #fde68a, #ffffff, #fde68a, transparent);
-  height: 3px;
+  background: linear-gradient(90deg, transparent, rgba(245, 211, 145, 0.55), transparent);
 }
 .shelf-wood-oak .bookcase-pillar {
   background:
-    repeating-linear-gradient(180deg, rgba(255, 250, 240, 0.07) 0px, rgba(0, 0, 0, 0.1) 22px),
-    linear-gradient(90deg, #4b2d19 0%, #7d5031 45%, #5d3a22 85%, #341d0f 100%);
-  border-right: 1px solid rgba(255, 247, 232, 0.32);
-  border-left: 1px solid rgba(255, 247, 232, 0.26);
-  box-shadow: 0 0 14px rgba(0, 0, 0, 0.6);
+    repeating-linear-gradient(90deg, rgba(255, 228, 192, 0.025) 0px, rgba(255, 228, 192, 0.025) 1px, transparent 1px, transparent 5px),
+    linear-gradient(90deg, #2e1b0f 0%, #5b3a22 45%, #442916 82%, #24140a 100%);
+  border-right: 1px solid rgba(255, 235, 205, 0.22);
+  border-left: 1px solid rgba(255, 235, 205, 0.14);
 }
 .shelf-wood-oak .bookcase-base {
-  background: linear-gradient(180deg, #6c4428 0%, #482c18 65%, #2a180c 100%);
-  border-top: 2px solid rgba(255, 245, 228, 0.45);
+  background:
+    repeating-linear-gradient(180deg, rgba(255, 228, 192, 0.03) 0px, rgba(255, 228, 192, 0.03) 1px, transparent 1px, transparent 4px),
+    linear-gradient(180deg, #593820 0%, #382112 62%, #1d1007 100%);
+  border-top: 1.5px solid rgba(255, 232, 198, 0.34);
 }
 .shelf-wood-oak .bookcase-plank-top {
-  background: linear-gradient(180deg, #835636 0%, #ac7953 100%);
-  border-top: 1.5px solid rgba(255, 251, 242, 0.6);
+  background: linear-gradient(180deg, #5e3c23 0%, #865938 100%);
+  border-top: 1px solid rgba(255, 240, 214, 0.42);
 }
 .shelf-wood-oak .bookcase-plank-front {
   background:
-    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.08) 0px, transparent 18px, rgba(255, 250, 240, 0.09) 36px),
-    linear-gradient(180deg, #7e5032 0%, #5e3a22 60%, #3d2413 100%);
-  border-top: 1px solid rgba(255, 246, 230, 0.55);
-  border-bottom: 2px solid #1e1007;
-  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.65);
+    repeating-linear-gradient(180deg, rgba(255, 230, 194, 0.035) 0px, rgba(255, 230, 194, 0.035) 1px, transparent 1px, transparent 3px),
+    linear-gradient(180deg, #6b4428 0%, #4b2f1a 56%, #2b190d 100%);
+  border-top: 1px solid rgba(255, 238, 212, 0.42);
+  border-bottom: 2px solid #170d06;
+  box-shadow: 0 7px 14px rgba(0, 0, 0, 0.65);
 }
 .shelf-wood-oak .bookcase-bracket-left,
 .shelf-wood-oak .bookcase-bracket-right {
-  background: linear-gradient(180deg, #593720 0%, #2c190c 100%);
+  background: linear-gradient(180deg, #4b2e19 0%, #241409 100%);
 }
 
 /* --------------------------------------------------------------------------
-   3. DIGITAL NEON (Vitrina Neón - Repisas acrílicas luminosas con contraste blanco-hielo)
+   2. DIGITAL NEON (Vitrina Moderna — Aluminio anodizado oscuro y repisas de vidrio)
    -------------------------------------------------------------------------- */
 .shelf-digital-neon {
-  background: linear-gradient(180deg, #1b1033 0%, #120924 60%, #090414 100%);
-  border: 2px solid rgba(255, 196, 232, 0.65);
-  box-shadow: 0 0 28px rgba(255, 121, 198, 0.24), 0 20px 44px rgba(0, 0, 0, 0.8);
+  background: linear-gradient(180deg, #1a122c 0%, #10091e 60%, #080412 100%);
+  border: 2.5px solid rgba(196, 181, 253, 0.42);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.25),
+    0 0 28px rgba(192, 132, 252, 0.18),
+    0 24px 52px -8px rgba(0, 0, 0, 0.88);
 }
 .shelf-digital-neon .bookcase-interior {
-  background: linear-gradient(180deg, #21143d 0%, #170d2b 58%, #0f071f 100%);
+  background: #0d0917;
 }
 .shelf-digital-neon .bookcase-backwall-layer {
   background:
-    radial-gradient(circle at 50% 20%, rgba(255, 255, 255, 0.28), rgba(255, 192, 234, 0.14) 45%, transparent 72%),
-    radial-gradient(circle at 80% 75%, rgba(224, 247, 255, 0.16), transparent 52%),
-    repeating-linear-gradient(
-      0deg,
-      rgba(255, 255, 255, 0.08) 0px,
-      rgba(255, 255, 255, 0.08) 1px,
-      transparent 1px,
-      transparent 22px
-    ),
     repeating-linear-gradient(
       90deg,
-      rgba(165, 243, 252, 0.07) 0px,
-      rgba(165, 243, 252, 0.07) 1px,
+      rgba(255, 255, 255, 0.025) 0px,
+      rgba(255, 255, 255, 0.025) 1px,
       transparent 1px,
-      transparent 48px
-    );
+      transparent 56px
+    ),
+    repeating-linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.012) 0px,
+      rgba(255, 255, 255, 0.012) 1px,
+      transparent 1px,
+      transparent 3px
+    ),
+    linear-gradient(180deg, #161026 0%, #0d0917 55%, #07050e 100%);
 }
 .shelf-digital-neon .bookcase-crown {
-  background: linear-gradient(180deg, #351a5a 0%, #1d0d36 100%);
-  border-bottom: 2px solid rgba(255, 230, 245, 0.85);
-  box-shadow: inset 0 1px 4px rgba(255, 255, 255, 0.4), 0 2px 16px rgba(255, 121, 198, 0.55);
+  background: linear-gradient(180deg, #2d1c4d 0%, #160c28 100%);
+  border-bottom: 1.5px solid rgba(224, 242, 254, 0.65);
+  box-shadow: 0 3px 16px rgba(167, 139, 250, 0.35);
 }
 .shelf-digital-neon .bookcase-crown-ornament {
-  background: linear-gradient(90deg, transparent, #a5f3fc, #ffffff, #fbcfe8, transparent);
-  height: 3px;
-  box-shadow: 0 0 12px rgba(255, 255, 255, 0.85);
+  background: linear-gradient(90deg, transparent, #a5f3fc, #f5d0fe, transparent);
 }
 .shelf-digital-neon .bookcase-pillar {
-  background: linear-gradient(90deg, #1b0c30 0%, #371c5e 50%, #1b0c30 100%);
-  border-right: 1px solid rgba(224, 247, 255, 0.48);
-  border-left: 1px solid rgba(255, 224, 242, 0.52);
-  box-shadow: inset 0 0 8px rgba(255, 255, 255, 0.18);
+  background: linear-gradient(90deg, #120b22 0%, #2c1b4a 50%, #10091e 100%);
+  border-right: 1px solid rgba(196, 181, 253, 0.35);
+  border-left: 1px solid rgba(196, 181, 253, 0.35);
 }
 .shelf-digital-neon .bookcase-base {
-  background: linear-gradient(180deg, #271244 0%, #120722 100%);
-  border-top: 2px solid rgba(224, 247, 255, 0.8);
-  box-shadow: 0 -2px 14px rgba(103, 232, 249, 0.35);
+  background: linear-gradient(180deg, #24153f 0%, #0e071c 100%);
+  border-top: 1.5px solid rgba(165, 243, 252, 0.55);
 }
 .shelf-digital-neon .bookcase-plank-top {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.3) 0%, rgba(255, 200, 236, 0.45) 100%);
-  border-top: 1.5px solid rgba(255, 255, 255, 0.72);
+  background: linear-gradient(180deg, rgba(224, 242, 254, 0.14) 0%, rgba(245, 208, 254, 0.24) 100%);
+  border-top: 1px solid rgba(255, 255, 255, 0.58);
 }
 .shelf-digital-neon .bookcase-plank-front {
-  background: linear-gradient(180deg, #3c1f63 0%, #1d0d36 70%, #100620 100%);
-  border-top: 2px solid #ffffff;
-  border-bottom: 2px solid #67e8f9;
-  box-shadow:
-    0 0 14px rgba(255, 165, 220, 0.45),
-    0 6px 14px rgba(0, 0, 0, 0.72);
+  background: linear-gradient(180deg, #301d52 0%, #180d2e 70%, #0d061c 100%);
+  border-top: 1.5px solid rgba(255, 255, 255, 0.72);
+  border-bottom: 1.5px solid rgba(103, 232, 249, 0.75);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.74);
+}
+.shelf-digital-neon .bookcase-plank-pin {
+  background: radial-gradient(circle at 35% 30%, #ffffff, #a5f3fc 65%, #3b0764 100%);
 }
 .shelf-digital-neon .bookcase-bracket-left,
 .shelf-digital-neon .bookcase-bracket-right {
-  background: linear-gradient(180deg, #cffafe 0%, #1b0c30 100%);
-  opacity: 0.7;
+  background: linear-gradient(180deg, rgba(165, 243, 252, 0.45) 0%, #120822 100%);
+  opacity: 0.75;
 }
 
 /* --------------------------------------------------------------------------
-   3. KAWAII BAT-CAT ARCHED BOOKCASE (Estantería Arqueada Púrpura Mate + Luz Perla)
+   3. KAWAII BAT (Biblioteca Ciruela Satinada — Madera machihembrada mate)
    -------------------------------------------------------------------------- */
 .shelf-kawaii-bat {
-  background: linear-gradient(180deg, #453557 0%, #2c213a 55%, #191224 100%);
-  border: 3px solid #6b5585;
-  border-radius: 3.25rem 3.25rem 2.25rem 2.25rem;
+  background: linear-gradient(180deg, #433256 0%, #2b1f39 55%, #191224 100%);
+  border: 3px solid #6b5485;
+  border-radius: 1.5rem 1.5rem 0.5rem 0.5rem;
   box-shadow:
-    inset 0 2px 6px rgba(255, 255, 255, 0.42),
-    inset 0 -4px 10px rgba(8, 4, 14, 0.65),
-    0 24px 52px rgba(0, 0, 0, 0.8),
-    0 0 28px rgba(216, 180, 254, 0.18);
+    inset 0 1px 0 rgba(243, 232, 255, 0.28),
+    inset 0 -4px 10px rgba(8, 4, 14, 0.72),
+    0 24px 54px -8px rgba(0, 0, 0, 0.86);
 }
 @media (min-width: 640px) {
   .shelf-kawaii-bat {
     border-width: 4px;
-    border-radius: 5.25rem 5.25rem 3rem 3rem;
+    border-radius: 2.25rem 2.25rem 0.65rem 0.65rem;
   }
 }
 .shelf-kawaii-bat .bookcase-interior {
-  border-radius: 2.35rem 2.35rem 1.75rem 1.75rem;
-  background: linear-gradient(180deg, #352748 0%, #271b36 58%, #1a1126 100%);
-  box-shadow:
-    inset 0 18px 26px -8px rgba(10, 6, 18, 0.82),
-    inset 14px 0 22px -8px rgba(10, 6, 18, 0.72),
-    inset -14px 0 22px -8px rgba(10, 6, 18, 0.72),
-    inset 0 -14px 24px -10px rgba(10, 6, 18, 0.76);
+  border-radius: 1rem 1rem 0.35rem 0.35rem;
+  background: #231830;
 }
 @media (min-width: 640px) {
   .shelf-kawaii-bat .bookcase-interior {
-    border-radius: 3.75rem 3.75rem 2.25rem 2.25rem;
+    border-radius: 1.5rem 1.5rem 0.45rem 0.45rem;
   }
 }
 .shelf-kawaii-bat .bookcase-backwall-layer {
   background:
-    radial-gradient(circle at 50% 18%, rgba(255, 252, 255, 0.34), rgba(243, 232, 255, 0.16) 45%, transparent 72%),
-    radial-gradient(circle at 22% 72%, rgba(255, 232, 245, 0.2), transparent 55%),
-    linear-gradient(180deg, rgba(255, 248, 255, 0.14) 0%, rgba(192, 132, 252, 0.08) 100%);
+    repeating-linear-gradient(
+      90deg,
+      rgba(0, 0, 0, 0.22) 0px,
+      rgba(0, 0, 0, 0.22) 1px,
+      rgba(233, 213, 255, 0.045) 2px,
+      transparent 3px,
+      transparent 36px
+    ),
+    linear-gradient(180deg, #2d203e 0%, #221730 55%, #170f21 100%);
 }
 .shelf-kawaii-bat .bookcase-crown {
-  height: 22px;
-  background: linear-gradient(180deg, #5c4973 0%, #3d2e50 62%, #261b35 100%);
-  border-bottom: 1.5px solid rgba(255, 245, 255, 0.42);
-  box-shadow:
-    inset 0 2px 5px rgba(255, 255, 255, 0.38),
-    0 6px 14px rgba(0, 0, 0, 0.58);
+  height: 24px;
+  background: linear-gradient(180deg, #56416d 0%, #3a2a4c 60%, #241930 100%);
+  border-bottom: 2px solid #160e20;
 }
 @media (min-width: 640px) {
   .shelf-kawaii-bat .bookcase-crown {
-    height: 28px;
+    height: 30px;
   }
 }
 .shelf-kawaii-bat .bookcase-crown-ornament {
-  background: linear-gradient(90deg, transparent, rgba(233, 213, 255, 0.75), #ffffff, rgba(249, 168, 212, 0.8), transparent);
-  height: 3px;
+  background: linear-gradient(90deg, transparent, rgba(233, 213, 255, 0.68), transparent);
   width: 96px;
 }
 .shelf-kawaii-bat .bookcase-pillar {
-  width: 12px;
-  background: linear-gradient(90deg, #312540 0%, #56426d 50%, #372a47 88%, #20162d 100%);
-  border-right: 1px solid rgba(255, 245, 255, 0.32);
-  border-left: 1px solid rgba(255, 245, 255, 0.28);
+  width: 15px;
+  background: linear-gradient(90deg, #251a33 0%, #4d3b62 46%, #362847 84%, #1e152b 100%);
+  border-right: 1px solid rgba(243, 232, 255, 0.22);
+  border-left: 1px solid rgba(243, 232, 255, 0.16);
 }
 @media (min-width: 640px) {
   .shelf-kawaii-bat .bookcase-pillar {
-    width: 22px;
+    width: 26px;
   }
 }
 .shelf-kawaii-bat .bookcase-base {
-  height: 20px;
-  background: linear-gradient(180deg, #4b3a5f 0%, #2f223f 65%, #191224 100%);
-  border-top: 1.5px solid rgba(255, 245, 255, 0.42);
-  box-shadow: inset 0 2px 4px rgba(255, 255, 255, 0.28);
+  height: 22px;
+  background: linear-gradient(180deg, #4b395f 0%, #2f223f 64%, #181022 100%);
+  border-top: 1.5px solid rgba(243, 232, 255, 0.3);
 }
 @media (min-width: 640px) {
   .shelf-kawaii-bat .bookcase-base {
-    height: 26px;
+    height: 28px;
   }
 }
 .shelf-kawaii-bat .bookcase-plank-top {
-  background: linear-gradient(180deg, rgba(245, 236, 255, 0.34) 0%, rgba(167, 139, 250, 0.48) 100%);
-  border-top: 1.5px solid rgba(255, 255, 255, 0.65);
-  border-radius: 10px 10px 0 0;
+  background: linear-gradient(180deg, #4b3861 0%, #6d558a 100%);
+  border-top: 1px solid rgba(243, 232, 255, 0.45);
 }
 .shelf-kawaii-bat .bookcase-plank-front {
-  background: linear-gradient(180deg, #5d4976 0%, #3d2d52 58%, #241933 100%);
-  border-top: 1.5px solid rgba(255, 248, 255, 0.62);
+  background: linear-gradient(180deg, #56426d 0%, #3a2b4d 58%, #22182f 100%);
+  border-top: 1px solid rgba(243, 232, 255, 0.45);
   border-bottom: 2px solid #120b1c;
-  border-radius: 4px 4px 10px 10px;
-  box-shadow:
-    inset 0 1px 2px rgba(255, 255, 255, 0.32),
-    0 8px 18px rgba(0, 0, 0, 0.68),
-    0 2px 14px rgba(233, 213, 255, 0.2);
+  box-shadow: 0 7px 14px rgba(0, 0, 0, 0.68);
+}
+.shelf-kawaii-bat .bookcase-plank-pin {
+  background: radial-gradient(circle at 35% 30%, #f3e8ff, #c4b5fd 60%, #3b2654 100%);
 }
 .shelf-kawaii-bat .bookcase-bracket-left,
 .shelf-kawaii-bat .bookcase-bracket-right {
-  background: linear-gradient(180deg, #47365c 0%, #1d1429 100%);
-  border-radius: 0 0 8px 8px;
+  background: linear-gradient(180deg, #46355a 0%, #1d1429 100%);
 }
 
 /* --------------------------------------------------------------------------
-   4. FANTASY FILIGREE GOLD & AQUA CRYSTAL BOOKCASE
+   4. FANTASY GOLD (Biblioteca Clásica de Caoba & Latón Satinado)
    -------------------------------------------------------------------------- */
 .shelf-fantasy-gold {
-  background: linear-gradient(180deg, #f5d061 0%, #d49b38 22%, #769c99 68%, #527370 100%);
-  border: 3px solid #eab308;
-  border-radius: 2.75rem 2.75rem 1.75rem 1.75rem;
+  background: linear-gradient(180deg, #5d3219 0%, #3b1e0e 58%, #241107 100%);
+  border: 3px solid #9e7335;
+  border-radius: 1rem 1rem 0.45rem 0.45rem;
   box-shadow:
-    inset 0 2px 6px rgba(255, 255, 255, 0.55),
-    inset 0 -4px 10px rgba(72, 42, 10, 0.5),
-    0 24px 52px rgba(0, 0, 0, 0.78),
-    0 0 28px rgba(125, 211, 252, 0.22);
+    inset 0 1px 0 rgba(254, 240, 138, 0.32),
+    inset 0 -4px 12px rgba(20, 8, 2, 0.78),
+    0 26px 56px -8px rgba(0, 0, 0, 0.88);
 }
 @media (min-width: 640px) {
   .shelf-fantasy-gold {
     border-width: 4px;
-    border-radius: 4.5rem 4.5rem 2.5rem 2.5rem;
+    border-radius: 1.5rem 1.5rem 0.6rem 0.6rem;
   }
 }
 .shelf-fantasy-gold .bookcase-interior {
-  border-radius: 2rem 2rem 1.35rem 1.35rem;
-  background: linear-gradient(180deg, #54341e 0%, #3d2413 56%, #29160a 100%);
-  box-shadow:
-    inset 0 18px 26px -8px rgba(22, 10, 4, 0.75),
-    inset 14px 0 22px -8px rgba(22, 10, 4, 0.68),
-    inset -14px 0 22px -8px rgba(22, 10, 4, 0.68),
-    inset 0 -14px 24px -10px rgba(22, 10, 4, 0.72);
+  border-radius: 0.65rem 0.65rem 0.25rem 0.25rem;
+  background: #231107;
 }
 @media (min-width: 640px) {
   .shelf-fantasy-gold .bookcase-interior {
-    border-radius: 3.25rem 3.25rem 1.85rem 1.85rem;
+    border-radius: 0.9rem 0.9rem 0.35rem 0.35rem;
   }
 }
 .shelf-fantasy-gold .bookcase-backwall-layer {
   background:
-    radial-gradient(circle at 50% 18%, rgba(255, 252, 240, 0.38), rgba(186, 230, 253, 0.16) 46%, transparent 74%),
-    radial-gradient(circle at 75% 74%, rgba(254, 243, 199, 0.22), transparent 56%),
     repeating-linear-gradient(
       90deg,
-      rgba(255, 247, 230, 0.06) 0px,
-      rgba(255, 247, 230, 0.06) 1px,
-      transparent 1px,
+      rgba(0, 0, 0, 0.3) 0px,
+      rgba(0, 0, 0, 0.3) 1px,
+      rgba(253, 224, 130, 0.04) 2px,
+      transparent 3px,
       transparent 48px
-    );
+    ),
+    repeating-linear-gradient(
+      90deg,
+      rgba(254, 232, 163, 0.015) 0px,
+      rgba(254, 232, 163, 0.015) 1px,
+      transparent 1px,
+      transparent 6px
+    ),
+    linear-gradient(180deg, #32180b 0%, #241108 55%, #170a04 100%);
 }
 .shelf-fantasy-gold .bookcase-crown {
-  height: 22px;
-  background: linear-gradient(180deg, #fde047 0%, #ca8a04 60%, #854d0e 100%);
-  border-bottom: 2px solid rgba(255, 255, 255, 0.55);
-  box-shadow: inset 0 2px 5px rgba(255, 255, 255, 0.45), 0 6px 14px rgba(0, 0, 0, 0.55);
+  height: 24px;
+  background:
+    repeating-linear-gradient(180deg, rgba(254, 235, 175, 0.03) 0px, rgba(254, 235, 175, 0.03) 1px, transparent 1px, transparent 4px),
+    linear-gradient(180deg, #6e3d20 0%, #492612 60%, #281207 100%);
+  border-bottom: 2px solid #c99a3e;
 }
 @media (min-width: 640px) {
   .shelf-fantasy-gold .bookcase-crown {
-    height: 28px;
+    height: 32px;
   }
 }
 .shelf-fantasy-gold .bookcase-crown-ornament {
-  background: linear-gradient(90deg, transparent, #7dd3fc, #ffffff, #fef08a, transparent);
-  height: 3px;
+  background: linear-gradient(90deg, transparent, #c99a3e, #f4df9b, #c99a3e, transparent);
   width: 112px;
 }
 .shelf-fantasy-gold .bookcase-pillar {
-  width: 13px;
-  background: linear-gradient(90deg, #92400e 0%, #eab308 32%, #769c99 68%, #78350f 100%);
-  border-right: 1px solid rgba(255, 252, 235, 0.55);
-  border-left: 1px solid rgba(255, 252, 235, 0.45);
+  width: 16px;
+  background:
+    repeating-linear-gradient(90deg, rgba(254, 235, 175, 0.025) 0px, rgba(254, 235, 175, 0.025) 1px, transparent 1px, transparent 5px),
+    linear-gradient(90deg, #2b1408 0%, #68381d 42%, #472410 82%, #210e05 100%);
+  border-right: 1px solid rgba(212, 166, 76, 0.45);
+  border-left: 1px solid rgba(212, 166, 76, 0.3);
 }
 @media (min-width: 640px) {
   .shelf-fantasy-gold .bookcase-pillar {
-    width: 24px;
+    width: 28px;
   }
 }
 .shelf-fantasy-gold .bookcase-base {
-  height: 20px;
-  background: linear-gradient(180deg, #eab308 0%, #a16207 62%, #713f12 100%);
-  border-top: 1.5px solid rgba(255, 255, 255, 0.58);
+  height: 22px;
+  background: linear-gradient(180deg, #5d3219 0%, #381c0d 62%, #1d0d05 100%);
+  border-top: 2px solid rgba(201, 154, 62, 0.65);
 }
 @media (min-width: 640px) {
   .shelf-fantasy-gold .bookcase-base {
-    height: 26px;
+    height: 30px;
   }
 }
 .shelf-fantasy-gold .bookcase-plank-top {
-  background: linear-gradient(180deg, #d69c65 0%, #b47843 100%);
-  border-top: 1.5px solid rgba(255, 252, 240, 0.72);
-  border-radius: 6px 6px 0 0;
+  background: linear-gradient(180deg, #593018 0%, #834e2a 100%);
+  border-top: 1px solid rgba(254, 235, 175, 0.48);
 }
 .shelf-fantasy-gold .bookcase-plank-front {
-  background: linear-gradient(180deg, #e2ab62 0%, #b47734 55%, #784819 100%);
-  border-top: 1.5px solid rgba(255, 252, 240, 0.75);
-  border-bottom: 2px solid #45260a;
-  border-radius: 3px 3px 8px 8px;
-  box-shadow:
-    inset 0 1px 2px rgba(255, 255, 255, 0.42),
-    0 8px 16px rgba(0, 0, 0, 0.62);
+  background:
+    repeating-linear-gradient(180deg, rgba(254, 235, 175, 0.03) 0px, rgba(254, 235, 175, 0.03) 1px, transparent 1px, transparent 3px),
+    linear-gradient(180deg, #6b3b1f 0%, #482511 56%, #261207 100%);
+  border-top: 1px solid rgba(212, 166, 76, 0.62);
+  border-bottom: 2px solid #160903;
+  box-shadow: 0 7px 14px rgba(0, 0, 0, 0.72);
 }
 .shelf-fantasy-gold .bookcase-bracket-left,
 .shelf-fantasy-gold .bookcase-bracket-right {
-  background: linear-gradient(180deg, #ca8a04 0%, #713f12 100%);
+  background: linear-gradient(180deg, #4b2712 0%, #1d0c05 100%);
 }
 
 /* --------------------------------------------------------------------------
-   5. DARK ROMANCE GOTHIC OBSIDIAN & CRIMSON ROSE BOOKCASE
+   5. DARK GOTHIC (Biblioteca de Roble Ébano & Peltre Envejecido)
    -------------------------------------------------------------------------- */
 .shelf-dark-gothic {
-  background: linear-gradient(180deg, #272229 0%, #171319 52%, #0c090e 100%);
-  border: 3px solid #524856;
-  border-radius: 1.75rem 1.75rem 1.15rem 1.15rem;
+  background: linear-gradient(180deg, #2b252f 0%, #171319 54%, #0b080d 100%);
+  border: 3px solid #534a59;
+  border-radius: 0.75rem 0.75rem 0.35rem 0.35rem;
   box-shadow:
-    inset 0 2px 6px rgba(255, 241, 242, 0.28),
-    inset 0 -4px 12px rgba(0, 0, 0, 0.85),
-    0 24px 54px rgba(0, 0, 0, 0.9),
-    0 0 26px rgba(225, 29, 72, 0.16);
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    inset 0 -4px 12px rgba(0, 0, 0, 0.88),
+    0 26px 58px -8px rgba(0, 0, 0, 0.94);
 }
 @media (min-width: 640px) {
   .shelf-dark-gothic {
     border-width: 4px;
-    border-radius: 2.75rem 2.75rem 1.5rem 1.5rem;
+    border-radius: 1rem 1rem 0.45rem 0.45rem;
   }
 }
 .shelf-dark-gothic .bookcase-interior {
-  border-radius: 1.25rem 1.25rem 0.9rem 0.9rem;
-  background: linear-gradient(180deg, #1e1820 0%, #141016 58%, #0c090e 100%);
-  box-shadow:
-    inset 0 20px 28px -8px rgba(0, 0, 0, 0.92),
-    inset 14px 0 22px -8px rgba(0, 0, 0, 0.85),
-    inset -14px 0 22px -8px rgba(0, 0, 0, 0.85),
-    inset 0 -14px 24px -10px rgba(0, 0, 0, 0.88);
-}
-@media (min-width: 640px) {
-  .shelf-dark-gothic .bookcase-interior {
-    border-radius: 2rem 2rem 1.15rem 1.15rem;
-  }
+  border-radius: 0.45rem 0.45rem 0.2rem 0.2rem;
+  background: #100d12;
 }
 .shelf-dark-gothic .bookcase-backwall-layer {
   background:
-    radial-gradient(circle at 50% 20%, rgba(255, 245, 246, 0.25), rgba(244, 63, 94, 0.12) 45%, transparent 72%),
-    radial-gradient(circle at 82% 16%, rgba(253, 224, 71, 0.16), transparent 45%),
     repeating-linear-gradient(
       90deg,
-      rgba(255, 255, 255, 0.04) 0px,
-      rgba(255, 255, 255, 0.04) 1px,
+      rgba(0, 0, 0, 0.42) 0px,
+      rgba(0, 0, 0, 0.42) 1px,
+      rgba(255, 255, 255, 0.032) 2px,
+      transparent 3px,
+      transparent 48px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.012) 0px,
+      rgba(255, 255, 255, 0.012) 1px,
       transparent 1px,
-      transparent 56px
-    );
+      transparent 6px
+    ),
+    linear-gradient(180deg, #1a151e 0%, #110d14 55%, #09070b 100%);
 }
 .shelf-dark-gothic .bookcase-crown {
-  height: 22px;
-  background: linear-gradient(180deg, #322b35 0%, #1c171f 62%, #0e0b10 100%);
-  border-bottom: 1.5px solid rgba(255, 228, 230, 0.42);
-  box-shadow: inset 0 2px 4px rgba(255, 255, 255, 0.24), 0 6px 14px rgba(0, 0, 0, 0.8);
+  height: 24px;
+  background: linear-gradient(180deg, #352d3b 0%, #1f1a23 60%, #0e0b10 100%);
+  border-bottom: 2px solid #070508;
 }
 @media (min-width: 640px) {
   .shelf-dark-gothic .bookcase-crown {
-    height: 28px;
+    height: 32px;
   }
 }
 .shelf-dark-gothic .bookcase-crown-ornament {
-  background: linear-gradient(90deg, transparent, #fb7185, #ffffff, #fb7185, transparent);
-  height: 2.5px;
+  background: linear-gradient(90deg, transparent, rgba(212, 212, 216, 0.45), transparent);
   width: 108px;
 }
 .shelf-dark-gothic .bookcase-pillar {
-  width: 12px;
-  background: linear-gradient(90deg, #110e13 0%, #312a34 50%, #19151c 88%, #09070b 100%);
-  border-right: 1px solid rgba(255, 228, 230, 0.28);
-  border-left: 1px solid rgba(255, 228, 230, 0.24);
+  width: 16px;
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.018) 0px, rgba(255, 255, 255, 0.018) 1px, transparent 1px, transparent 5px),
+    linear-gradient(90deg, #120f15 0%, #342c39 46%, #201a24 84%, #0b080d 100%);
+  border-right: 1px solid rgba(212, 212, 216, 0.22);
+  border-left: 1px solid rgba(212, 212, 216, 0.16);
 }
 @media (min-width: 640px) {
   .shelf-dark-gothic .bookcase-pillar {
-    width: 22px;
+    width: 26px;
   }
 }
 .shelf-dark-gothic .bookcase-base {
-  height: 20px;
-  background: linear-gradient(180deg, #2a242d 0%, #161218 65%, #09070b 100%);
-  border-top: 1.5px solid rgba(255, 228, 230, 0.36);
+  height: 22px;
+  background: linear-gradient(180deg, #2e2733 0%, #18141c 62%, #09070b 100%);
+  border-top: 1.5px solid rgba(161, 161, 170, 0.34);
 }
 @media (min-width: 640px) {
   .shelf-dark-gothic .bookcase-base {
-    height: 26px;
+    height: 30px;
   }
 }
 .shelf-dark-gothic .bookcase-plank-top {
-  background: linear-gradient(180deg, #2d2630 0%, #1b161e 100%);
-  border-top: 1.5px solid rgba(255, 241, 242, 0.45);
+  background: linear-gradient(180deg, #29222d 0%, #423848 100%);
+  border-top: 1px solid rgba(228, 228, 231, 0.34);
 }
 .shelf-dark-gothic .bookcase-plank-front {
-  background: linear-gradient(180deg, #322a35 0%, #1d1820 58%, #0d0a10 100%);
-  border-top: 1.5px solid rgba(255, 241, 242, 0.52);
+  background: linear-gradient(180deg, #352d3b 0%, #1f1a23 58%, #0e0b10 100%);
+  border-top: 1px solid rgba(228, 228, 231, 0.32);
   border-bottom: 2px solid #050306;
-  box-shadow:
-    inset 0 1px 2px rgba(255, 255, 255, 0.22),
-    0 8px 18px rgba(0, 0, 0, 0.85),
-    0 2px 12px rgba(225, 29, 72, 0.18);
+  box-shadow: 0 7px 16px rgba(0, 0, 0, 0.86);
+}
+.shelf-dark-gothic .bookcase-plank-pin {
+  background: radial-gradient(circle at 35% 30%, #e4e4e7, #71717a 60%, #18181b 100%);
 }
 .shelf-dark-gothic .bookcase-bracket-left,
 .shelf-dark-gothic .bookcase-bracket-right {
-  background: linear-gradient(180deg, #272029 0%, #09070b 100%);
+  background: linear-gradient(180deg, #29222d 0%, #09070b 100%);
 }
 
 /* OLED Night Mode overrides keeping bookcase structure crisp */
 [data-night-mode="true"] .bookcase-cabinet {
   border-color: #2c2c2c !important;
   background: #040404 !important;
-  background-image: none !important;
 }
 [data-night-mode="true"] .shelf-kawaii-bat {
   box-shadow: 0 24px 52px rgba(0, 0, 0, 0.95) !important;
 }
 [data-night-mode="true"] .bookcase-backwall-layer {
   background: repeating-linear-gradient(
-    0deg,
+    90deg,
     rgba(255, 255, 255, 0.02) 0px,
     rgba(255, 255, 255, 0.02) 1px,
     transparent 1px,
-    transparent 28px
+    transparent 44px
   ) !important;
 }
 [data-night-mode="true"] .bookcase-crown,
 [data-night-mode="true"] .bookcase-pillar,
-[data-night-mode="true"] .bookcase-base {
+[data-night-mode="true"] .bookcase-base,
+[data-night-mode="true"] .bookcase-pediment-oak,
+[data-night-mode="true"] .bookcase-pediment-neon,
+[data-night-mode="true"] .bookcase-pediment-plum,
+[data-night-mode="true"] .bookcase-pediment-mahogany,
+[data-night-mode="true"] .bookcase-pediment-ebony,
+[data-night-mode="true"] .bookcase-finial-ebony,
+[data-night-mode="true"] .bookcase-foot-oak,
+[data-night-mode="true"] .bookcase-foot-neon,
+[data-night-mode="true"] .bookcase-foot-plum,
+[data-night-mode="true"] .bookcase-foot-mahogany,
+[data-night-mode="true"] .bookcase-foot-ebony,
+[data-night-mode="true"] .bookcase-apron-oak,
+[data-night-mode="true"] .bookcase-apron-neon,
+[data-night-mode="true"] .bookcase-apron-plum,
+[data-night-mode="true"] .bookcase-apron-mahogany,
+[data-night-mode="true"] .bookcase-apron-ebony {
   background: #0b0b0b !important;
   border-color: #2f2f2f !important;
 }
@@ -1051,7 +1585,7 @@ body {
 [data-night-mode="true"] .conventional-shelf-row::before {
   background: radial-gradient(
     ellipse 85% 65% at 50% 60%,
-    rgba(255, 255, 255, 0.06) 0%,
+    rgba(255, 255, 255, 0.04) 0%,
     transparent 82%
   ) !important;
 }

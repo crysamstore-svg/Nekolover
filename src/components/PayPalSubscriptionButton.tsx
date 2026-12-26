@@ -119,7 +119,13 @@ export const PayPalSubscriptionButton: React.FC<PayPalSubscriptionButtonProps> =
           onApprove: function (data: any) {
             if (cancelled) return;
             setIsProcessing(false);
-            onSuccess(data.subscriptionID || 'P-APPROVED');
+            const rawSubId = typeof data?.subscriptionID === 'string' ? data.subscriptionID.trim() : '';
+            if (!/^[A-Za-z0-9-]{8,64}$/.test(rawSubId)) {
+              setPopupBlockedNotice(true);
+              onError?.(new Error('ID de suscripción de PayPal no válido'));
+              return;
+            }
+            onSuccess(rawSubId);
           },
           onError: function (err: any) {
             if (cancelled) return;

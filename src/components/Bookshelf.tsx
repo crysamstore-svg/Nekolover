@@ -44,12 +44,18 @@ import {
   KawaiiBatCabinetFeet,
 } from './KawaiiBatBookcaseOrnaments';
 import {
+  WoodOakCrownCrest,
+  WoodOakBottomApron,
+  DigitalNeonCrownCrest,
+  DigitalNeonBottomApron,
   FantasyGoldCrownCrest,
   FantasyGoldBotanicalVine,
   FantasyGoldBottomApron,
   DarkGothicCrownCrest,
   DarkGothicRoseVines,
   DarkGothicBottomApron,
+  ShelfFrontCenterInlay,
+  SimplePilasterAccents,
 } from './BookcaseThemeOrnaments';
 import {
   DarkGothicCoverOverlay,
@@ -2327,10 +2333,13 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
         <div
           className={`flex-1 flex flex-col relative ${
             shelfStyle === 'kawaii-bat' || shelfStyle === 'fantasy-gold' || shelfStyle === 'dark-gothic'
-              ? 'pt-[54px] sm:pt-[70px] md:pt-[78px] pb-2 px-1.5 sm:px-3'
-              : ''
+              ? 'pt-[22px] sm:pt-[28px] pb-3 px-2 sm:px-4'
+              : 'pt-[18px] sm:pt-[22px] pb-3 px-1.5 sm:px-3'
           }`}
         >
+          {shelfStyle === 'wood-oak' && <WoodOakCrownCrest />}
+          {shelfStyle === 'digital-neon' && <DigitalNeonCrownCrest />}
+          <SimplePilasterAccents style={shelfStyle} />
           {shelfStyle === 'kawaii-bat' && (
             <>
               <KawaiiBatCrownCompanion />
@@ -2615,19 +2624,9 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                         <div className="bookcase-plank-wrap" aria-hidden="true">
                           <div className="bookcase-plank-top" />
                           <div className="bookcase-plank-front">
-                            <span className="w-1.5 h-1.5 rounded-full bg-white/55" />
-                            <span className="text-[8px] font-mono tracking-widest uppercase text-white/85">
-                              {shelfStyle === 'kawaii-bat'
-                                ? '🌙 ✦ 🌙'
-                                : shelfStyle === 'fantasy-gold'
-                                ? '✦ 💎 ✦'
-                                : shelfStyle === 'dark-gothic'
-                                ? '🥀 🖤 🥀'
-                                : shelfStyle === 'digital-neon'
-                                ? '━━━━━'
-                                : ''}
-                            </span>
-                            <span className="w-1.5 h-1.5 rounded-full bg-white/55" />
+                            <span className="bookcase-plank-pin" />
+                            <ShelfFrontCenterInlay style={shelfStyle} />
+                            <span className="bookcase-plank-pin" />
                           </div>
                           <div className="bookcase-plank-brackets relative">
                             <div className="bookcase-plank-shadow" />
@@ -4133,19 +4132,9 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                 >
                   <div className="bookcase-plank-top" />
                   <div className="bookcase-plank-front">
-                    <span className="w-1.5 h-1.5 rounded-full bg-white/55" />
-                    <span className="text-[8px] font-mono tracking-widest uppercase text-white/85">
-                      {shelfStyle === 'kawaii-bat'
-                        ? '🌙 ✦ 🌙'
-                        : shelfStyle === 'fantasy-gold'
-                        ? '✦ 💎 ✦'
-                        : shelfStyle === 'dark-gothic'
-                        ? '🥀 🖤 🥀'
-                        : shelfStyle === 'digital-neon'
-                        ? '━━━━━'
-                        : ''}
-                    </span>
-                    <span className="w-1.5 h-1.5 rounded-full bg-white/55" />
+                    <span className="bookcase-plank-pin" />
+                    <ShelfFrontCenterInlay style={shelfStyle} />
+                    <span className="bookcase-plank-pin" />
                   </div>
                   <div className="bookcase-plank-brackets relative">
                     <div className="bookcase-plank-shadow" />
@@ -4222,6 +4211,8 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
           {/* Bottom Bookcase Plinth / Base */}
           <div className="bookcase-base" aria-hidden="true" />
           </div>
+          {shelfStyle === 'wood-oak' && <WoodOakBottomApron />}
+          {shelfStyle === 'digital-neon' && <DigitalNeonBottomApron />}
           {shelfStyle === 'kawaii-bat' && <KawaiiBatCabinetFeet />}
           {shelfStyle === 'fantasy-gold' && <FantasyGoldBottomApron />}
           {shelfStyle === 'dark-gothic' && <DarkGothicBottomApron />}

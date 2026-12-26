@@ -26,7 +26,7 @@ export const DEFAULT_SHELF_BG: ShelfBackgroundConfig = {
   positionY: 50
 };
 
-// Preset high quality background textures and patterns
+// Preset architectural backwall finishes (pure CSS joinery, zero pasted photos)
 export const SHELF_TEXTURE_PRESETS = [
   {
     id: 'default',
@@ -37,38 +37,53 @@ export const SHELF_TEXTURE_PRESETS = [
   },
   {
     id: 'wood-dark',
-    name: 'Madera Roble & Ébano',
-    desc: 'Textura de vetas de madera noble oscura',
-    image: 'https://images.unsplash.com/photo-1546484396-fb3fc6f95f98?auto=format&fit=crop&w=1920&q=85',
-    previewStyle: { backgroundImage: 'url(https://images.unsplash.com/photo-1546484396-fb3fc6f95f98?auto=format&fit=crop&w=300&q=70)', backgroundSize: 'cover' }
+    name: 'Paneles de Roble & Nogal',
+    desc: 'Duelas verticales clásicas de carpintería cálida',
+    image: null,
+    previewStyle: {
+      background:
+        'repeating-linear-gradient(90deg, rgba(0,0,0,0.22) 0px, rgba(0,0,0,0.22) 1px, rgba(255,228,196,0.04) 2px, transparent 3px, transparent 22px), linear-gradient(180deg, #3c2617 0%, #24160c 100%)'
+    }
   },
   {
     id: 'cozy-library',
-    name: 'Biblioteca Crepuscular',
-    desc: 'Ambiente cálido de biblioteca clásica entre sombras',
-    image: 'https://images.unsplash.com/photo-1507842229452-e93147348914?auto=format&fit=crop&w=1920&q=85',
-    previewStyle: { backgroundImage: 'url(https://images.unsplash.com/photo-1507842229452-e93147348914?auto=format&fit=crop&w=300&q=70)', backgroundSize: 'cover' }
+    name: 'Biblioteca Clásica de Caoba',
+    desc: 'Alistonado en madera caoba con luz cálida superior',
+    image: null,
+    previewStyle: {
+      background:
+        'repeating-linear-gradient(90deg, rgba(0,0,0,0.26) 0px, rgba(0,0,0,0.26) 1px, rgba(253,230,138,0.05) 2px, transparent 3px, transparent 24px), linear-gradient(180deg, #422014 0%, #220f08 100%)'
+    }
   },
   {
-    id: 'starry-galaxy',
-    name: 'Noche Cósmica Estrellada',
-    desc: 'Cielo estrellado místico con nebulosas púrpuras y rosas',
-    image: 'https://images.unsplash.com/photo-1506703719100-a0f3a48c0f86?auto=format&fit=crop&w=1920&q=85',
-    previewStyle: { backgroundImage: 'url(https://images.unsplash.com/photo-1506703719100-a0f3a48c0f86?auto=format&fit=crop&w=300&q=70)', backgroundSize: 'cover' }
+    id: 'kawaii-beadboard',
+    name: 'Madera Ciruela Satinada',
+    desc: 'Tablas machihembradas suaves en tono ciruela mate',
+    image: null,
+    previewStyle: {
+      background:
+        'repeating-linear-gradient(90deg, rgba(0,0,0,0.22) 0px, rgba(0,0,0,0.22) 1px, rgba(233,213,255,0.05) 2px, transparent 3px, transparent 20px), linear-gradient(180deg, #352746 0%, #1c1328 100%)'
+    }
   },
   {
-    id: 'marble-obsidian',
-    name: 'Mármol Negro Obsidiana',
-    desc: 'Mármol pulido oscuro con vetas blancas y doradas',
-    image: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=1920&q=85',
-    previewStyle: { backgroundImage: 'url(https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=300&q=70)', backgroundSize: 'cover' }
+    id: 'neon-obsidian',
+    name: 'Aluminio & Obsidiana Mate',
+    desc: 'Vitrina minimalista moderna en acabado oscuro cepillado',
+    image: null,
+    previewStyle: {
+      background:
+        'repeating-linear-gradient(180deg, rgba(255,255,255,0.025) 0px, rgba(255,255,255,0.025) 1px, transparent 1px, transparent 4px), linear-gradient(180deg, #1a1230 0%, #0a0714 100%)'
+    }
   },
   {
     id: 'gothic-pattern',
-    name: 'Damasco Gótico Carmesí',
-    desc: 'Estampado barroco victoriano con tonos terciopelo oscuro',
-    image: 'https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?auto=format&fit=crop&w=1920&q=85',
-    previewStyle: { backgroundImage: 'url(https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?auto=format&fit=crop&w=300&q=70)', backgroundSize: 'cover' }
+    name: 'Roble Ébano Tallado',
+    desc: 'Paneles profundos de madera ahumada con relieve sobrio',
+    image: null,
+    previewStyle: {
+      background:
+        'repeating-linear-gradient(90deg, rgba(0,0,0,0.34) 0px, rgba(0,0,0,0.34) 1px, rgba(255,255,255,0.03) 2px, transparent 3px, transparent 24px), linear-gradient(180deg, #1e1921 0%, #0d0a0f 100%)'
+    }
   }
 ];
 

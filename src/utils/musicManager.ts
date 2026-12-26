@@ -42,7 +42,10 @@ class MusicPlayerManager {
     if (typeof window !== 'undefined') {
       const savedVol = localStorage.getItem('nl_music_volume');
       if (savedVol !== null) {
-        this.volume = Math.max(0, Math.min(1, parseFloat(savedVol)));
+        const parsedVol = parseFloat(savedVol);
+        if (Number.isFinite(parsedVol)) {
+          this.volume = Math.max(0, Math.min(1, parsedVol));
+        }
       }
 
       const savedLoop = localStorage.getItem('nl_music_loop');
@@ -142,7 +145,15 @@ class MusicPlayerManager {
 
   private getCustomTracks(): MusicTrack[] {
     const saved = localStorage.getItem('nl_music_shelf_tracks');
-    return safeJsonParse<MusicTrack[]>(saved, [], isValidTrackList);
+    return safeJsonParse<MusicTrack[]>(saved, [], isValidTrackList)
+      .slice(0, 200)
+      .map((t) => ({
+        ...t,
+        id: String(t.id).slice(0, 120),
+        title: String(t.title).slice(0, 140),
+        fileName: typeof t.fileName === 'string' ? t.fileName.slice(0, 180) : undefined,
+        artist: typeof t.artist === 'string' ? t.artist.slice(0, 120) : undefined
+      }));
   }
 
   public async playTrack(track: MusicTrack) {

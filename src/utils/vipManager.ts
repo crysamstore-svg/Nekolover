@@ -38,6 +38,11 @@ const INTEGRITY_SALT = 'NL-VIP-CORE-2026-DARK-REBORN';
 const MAX_CODE_ATTEMPTS = 5;
 const BASE_LOCKOUT_MS = 60_000;
 
+// Pase especial de fin de año: VIP abierto gratis para TODOS hasta el 31 de diciembre de 2026.
+// Al finalizar el 31 de diciembre (2027-01-01 04:00 UTC / 00:00 VET), cada usuario vuelve automáticamente a su estado original.
+export const VIP_PROMO_START_MS = Date.parse('2026-12-25T15:00:00Z');
+export const VIP_PROMO_END_MS = Date.parse('2027-01-01T04:00:00Z');
+
 const FREE_PLAN_DATA: VipSubscriptionData = {
   isVip: false,
   subscribedAt: null,
@@ -125,6 +130,7 @@ class VipManager {
   private memorySubscription: VipSubscriptionData | null = null;
   private failedAttempts = 0;
   private lockoutUntil = 0;
+  private promoExpiryTimer: number | null = null;
 
   constructor() {
     if (typeof window !== 'undefined') {
@@ -150,6 +156,34 @@ class VipManager {
           this.notify(this.isVip());
         }
       });
+
+      this.schedulePromoBoundaryTimer();
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+          this.notify(this.isVip());
+          this.schedulePromoBoundaryTimer();
+        }
+      });
+    }
+  }
+
+  private schedulePromoBoundaryTimer(): void {
+    if (typeof window === 'undefined') return;
+    if (this.promoExpiryTimer !== null) {
+      window.clearTimeout(this.promoExpiryTimer);
+      this.promoExpiryTimer = null;
+    }
+    const remainingMs = this.getGlobalVipPromoRemainingMs();
+    if (remainingMs > 0) {
+      const waitMs = Math.min(remainingMs + 250, 2_147_483_647);
+      this.promoExpiryTimer = window.setTimeout(() => {
+        this.promoExpiryTimer = null;
+        if (this.getGlobalVipPromoRemainingMs() > 0) {
+          this.schedulePromoBoundaryTimer();
+        } else {
+          this.notify(this.isVip());
+        }
+      }, waitMs);
     }
   }
 
@@ -220,8 +254,20 @@ class VipManager {
     return { ...FREE_PLAN_DATA };
   }
 
-  public isVip(): boolean {
+  public isGlobalVipPromoActive(now: number = Date.now()): boolean {
+    return now >= VIP_PROMO_START_MS && now < VIP_PROMO_END_MS;
+  }
+
+  public getGlobalVipPromoRemainingMs(now: number = Date.now()): number {
+    return this.isGlobalVipPromoActive(now) ? Math.max(0, VIP_PROMO_END_MS - now) : 0;
+  }
+
+  public isRealVip(): boolean {
     return this.getSubscription().isVip;
+  }
+
+  public isVip(): boolean {
+    return this.getSubscription().isVip || this.isGlobalVipPromoActive();
   }
 
   // Registrar en memoria únicamente un ID de suscripción recién aprobado por el SDK oficial de PayPal

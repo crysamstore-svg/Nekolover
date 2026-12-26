@@ -150,10 +150,13 @@ function calculateStreaks(stats: ReadingStatsData) {
     checkDate.setDate(checkDate.getDate() - 1);
   }
 
-  while (true) {
+  let iterations = 0;
+  const maxIterations = 3650;
+  while (iterations < maxIterations) {
+    iterations++;
     const key = formatDateKey(checkDate);
     const rec = stats.dailyRecords[key];
-    if (rec && rec.minutes > 0) {
+    if (rec && typeof rec.minutes === 'number' && Number.isFinite(rec.minutes) && rec.minutes > 0) {
       streak++;
       checkDate.setDate(checkDate.getDate() - 1);
     } else {
@@ -185,7 +188,14 @@ export function getChartDataForDays(
     const d = new Date(now);
     d.setDate(d.getDate() - i);
     const key = formatDateKey(d);
-    const rec = stats.dailyRecords[key] || { minutes: 0, pages: 0, bookIds: [] };
+    const rawRec = stats.dailyRecords[key];
+    const rec = rawRec && typeof rawRec === 'object'
+      ? {
+          minutes: typeof rawRec.minutes === 'number' && Number.isFinite(rawRec.minutes) ? Math.max(0, rawRec.minutes) : 0,
+          pages: typeof rawRec.pages === 'number' && Number.isFinite(rawRec.pages) ? Math.max(0, rawRec.pages) : 0,
+          bookIds: Array.isArray(rawRec.bookIds) ? rawRec.bookIds : []
+        }
+      : { minutes: 0, pages: 0, bookIds: [] };
 
     result.push({
       date: key,

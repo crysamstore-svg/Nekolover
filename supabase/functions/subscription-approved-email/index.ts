@@ -38,9 +38,16 @@ function stripCrlf(value: string): string {
 
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') {
+    const allowedRaw = Deno.env.get('ALLOWED_ORIGINS')?.trim();
+    const origin = req.headers.get('origin') || '';
+    let allowOrigin = '*';
+    if (allowedRaw) {
+      const allowedList = allowedRaw.split(',').map((s) => s.trim()).filter(Boolean);
+      allowOrigin = allowedList.includes(origin) ? origin : allowedList[0] || '';
+    }
     return new Response('ok', {
       headers: {
-        'Access-Control-Allow-Origin': '*',
+        ...(allowOrigin ? { 'Access-Control-Allow-Origin': allowOrigin } : {}),
         'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-webhook-secret',
         'Access-Control-Allow-Methods': 'POST, OPTIONS'
       }
@@ -142,7 +149,8 @@ Deno.serve(async (req: Request) => {
     }
   }
 
-  return new Response(JSON.stringify({ error: `Fallo SMTP Zoho: ${lastError}` }), {
+  console.error('subscription-approved-email SMTP error:', lastError);
+  return new Response(JSON.stringify({ error: 'No se pudo enviar el correo en este momento' }), {
     status: 500,
     headers: { 'Content-Type': 'application/json' }
   });

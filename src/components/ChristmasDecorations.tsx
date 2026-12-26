@@ -1,4 +1,5 @@
 import React, { memo, useEffect, useId, useMemo, useRef, useState } from 'react';
+import realisticXmasTreeImg from '../assets/images/realistic_xmas_tree_1798210524900.jpg';
 
 interface SnowFlakeSpec {
   id: number;
@@ -837,69 +838,25 @@ export const KrampusMascotOrnament: React.FC = memo(() => {
  * Glowing snowy miniature Christmas Tree with star topper, ornaments & gifts at its base.
  */
 export const ChristmasMiniTree: React.FC = memo(() => {
-  const uid = useId().replace(/:/g, '');
   return (
-    <div className="pointer-events-none select-none shrink-0 flex items-end justify-center" aria-hidden="true">
-      <svg viewBox="0 0 110 132" className="w-[62px] sm:w-[78px] md:w-[86px] h-[72px] sm:h-[90px] md:h-[98px] overflow-visible drop-shadow-[0_8px_14px_rgba(0,0,0,0.72)]">
-        <defs>
-          <linearGradient id={`treePine-${uid}`} x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="#4ade80" />
-            <stop offset="55%" stopColor="#16a34a" />
-            <stop offset="100%" stopColor="#064e3b" />
-          </linearGradient>
-        </defs>
-
-        {/* Star glow */}
-        <circle cx="55" cy="14" r="13" fill="rgba(253, 224, 71, 0.35)" className="christmas-twinkle-a" />
-
-        {/* Wooden Trunk & Snow Skirt */}
-        <rect x="49" y="102" width="12" height="17" rx="2" fill="#78350f" />
-        <ellipse cx="55" cy="120" rx="34" ry="7" fill="#e11d48" stroke="#fef08a" strokeWidth="1.2" />
-
-        {/* Layered Pine Branches */}
-        <path d="M55 46 L17 104 Q55 112 93 104 Z" fill={`url(#treePine-${uid})`} stroke="#052e16" strokeWidth="1.2" />
-        <path d="M55 30 L24 78 Q55 85 86 78 Z" fill={`url(#treePine-${uid})`} stroke="#052e16" strokeWidth="1.2" />
-        <path d="M55 16 L32 54 Q55 60 78 54 Z" fill={`url(#treePine-${uid})`} stroke="#052e16" strokeWidth="1.2" />
-
-        {/* Frosted snow tips */}
-        <path d="M35 52 Q55 57 75 52" fill="none" stroke="#f8fafc" strokeWidth="2.5" strokeDasharray="6 6" strokeLinecap="round" opacity="0.85" />
-        <path d="M27 77 Q55 83 83 77" fill="none" stroke="#f8fafc" strokeWidth="2.5" strokeDasharray="7 7" strokeLinecap="round" opacity="0.85" />
-        <path d="M20 103 Q55 110 90 103" fill="none" stroke="#f8fafc" strokeWidth="2.5" strokeDasharray="8 7" strokeLinecap="round" opacity="0.85" />
-
-        {/* Twinkling Garland Lights & Ornaments */}
-        <g className="christmas-twinkle-a">
-          <circle cx="48" cy="40" r="3" fill="#fde047" />
-          <circle cx="67" cy="64" r="3.2" fill="#fb7185" />
-          <circle cx="38" cy="92" r="3.4" fill="#7dd3fc" />
-          <circle cx="72" cy="95" r="3.2" fill="#fde047" />
-        </g>
-        <g className="christmas-twinkle-b">
-          <circle cx="61" cy="45" r="3" fill="#7dd3fc" />
-          <circle cx="43" cy="68" r="3.2" fill="#fde047" />
-          <circle cx="56" cy="86" r="3.4" fill="#fb7185" />
-          <circle cx="53" cy="60" r="3" fill="#f472b6" />
-        </g>
-
-        {/* Golden Star Topper */}
-        <path
-          d="M55 4 L58.2 11.4 L66 12.2 L60.2 17.6 L61.8 25.4 L55 21.4 L48.2 25.4 L49.8 17.6 L44 12.2 L51.8 11.4 Z"
-          fill="#fef08a"
-          stroke="#d97706"
-          strokeWidth="1"
+    <div
+      className="pointer-events-none select-none shrink-0 flex items-end justify-center relative"
+      aria-hidden="true"
+    >
+      <div className="relative w-[76px] sm:w-[92px] md:w-[104px] h-[76px] sm:h-[92px] md:h-[104px] rounded-t-full rounded-b-lg overflow-hidden shadow-[0_8px_18px_rgba(0,0,0,0.72)] ring-1 ring-amber-200/20 bg-[#181321]">
+        <img
+          src={realisticXmasTreeImg}
+          alt=""
+          referrerPolicy="no-referrer"
+          className="w-full h-full object-cover object-bottom scale-[1.04]"
+          style={{
+            maskImage:
+              'radial-gradient(ellipse 88% 92% at 50% 62%, black 66%, transparent 100%)',
+            WebkitMaskImage:
+              'radial-gradient(ellipse 88% 92% at 50% 62%, black 66%, transparent 100%)',
+          }}
         />
-
-        {/* Mini Gift Boxes under the Tree */}
-        <g transform="translate(22, 106)">
-          <rect x="0" y="0" width="16" height="14" rx="2" fill="#e11d48" stroke="#881337" strokeWidth="0.9" />
-          <rect x="6.5" y="0" width="3" height="14" fill="#fde047" />
-          <rect x="0" y="5.5" width="16" height="3" fill="#fde047" />
-        </g>
-        <g transform="translate(74, 108)">
-          <rect x="0" y="0" width="14" height="12" rx="2" fill="#7c3aed" stroke="#4c1d95" strokeWidth="0.9" />
-          <rect x="5.5" y="0" width="3" height="12" fill="#f9a8d4" />
-          <rect x="0" y="4.5" width="14" height="3" fill="#f9a8d4" />
-        </g>
-      </svg>
+      </div>
     </div>
   );
 });

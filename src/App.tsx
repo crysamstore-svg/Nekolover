@@ -10,11 +10,16 @@ import { DEFAULT_JOURNAL_CATEGORIES, mergeJournalCategories } from './data/journ
 import { Header } from './components/Header';
 import { Bookshelf } from './components/Bookshelf';
 import { SnowfallOverlay } from './components/ChristmasDecorations';
+import {
+  ChristmasGreetingModal,
+  CHRISTMAS_GREETING_STORAGE_KEY
+} from './components/ChristmasGreetingModal';
 import { ThemeModal } from './components/ThemeModal';
 import { FontModal } from './components/FontModal';
 import { AddQuoteModal } from './components/AddQuoteModal';
 import { musicPlayer } from './utils/musicManager';
 import { vipManager } from './utils/vipManager';
+import { VipOpenPromoBanner } from './components/VipOpenPromoBanner';
 import { BookmarksDrawer } from './components/BookmarksDrawer';
 import type { HeaderButtonsConfig } from './components/SettingsView';
 import { DEFAULT_SHELF_BG } from './components/ShelfBackgroundModal';
@@ -538,6 +543,22 @@ export default function App() {
     const saved = localStorage.getItem('nl_christmas_decor_enabled');
     return saved !== 'false';
   });
+
+  // One-time Christmas greeting modal shown only once on first open
+  const [showChristmasGreeting, setShowChristmasGreeting] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(CHRISTMAS_GREETING_STORAGE_KEY) !== '1';
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    if (!showChristmasGreeting) return;
+    try {
+      localStorage.setItem(CHRISTMAS_GREETING_STORAGE_KEY, '1');
+    } catch {}
+  }, [showChristmasGreeting]);
 
   const handleToggleChristmasMode = useCallback(() => {
     setChristmasMode((prev) => {
@@ -2672,9 +2693,9 @@ export default function App() {
             name: String(c.name).trim().slice(0, 60),
             subtitle: typeof c.subtitle === 'string' ? c.subtitle.slice(0, 120) : '',
             coverImage: typeof c.coverImage === 'string' ? sanitizeImageUrl(c.coverImage) || undefined : undefined,
-            accentHex: typeof c.accentHex === 'string' ? c.accentHex.slice(0, 20) : '#d4af7a',
-            bgFromHex: typeof c.bgFromHex === 'string' ? c.bgFromHex.slice(0, 20) : '#4c0519',
-            bgToHex: typeof c.bgToHex === 'string' ? c.bgToHex.slice(0, 20) : '#1b040b',
+            accentHex: typeof c.accentHex === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(c.accentHex.trim()) ? c.accentHex.trim() : '#d4af7a',
+            bgFromHex: typeof c.bgFromHex === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(c.bgFromHex.trim()) ? c.bgFromHex.trim() : '#4c0519',
+            bgToHex: typeof c.bgToHex === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(c.bgToHex.trim()) ? c.bgToHex.trim() : '#1b040b',
             motif: validMotifs.has(c.motif as JournalCategoryMotif) ? (c.motif as JournalCategoryMotif) : 'cat-quill',
             isCustom: Boolean(c.isCustom),
             createdAt: typeof c.createdAt === 'number' && Number.isFinite(c.createdAt) ? c.createdAt : undefined
@@ -2708,7 +2729,37 @@ export default function App() {
       }
 
       if (isPlainRecord(parsed.readingStats) && isPlainRecord(parsed.readingStats.dailyRecords) && Array.isArray(parsed.readingStats.sessions)) {
-        const importedStats = parsed.readingStats as ReadingStatsData;
+        const cleanDaily: ReadingStatsData['dailyRecords'] = {};
+        for (const [dateKey, rec] of Object.entries(parsed.readingStats.dailyRecords).slice(0, 2000)) {
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey) || !isPlainRecord(rec)) continue;
+          const mins = typeof rec.minutes === 'number' && Number.isFinite(rec.minutes) ? Math.max(0, Math.min(1440 * 3, Math.round(rec.minutes))) : 0;
+          const pgs = typeof rec.pages === 'number' && Number.isFinite(rec.pages) ? Math.max(0, Math.min(50000, Math.round(rec.pages))) : 0;
+          const bookIds = Array.isArray(rec.bookIds)
+            ? rec.bookIds.filter((id: unknown): id is string => typeof id === 'string').slice(0, 100).map((id) => id.slice(0, 80))
+            : [];
+          cleanDaily[dateKey] = { minutes: mins, pages: pgs, bookIds };
+        }
+        const cleanSessions: ReadingStatsData['sessions'] = parsed.readingStats.sessions
+          .filter((s: unknown): s is Record<string, any> => isPlainRecord(s) && typeof s.id === 'string')
+          .slice(0, 5000)
+          .map((s) => ({
+            id: String(s.id).slice(0, 80),
+            bookId: typeof s.bookId === 'string' ? s.bookId.slice(0, 80) : '',
+            bookTitle: typeof s.bookTitle === 'string' ? s.bookTitle.slice(0, 200) : 'Libro',
+            minutes: typeof s.minutes === 'number' && Number.isFinite(s.minutes) ? Math.max(0, Math.min(1440 * 3, Math.round(s.minutes))) : 0,
+            pagesRead: typeof s.pagesRead === 'number' && Number.isFinite(s.pagesRead) ? Math.max(0, Math.min(50000, Math.round(s.pagesRead))) : 0,
+            timestamp: typeof s.timestamp === 'number' && Number.isFinite(s.timestamp) ? s.timestamp : Date.now()
+          }));
+        const rawStreak = parsed.readingStats.currentStreak;
+        const rawLongest = parsed.readingStats.longestStreak;
+        const rawLast = parsed.readingStats.lastActiveDate;
+        const importedStats: ReadingStatsData = {
+          dailyRecords: cleanDaily,
+          sessions: cleanSessions,
+          currentStreak: typeof rawStreak === 'number' && Number.isFinite(rawStreak) ? Math.max(0, Math.min(3650, Math.round(rawStreak))) : 0,
+          longestStreak: typeof rawLongest === 'number' && Number.isFinite(rawLongest) ? Math.max(0, Math.min(3650, Math.round(rawLongest))) : 0,
+          lastActiveDate: typeof rawLast === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(rawLast) ? rawLast : ''
+        };
         saveReadingStats(importedStats);
         setReadingStats(importedStats);
       }
@@ -3588,6 +3639,9 @@ export default function App() {
         onOpenThemeModal={() => setIsThemeModalOpen(true)}
       />
 
+      {/* 24-hour Christmas Open VIP Banner (automatically hides when window expires) */}
+      {currentView !== 'reader' && <VipOpenPromoBanner />}
+
       {/* Main Content View Switcher */}
       <main className="flex-1 flex flex-col">
         {currentView === 'library' && (
@@ -4092,6 +4146,11 @@ export default function App() {
           <span className="text-xs font-semibold leading-snug">{toastMessage}</span>
         </div>
       )}
+
+      <ChristmasGreetingModal
+        isOpen={showChristmasGreeting}
+        onClose={() => setShowChristmasGreeting(false)}
+      />
 
       <OfflineIndicator />
     </div>
