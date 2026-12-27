@@ -185,6 +185,15 @@ export const VipClubPage: React.FC<VipClubPageProps> = ({
         </div>
       </div>
 
+      {/* Active global open-VIP promo notice */}
+      {vipManager.isGlobalVipPromoActive() && !isVip && (
+        <div className="bg-gradient-to-r from-[#281529] via-[#3a1d28] to-[#1a2726] border border-amber-300/45 rounded-2xl px-4 py-3 text-center sm:text-left shadow-lg">
+          <p className="text-xs sm:text-sm text-amber-100 leading-snug">
+            <strong className="text-amber-300">🎁 ¡VIP abierto gratis para todos hasta el 31 de diciembre!</strong> Ya tienes todas las funciones desbloqueadas temporalmente. Al finalizar el 31 de diciembre volverá automáticamente a tu plan anterior, o puedes suscribirte aquí para mantenerlo siempre.
+          </p>
+        </div>
+      )}
+
       {/* Status banner if already VIP */}
       {isVip && (
         <div className="bg-gradient-to-r from-emerald-950/80 to-black/80 border-2 border-emerald-500/60 rounded-3xl p-5 shadow-[0_0_30px_rgba(16,185,129,0.2)] flex flex-col sm:flex-row items-center justify-between gap-4">

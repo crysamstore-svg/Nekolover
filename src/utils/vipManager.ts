@@ -528,7 +528,7 @@ class VipManager {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...FREE_PLAN_DATA }));
       localStorage.removeItem(LEGACY_PREMIUM_KEY);
     } catch {}
-    this.notify(false);
+    this.notify(this.isVip());
   }
 
   public onVipChange(listener: (isVip: boolean) => void): () => void {
