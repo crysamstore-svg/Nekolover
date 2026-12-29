@@ -65,6 +65,16 @@ export function generateDefaultStats(): ReadingStatsData {
   };
 }
 
+export function createEmptyReadingStats(): ReadingStatsData {
+  return {
+    dailyRecords: {},
+    sessions: [],
+    currentStreak: 0,
+    longestStreak: 0,
+    lastActiveDate: ''
+  };
+}
+
 export function loadReadingStats(): ReadingStatsData {
   try {
     const stored = localStorage.getItem(STATS_STORAGE_KEY);
@@ -85,9 +95,7 @@ export function loadReadingStats(): ReadingStatsData {
   } catch (err) {
     console.warn('Could not load reading stats from localStorage:', err);
   }
-  const defaultData = generateDefaultStats();
-  saveReadingStats(defaultData);
-  return defaultData;
+  return createEmptyReadingStats();
 }
 
 export function saveReadingStats(stats: ReadingStatsData) {
@@ -233,13 +241,7 @@ export function hasReadingStats(stats: ReadingStatsData): boolean {
 
 // Reset stats to zero / clean state
 export function resetReadingStatsToZero(): ReadingStatsData {
-  const emptyStats: ReadingStatsData = {
-    dailyRecords: {},
-    sessions: [],
-    currentStreak: 0,
-    longestStreak: 0,
-    lastActiveDate: formatDateKey(new Date())
-  };
+  const emptyStats = createEmptyReadingStats();
   saveReadingStats(emptyStats);
   return emptyStats;
 }

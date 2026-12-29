@@ -9,11 +9,7 @@ import {
 import { DEFAULT_JOURNAL_CATEGORIES, mergeJournalCategories } from './data/journalCategories';
 import { Header } from './components/Header';
 import { Bookshelf } from './components/Bookshelf';
-import { SnowfallOverlay } from './components/ChristmasDecorations';
-import {
-  ChristmasGreetingModal,
-  CHRISTMAS_GREETING_STORAGE_KEY
-} from './components/ChristmasGreetingModal';
+import { NewYear2027Modal } from './components/NewYear2027Modal';
 import { ThemeModal } from './components/ThemeModal';
 import { FontModal } from './components/FontModal';
 import { AddQuoteModal } from './components/AddQuoteModal';
@@ -538,38 +534,8 @@ export default function App() {
     });
   };
 
-  // Seasonal Christmas / Holiday Decorations Toggle
-  const [christmasMode, setChristmasMode] = useState<boolean>(() => {
-    const saved = localStorage.getItem('nl_christmas_decor_enabled');
-    return saved !== 'false';
-  });
-
-  // One-time Christmas greeting modal shown only once on first open
-  const [showChristmasGreeting, setShowChristmasGreeting] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem(CHRISTMAS_GREETING_STORAGE_KEY) !== '1';
-    } catch {
-      return false;
-    }
-  });
-
-  useEffect(() => {
-    if (!showChristmasGreeting) return;
-    try {
-      localStorage.setItem(CHRISTMAS_GREETING_STORAGE_KEY, '1');
-    } catch {}
-  }, [showChristmasGreeting]);
-
-  const handleToggleChristmasMode = useCallback(() => {
-    setChristmasMode((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem('nl_christmas_decor_enabled', next ? 'true' : 'false');
-      } catch {}
-      showToast(next ? '🎄 Decoración navideña activada' : '❄️ Decoración navideña ocultada');
-      return next;
-    });
-  }, [showToast]);
+  // Rumbo al 2027 Countdown & Celebration Modal
+  const [isNewYearModalOpen, setIsNewYearModalOpen] = useState(false);
 
   // Sync font preference
   useEffect(() => {
@@ -3590,9 +3556,6 @@ export default function App() {
         </div>
       )}
 
-      {/* Ambient Seasonal Snowfall (paused inside Reader & OLED Night Mode) */}
-      <SnowfallOverlay enabled={christmasMode && currentView !== 'reader' && !isNightMode} />
-
       {/* Global Header - Ajustes, Tres Puntitos y Menú Escondido de Filtros arriba */}
       <Header
         currentView={currentView === 'reader' ? 'library' : currentView}
@@ -3607,8 +3570,7 @@ export default function App() {
         }}
         isVip={isVip}
         onOpenVipModal={(reason) => openVipModal(reason)}
-        christmasMode={christmasMode}
-        onToggleChristmasMode={handleToggleChristmasMode}
+        onOpenNewYearModal={() => setIsNewYearModalOpen(true)}
         isLibraryFiltersOpen={isLibraryFiltersOpen}
         onToggleLibraryFilters={() => setIsLibraryFiltersOpen((prev) => !prev)}
         hasActiveLibraryFilters={hasActiveLibraryFilters}
@@ -3713,8 +3675,7 @@ export default function App() {
             isVip={isVip}
             onOpenVipModal={() => openVipModal('shelf_bg')}
             onOpenVipPage={() => setCurrentView('vip')}
-            christmasMode={christmasMode}
-            onToggleChristmasMode={handleToggleChristmasMode}
+            christmasMode={false}
             filtersOpen={isLibraryFiltersOpen}
             onCloseFilters={() => setIsLibraryFiltersOpen(false)}
             onActiveFiltersChange={setHasActiveLibraryFilters}
@@ -4147,9 +4108,10 @@ export default function App() {
         </div>
       )}
 
-      <ChristmasGreetingModal
-        isOpen={showChristmasGreeting}
-        onClose={() => setShowChristmasGreeting(false)}
+      <NewYear2027Modal
+        isOpen={isNewYearModalOpen}
+        onClose={() => setIsNewYearModalOpen(false)}
+        onOpenStats={() => setCurrentView('stats')}
       />
 
       <OfflineIndicator />

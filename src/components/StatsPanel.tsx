@@ -632,10 +632,10 @@ export const StatsPanel: React.FC<StatsPanelProps> = ({
                   </div>
                   <div>
                     <h3 className="dark-reborn-font font-bold text-base text-[var(--accent-pink)]">
-                      Estadísticas en Cero · Modo Instalación Limpia
+                      Estadísticas en Blanco
                     </h3>
                     <p className="text-xs text-[var(--text-muted)] mt-1 max-w-xl">
-                      Tus datos han sido reiniciados a cero. Tan pronto abras cualquier tomo de tu estantería y leas tus primeras páginas, se inaugurará tu registro diario, tiempo y racha literaria.
+                      Aún no hay lecturas registradas. Tan pronto abras cualquier libro de tu estantería y leas tus primeras páginas, aquí comenzarán a guardarse tu tiempo, páginas y racha diaria.
                     </p>
                   </div>
                 </div>
@@ -808,7 +808,7 @@ export const StatsPanel: React.FC<StatsPanelProps> = ({
                     Sin lecturas registradas aún
                   </p>
                   <p className="text-xs text-[var(--text-muted)] mt-1 max-w-sm">
-                    Las estadísticas están en cero. Abre cualquier libro de tu estantería y lee unas páginas: tu primera sesión se registrará aquí automáticamente.
+                    Tu historial está en blanco. Abre cualquier libro de tu estantería y lee unas páginas: tu primera sesión se registrará aquí automáticamente.
                   </p>
                 </div>
               ) : (

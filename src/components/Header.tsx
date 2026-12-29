@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import {
   ArrowLeft,
   Crown,
-  Snowflake,
   Settings,
   MoreVertical,
   SlidersHorizontal,
@@ -23,7 +22,6 @@ import {
 } from 'lucide-react';
 import { FolderOrganizeMode, VipFeatureReason } from '../types';
 import { PWAInstallButton } from './PWAInstallButton';
-import { HeaderChristmasGarland, HeaderLogoSantaHat } from './ChristmasDecorations';
 
 export type HeaderSectionView =
   | 'library'
@@ -40,8 +38,7 @@ interface HeaderProps {
   onSwitchView: (view: HeaderSectionView) => void;
   isVip?: boolean;
   onOpenVipModal?: (reason?: VipFeatureReason) => void;
-  christmasMode?: boolean;
-  onToggleChristmasMode?: () => void;
+  onOpenNewYearModal?: () => void;
   // Hidden filters drawer toggle (shown in library)
   isLibraryFiltersOpen?: boolean;
   onToggleLibraryFilters?: () => void;
@@ -70,8 +67,7 @@ export const Header: React.FC<HeaderProps> = ({
   onSwitchView,
   isVip,
   onOpenVipModal,
-  christmasMode = true,
-  onToggleChristmasMode,
+  onOpenNewYearModal,
   isLibraryFiltersOpen = false,
   onToggleLibraryFilters,
   hasActiveLibraryFilters = false,
@@ -117,14 +113,13 @@ export const Header: React.FC<HeaderProps> = ({
             alt="NekoLover Read"
             className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl object-cover border border-[var(--accent-pink)]/50 shadow-lg group-hover:scale-105 transition-transform shrink-0"
           />
-          {christmasMode && <HeaderLogoSantaHat />}
         </div>
         <div className="min-w-0 flex-1">
           <span className="dark-reborn-title block text-xs sm:text-lg font-bold text-white leading-tight truncate">
             NekoLover Read
           </span>
-          <span className="block text-[10px] sm:text-[11px] text-white/90 font-medium truncate">
-            {christmasMode ? 'Edición Navideña 🎄' : 'Dark Reborn & EPUB Engine'}
+          <span className="block text-[10px] sm:text-[11px] text-amber-200/95 font-medium truncate">
+            Rumbo al 2027 ✨
           </span>
         </div>
       </button>
@@ -525,23 +520,21 @@ export const Header: React.FC<HeaderProps> = ({
                   </button>
                 )}
 
-                {/* Decoración Navideña */}
-                {onToggleChristmasMode && (
+                {/* Rumbo al 2027 */}
+                {onOpenNewYearModal && (
                   <button
                     type="button"
                     onClick={() => {
                       setIsMoreMenuOpen(false);
-                      onToggleChristmasMode();
+                      onOpenNewYearModal();
                     }}
-                    className="w-full px-3 py-2 rounded-xl text-xs font-semibold hover:bg-white/10 text-[var(--text-main)] flex items-center justify-between transition cursor-pointer"
+                    className="w-full px-3 py-2 rounded-xl text-xs font-semibold hover:bg-amber-400/10 text-amber-200 flex items-center justify-between transition cursor-pointer"
                   >
                     <span className="flex items-center gap-2 min-w-0">
-                      <Snowflake className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
-                      <span className="truncate">
-                        {christmasMode ? 'Ocultar decoración navideña' : 'Activar decoración navideña'}
-                      </span>
+                      <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                      <span className="truncate">Rumbo al 2027</span>
                     </span>
-                    <span className="text-xs shrink-0">{christmasMode ? '🎄' : '❄️'}</span>
+                    <span className="text-[10px] font-mono font-bold text-amber-300/90 shrink-0">2027</span>
                   </button>
                 )}
 
@@ -576,8 +569,6 @@ export const Header: React.FC<HeaderProps> = ({
           </button>
         )}
       </div>
-
-      {christmasMode && <HeaderChristmasGarland />}
     </header>
   );
 };
