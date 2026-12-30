@@ -245,7 +245,10 @@ export default function App() {
     }
     const saved = localStorage.getItem('nl_shelf_style') as ShelfStyle;
     const candidate = validStyles.includes(saved) ? saved : 'kawaii-bat';
-    return !loadKidsModeConfig().enabled && isKidsShelfStyle(candidate) ? 'kawaii-bat' : candidate;
+    const kidsOn = loadKidsModeConfig().enabled;
+    if (!kidsOn && isKidsShelfStyle(candidate)) return 'kawaii-bat';
+    if (kidsOn && !isKidsShelfStyle(candidate)) return 'kids-fairy';
+    return candidate;
   });
 
   const [viewMode, setViewMode] = useState<ShelfViewMode>(() => {
@@ -578,27 +581,34 @@ export default function App() {
     setKidsMode(nextConfig);
 
     if (options.applyPack) {
-      setShelfStyle(options.shelfStyle);
-      localStorage.setItem('nl_shelf_style', options.shelfStyle);
+      const targetStyle = isKidsShelfStyle(options.shelfStyle) ? options.shelfStyle : 'kids-fairy';
+      setShelfStyle(targetStyle);
+      localStorage.setItem('nl_shelf_style', targetStyle);
       setCurrentTheme(options.themeId);
       const kidsDecor = getPresetConfigForUser('kids', true);
       handleUpdateShelfDecorConfig({ ...kidsDecor, hiddenSlotIds: [] });
-    } else if (nextConfig.hideMatureDecor) {
-      const cleanedProps = shelfDecorConfig.enabledProps.filter(
-        (id) => !MATURE_DECOR_PROP_IDS.has(id)
-      );
-      const nextTheme: ShelfDecorTheme =
-        shelfDecorConfig.theme === 'dark' ? 'kids' : shelfDecorConfig.theme;
-      const nextBookend =
-        shelfDecorConfig.bookend && shelfDecorConfig.bookend.startsWith('dark-')
-          ? 'kids-owls'
-          : shelfDecorConfig.bookend;
-      handleUpdateShelfDecorConfig({
-        ...shelfDecorConfig,
-        theme: nextTheme,
-        enabledProps: cleanedProps,
-        bookend: nextBookend,
-      });
+    } else {
+      if (nextConfig.enabled && !isKidsShelfStyle(shelfStyle)) {
+        setShelfStyle('kids-fairy');
+        localStorage.setItem('nl_shelf_style', 'kids-fairy');
+      }
+      if (nextConfig.hideMatureDecor) {
+        const cleanedProps = shelfDecorConfig.enabledProps.filter(
+          (id) => !MATURE_DECOR_PROP_IDS.has(id)
+        );
+        const nextTheme: ShelfDecorTheme =
+          shelfDecorConfig.theme === 'dark' ? 'kids' : shelfDecorConfig.theme;
+        const nextBookend =
+          shelfDecorConfig.bookend && shelfDecorConfig.bookend.startsWith('dark-')
+            ? 'kids-owls'
+            : shelfDecorConfig.bookend;
+        handleUpdateShelfDecorConfig({
+          ...shelfDecorConfig,
+          theme: nextTheme,
+          enabledProps: cleanedProps,
+          bookend: nextBookend,
+        });
+      }
     }
 
     if (options.fontSize) {
@@ -2883,8 +2893,11 @@ export default function App() {
           const rawImported: ShelfStyle = validStyles.includes(p.shelfStyle as ShelfStyle)
             ? (p.shelfStyle as ShelfStyle)
             : 'kawaii-bat';
-          const nextStyle: ShelfStyle =
-            !kidsMode.enabled && isKidsShelfStyle(rawImported) ? 'kawaii-bat' : rawImported;
+          const nextStyle: ShelfStyle = !kidsMode.enabled && isKidsShelfStyle(rawImported)
+            ? 'kawaii-bat'
+            : kidsMode.enabled && !isKidsShelfStyle(rawImported)
+            ? 'kids-fairy'
+            : rawImported;
           setShelfStyle(nextStyle);
           localStorage.setItem('nl_shelf_style', nextStyle);
         }

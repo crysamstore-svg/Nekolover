@@ -821,42 +821,109 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             )}
 
             <div className="pt-3 border-t border-white/5">
-              <label className="text-xs font-bold text-white block mb-2">
-                Acabado del Estante Convencional:
-              </label>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                {[
-                  ...(kidsMode?.enabled
-                    ? [
-                        { id: 'kids-fairy' as const, name: '🧚‍♀️ Jardín de Hadas (Niñas)', desc: 'Rosa pastel, blanco perla y dorado con hadas y flores' },
-                        { id: 'kids-treehouse' as const, name: '🌲 Casa del Árbol (Niños)', desc: 'Madera cálida, búho lector, hojas y repisas color bosque' },
-                        { id: 'kids-arcade' as const, name: '⚡ Estudio Cómic (Juvenil)', desc: 'Azul cobalto, naranja vibrante y acentos de rayo pop' },
-                        { id: 'kids-galaxy' as const, name: '🚀 Estación Galaxia (Espacio)', desc: 'Estantería espacial con Saturno, estrellas y acabado azul oro' },
-                      ]
-                    : []),
-                  { id: 'kawaii-bat' as const, name: '🦇 Murci-Gato Kawaii', desc: 'Mueble arqueado púrpura mate con murci-gato, hiedra corazón y patitas' },
-                  { id: 'fantasy-gold' as const, name: '✨ Fantasía Dorado & Cristal', desc: 'Mueble barroco dorado con gema aguamarina, hiedra con flores y patas esculpidas' },
-                  { id: 'dark-gothic' as const, name: '🥀 Dark Romance Gótico', desc: 'Arco obsidiana con corazón carmesí, velas negras, espinas y rosas rojas' },
-                  { id: 'wood-oak' as const, name: '🪵 Roble & Nogal Natural', desc: 'Madera cálida clásica convencional' },
-                  { id: 'digital-neon' as const, name: '⚡ Cristal Neón Convencional', desc: 'Estante de cristal pulido con acento suave' }
-                ].map((item) => (
-                  <button
-                    key={item.id}
-                    onClick={() => onChangeShelfStyle(item.id)}
-                    className={`p-3.5 rounded-xl border text-left transition flex flex-col justify-between gap-1 ${
-                      shelfStyle === item.id
-                        ? 'border-[var(--accent-pink)] bg-black/70 ring-1 ring-[var(--accent-pink)]'
-                        : 'border-[var(--border-color)] bg-black/40 hover:border-white/20'
-                    }`}
-                  >
-                    <div className="text-xs font-bold text-white flex items-center justify-between">
-                      <span>{item.name}</span>
-                      {shelfStyle === item.id && <Check className="w-3.5 h-3.5 text-[var(--accent-pink)]" />}
-                    </div>
-                    <div className="text-[11px] text-[var(--text-muted)]">{item.desc}</div>
-                  </button>
-                ))}
-              </div>
+              {kidsMode?.enabled ? (
+                <>
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 mb-2.5">
+                    <label className="text-xs font-bold text-white flex items-center gap-1.5">
+                      <span>Bibliotecas del Modo Niños (Exclusivas)</span>
+                    </label>
+                    <span className="text-[11px] text-[var(--text-muted)]">
+                      Las estanterías normales volverán al desactivar el Modo Niños.
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {[
+                      {
+                        id: 'kids-fairy' as const,
+                        name: '🧚‍♀️ Jardín de Hadas',
+                        desc: 'Rosa vibrante, blanco perla y dorado brillante en toda la biblioteca.',
+                        cardClass: 'bg-gradient-to-br from-[#fff5fa] via-[#fbcfe8] to-[#f472b6] border-[#eab308] text-[#5c1937]',
+                        descClass: 'text-[#831843]',
+                        ringClass: 'ring-2 ring-[#facc15] shadow-[0_8px_22px_rgba(236,72,153,0.32)]',
+                        checkClass: 'text-[#831843]',
+                      },
+                      {
+                        id: 'kids-treehouse' as const,
+                        name: '🌲 Casa del Árbol',
+                        desc: 'Verde bosque vivo, dorado sol y repisas amarillas tipo cabaña.',
+                        cardClass: 'bg-gradient-to-br from-[#4ade80] via-[#16a34a] to-[#f59e0b] border-[#fde047] text-white',
+                        descClass: 'text-[#fefce8]',
+                        ringClass: 'ring-2 ring-[#fde047] shadow-[0_8px_22px_rgba(22,163,74,0.38)]',
+                        checkClass: 'text-[#fef08a]',
+                      },
+                      {
+                        id: 'kids-arcade' as const,
+                        name: '⚡ Estudio Cómic',
+                        desc: 'Azul cobalto intenso, naranja vivo y detalles amarillo pop.',
+                        cardClass: 'bg-gradient-to-br from-[#38bdf8] via-[#2563eb] to-[#f97316] border-[#fde047] text-white',
+                        descClass: 'text-[#eff6ff]',
+                        ringClass: 'ring-2 ring-[#fde047] shadow-[0_8px_22px_rgba(37,99,235,0.4)]',
+                        checkClass: 'text-[#fef08a]',
+                      },
+                      {
+                        id: 'kids-galaxy' as const,
+                        name: '🚀 Estación Galaxia',
+                        desc: 'Violeta cósmico, cian eléctrico y destellos dorados por toda la repisa.',
+                        cardClass: 'bg-gradient-to-br from-[#8b5cf6] via-[#4f46e5] to-[#06b6d4] border-[#22d3ee] text-white',
+                        descClass: 'text-[#e0f2fe]',
+                        ringClass: 'ring-2 ring-[#fde047] shadow-[0_8px_22px_rgba(6,182,212,0.4)]',
+                        checkClass: 'text-[#fde047]',
+                      },
+                    ].map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => onChangeShelfStyle(item.id)}
+                        className={`p-3.5 rounded-xl border-2 text-left transition flex flex-col justify-between gap-1.5 cursor-pointer hover:brightness-105 ${item.cardClass} ${
+                          shelfStyle === item.id ? item.ringClass : 'opacity-90 hover:opacity-100'
+                        }`}
+                      >
+                        <div className="text-xs font-extrabold flex items-center justify-between gap-2">
+                          <span>{item.name}</span>
+                          {shelfStyle === item.id && (
+                            <Check className={`w-4 h-4 shrink-0 ${item.checkClass}`} />
+                          )}
+                        </div>
+                        <div className={`text-[11px] font-medium leading-snug ${item.descClass}`}>
+                          {item.desc}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <label className="text-xs font-bold text-white block mb-2">
+                    Acabado del Estante Convencional:
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {[
+                      { id: 'kawaii-bat' as const, name: '🦇 Murci-Gato Kawaii', desc: 'Mueble arqueado púrpura mate con murci-gato, hiedra corazón y patitas' },
+                      { id: 'fantasy-gold' as const, name: '✨ Fantasía Dorado & Cristal', desc: 'Mueble barroco dorado con gema aguamarina, hiedra con flores y patas esculpidas' },
+                      { id: 'dark-gothic' as const, name: '🥀 Dark Romance Gótico', desc: 'Arco obsidiana con corazón carmesí, velas negras, espinas y rosas rojas' },
+                      { id: 'wood-oak' as const, name: '🪵 Roble & Nogal Natural', desc: 'Madera cálida clásica convencional' },
+                      { id: 'digital-neon' as const, name: '⚡ Cristal Neón Convencional', desc: 'Estante de cristal pulido con acento suave' }
+                    ].map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => onChangeShelfStyle(item.id)}
+                        className={`p-3.5 rounded-xl border text-left transition flex flex-col justify-between gap-1 cursor-pointer ${
+                          shelfStyle === item.id
+                            ? 'border-[var(--accent-pink)] bg-black/70 ring-1 ring-[var(--accent-pink)]'
+                            : 'border-[var(--border-color)] bg-black/40 hover:border-white/20'
+                        }`}
+                      >
+                        <div className="text-xs font-bold text-white flex items-center justify-between">
+                          <span>{item.name}</span>
+                          {shelfStyle === item.id && <Check className="w-3.5 h-3.5 text-[var(--accent-pink)]" />}
+                        </div>
+                        <div className="text-[11px] text-[var(--text-muted)]">{item.desc}</div>
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
             </div>
 
             {/* Shelf Decorations (Kawaii · Fantasía · Dark) Section */}
@@ -1008,43 +1075,57 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
             {/* Custom Photo & Texture Background Section */}
             <div className="pt-4 border-t border-white/5 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <label className="text-xs font-bold text-white block">
-                    Fondo y Textura de la Estantería (Personalizada con Fotos):
-                  </label>
-                  <p className="text-[11px] text-[var(--text-muted)]">
-                    Sube fotos de tu dispositivo o elige texturas góticas con oscurecimiento ajustable para óptima legibilidad.
+              {kidsMode?.enabled ? (
+                <div className="p-3.5 rounded-xl bg-black/40 border border-[var(--accent-pink)]/30 space-y-1">
+                  <div className="text-xs font-bold text-white flex items-center gap-1.5">
+                    <ImageIcon className="w-4 h-4 text-[var(--accent-pink)]" />
+                    <span>Fondo de la Estantería (Fijo en Modo Niños)</span>
+                  </div>
+                  <p className="text-[11px] text-[var(--text-muted)] leading-relaxed">
+                    En el Modo Niños las imágenes de fondo no se pueden personalizar: se muestra únicamente el diseño y los adornos propios de cada biblioteca.
                   </p>
                 </div>
-                {shelfBgConfig?.customImage && (
-                  <span className="text-[10px] bg-[var(--accent-pink)]/20 text-[var(--accent-pink)] border border-[var(--accent-pink)]/40 px-2.5 py-0.5 rounded-full font-bold shrink-0">
-                    Foto Personalizada Activa
-                  </span>
-                )}
-              </div>
+              ) : (
+                <>
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <label className="text-xs font-bold text-white block">
+                        Fondo y Textura de la Estantería (Personalizada con Fotos):
+                      </label>
+                      <p className="text-[11px] text-[var(--text-muted)]">
+                        Sube fotos de tu dispositivo o elige texturas góticas con oscurecimiento ajustable para óptima legibilidad.
+                      </p>
+                    </div>
+                    {shelfBgConfig?.customImage && (
+                      <span className="text-[10px] bg-[var(--accent-pink)]/20 text-[var(--accent-pink)] border border-[var(--accent-pink)]/40 px-2.5 py-0.5 rounded-full font-bold shrink-0">
+                        Foto Personalizada Activa
+                      </span>
+                    )}
+                  </div>
 
-              <div className="flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => setIsBgModalOpen(true)}
-                  className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 rounded-xl bg-gradient-to-r from-[var(--accent-pink)] to-[var(--accent-purple)] text-black font-cute font-bold text-xs shadow-lg hover:opacity-90 active:scale-95 transition flex items-center justify-center gap-2"
-                >
-                  <ImageIcon className="w-4 h-4" />
-                  <span>Subir Foto o Elegir Textura</span>
-                </button>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setIsBgModalOpen(true)}
+                      className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 rounded-xl bg-gradient-to-r from-[var(--accent-pink)] to-[var(--accent-purple)] text-black font-cute font-bold text-xs shadow-lg hover:opacity-90 active:scale-95 transition flex items-center justify-center gap-2"
+                    >
+                      <ImageIcon className="w-4 h-4" />
+                      <span>Subir Foto o Elegir Textura</span>
+                    </button>
 
-                {shelfBgConfig?.customImage && (
-                  <button
-                    type="button"
-                    onClick={() => onUpdateShelfBgConfig?.(DEFAULT_SHELF_BG)}
-                    className="w-full sm:w-auto min-h-[42px] px-3.5 py-2.5 rounded-xl bg-black/60 border border-[var(--border-color)] hover:border-red-400 text-red-300 text-xs transition flex items-center justify-center gap-1.5"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    <span>Restablecer Fondo Original</span>
-                  </button>
-                )}
-              </div>
+                    {shelfBgConfig?.customImage && (
+                      <button
+                        type="button"
+                        onClick={() => onUpdateShelfBgConfig?.(DEFAULT_SHELF_BG)}
+                        className="w-full sm:w-auto min-h-[42px] px-3.5 py-2.5 rounded-xl bg-black/60 border border-[var(--border-color)] hover:border-red-400 text-red-300 text-xs transition flex items-center justify-center gap-1.5"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>Restablecer Fondo Original</span>
+                      </button>
+                    )}
+                  </div>
+                </>
+              )}
             </div>
 
             {/* Copia de Seguridad (Exportar / Importar Respaldo JSON) */}
@@ -1299,12 +1380,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       )}
 
-      {/* Shelf Background Texture Modal */}
+      {/* Shelf Background Texture Modal (disabled in Kids Mode) */}
       <ShelfBackgroundModal
-        isOpen={isBgModalOpen}
+        isOpen={isBgModalOpen && !kidsMode?.enabled}
         onClose={() => setIsBgModalOpen(false)}
         config={shelfBgConfig || DEFAULT_SHELF_BG}
         onSaveConfig={(cfg) => {
+          if (kidsMode?.enabled) return;
           onUpdateShelfBgConfig?.(cfg);
         }}
         isVip={isVip}

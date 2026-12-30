@@ -115,6 +115,7 @@ import {
   KidsBookCoverOverlay,
   KidsBookOrnamentIcon,
 } from './KidsBookParts';
+import { KidsBookCoverArt } from './KidsBookCoverArt';
 import { KidsMotivationBar } from './KidsMotivationBar';
 import { isKidsShelfStyle } from '../utils/kidsMode';
 import { HeaderButtonsConfig } from './SettingsView';
@@ -416,6 +417,8 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
   const shelfStyle: ShelfStyle =
     !kidsMode?.enabled && isKidsShelfStyle(candidateShelfStyle)
       ? 'kawaii-bat'
+      : kidsMode?.enabled && !isKidsShelfStyle(candidateShelfStyle)
+      ? 'kids-fairy'
       : candidateShelfStyle;
   const rawViewMode = propViewMode ?? internalViewMode;
   const viewMode: ShelfViewMode = validViewModes.includes(rawViewMode) ? rawViewMode : 'mixed';
@@ -427,7 +430,8 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
     shelfStyle === 'fantasy-gold' ||
     (!isKawaiiBatBookStyle && shelfStyle !== 'dark-gothic' && effectiveDecorConfig.theme === 'fantasy');
   const isBoundSpineOnlyStyle = false;
-  const effectiveViewMode: ShelfViewMode = viewMode;
+  const effectiveViewMode: ShelfViewMode = kidsMode?.enabled ? 'covers' : viewMode;
+  const [failedCoverUrls, setFailedCoverUrls] = useState<Record<string, string>>({});
 
   const handleSetShelfStyle = (nextStyle: ShelfStyle) => {
     if (onShelfStyleChange) {
@@ -2263,66 +2267,76 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
 
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="flex flex-wrap items-center gap-2 min-w-0">
-                <div className="flex items-center gap-0.5 bg-black/40 border border-[var(--border-color)] rounded-xl p-0.5">
-                  <button
-                    type="button"
-                    onClick={() => handleSetViewMode('mixed')}
-                    className={`min-h-[34px] px-2 py-1 rounded-lg flex items-center justify-center gap-1 text-[11px] font-bold transition ${
-                      effectiveViewMode === 'mixed'
-                        ? 'bg-[var(--accent-pink)] text-black shadow-sm'
-                        : 'text-[var(--text-muted)] hover:text-white'
-                    }`}
-                    title="Mixto: combina lomos y libros acostados en la misma repisa"
-                    aria-label="Vista mixta libre"
+                {kidsMode?.enabled ? (
+                  <div
+                    className="flex items-center gap-1.5 bg-black/40 border border-[var(--border-color)] rounded-xl px-2.5 h-[38px] text-[11px] font-bold text-white"
+                    title="En Modo Niños todos los libros muestran su portada ilustrativa"
                   >
-                    <Sparkles className="w-3.5 h-3.5" />
-                    <span className="hidden sm:inline">Mixto</span>
-                  </button>
-
-                  {!isBoundSpineOnlyStyle && (
+                    <LayoutGrid className="w-3.5 h-3.5 text-[var(--accent-pink)]" />
+                    <span>Portadas ilustrativas</span>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-0.5 bg-black/40 border border-[var(--border-color)] rounded-xl p-0.5">
                     <button
                       type="button"
-                      onClick={() => handleSetViewMode('covers')}
-                      className={`min-h-[34px] min-w-[36px] px-2 py-1 rounded-lg flex items-center justify-center transition ${
-                        effectiveViewMode === 'covers'
+                      onClick={() => handleSetViewMode('mixed')}
+                      className={`min-h-[34px] px-2 py-1 rounded-lg flex items-center justify-center gap-1 text-[11px] font-bold transition ${
+                        effectiveViewMode === 'mixed'
                           ? 'bg-[var(--accent-pink)] text-black shadow-sm'
                           : 'text-[var(--text-muted)] hover:text-white'
                       }`}
-                      title="Portadas"
-                      aria-label="Vista de portadas frontales"
+                      title="Mixto: combina lomos y libros acostados en la misma repisa"
+                      aria-label="Vista mixta libre"
                     >
-                      <LayoutGrid className="w-4 h-4" />
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span className="hidden sm:inline">Mixto</span>
                     </button>
-                  )}
 
-                  <button
-                    type="button"
-                    onClick={() => handleSetViewMode('spines')}
-                    className={`min-h-[34px] min-w-[36px] px-2 py-1 rounded-lg flex items-center justify-center transition ${
-                      effectiveViewMode === 'spines'
-                        ? 'bg-[var(--accent-pink)] text-black shadow-sm'
-                        : 'text-[var(--text-muted)] hover:text-white'
-                    }`}
-                    title="Todos en lomos"
-                    aria-label="Vista de lomos verticales"
-                  >
-                    <Library className="w-4 h-4" />
-                  </button>
+                    {!isBoundSpineOnlyStyle && (
+                      <button
+                        type="button"
+                        onClick={() => handleSetViewMode('covers')}
+                        className={`min-h-[34px] min-w-[36px] px-2 py-1 rounded-lg flex items-center justify-center transition ${
+                          effectiveViewMode === 'covers'
+                            ? 'bg-[var(--accent-pink)] text-black shadow-sm'
+                            : 'text-[var(--text-muted)] hover:text-white'
+                        }`}
+                        title="Portadas"
+                        aria-label="Vista de portadas frontales"
+                      >
+                        <LayoutGrid className="w-4 h-4" />
+                      </button>
+                    )}
 
-                  <button
-                    type="button"
-                    onClick={() => handleSetViewMode('stacks')}
-                    className={`min-h-[34px] min-w-[36px] px-2 py-1 rounded-lg flex items-center justify-center transition ${
-                      effectiveViewMode === 'stacks'
-                        ? 'bg-[var(--accent-pink)] text-black shadow-sm'
-                        : 'text-[var(--text-muted)] hover:text-white'
-                    }`}
-                    title="Todos acostados"
-                    aria-label="Vista de libros acostados"
-                  >
-                    <Layers className="w-4 h-4" />
-                  </button>
-                </div>
+                    <button
+                      type="button"
+                      onClick={() => handleSetViewMode('spines')}
+                      className={`min-h-[34px] min-w-[36px] px-2 py-1 rounded-lg flex items-center justify-center transition ${
+                        effectiveViewMode === 'spines'
+                          ? 'bg-[var(--accent-pink)] text-black shadow-sm'
+                          : 'text-[var(--text-muted)] hover:text-white'
+                      }`}
+                      title="Todos en lomos"
+                      aria-label="Vista de lomos verticales"
+                    >
+                      <Library className="w-4 h-4" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleSetViewMode('stacks')}
+                      className={`min-h-[34px] min-w-[36px] px-2 py-1 rounded-lg flex items-center justify-center transition ${
+                        effectiveViewMode === 'stacks'
+                          ? 'bg-[var(--accent-pink)] text-black shadow-sm'
+                          : 'text-[var(--text-muted)] hover:text-white'
+                      }`}
+                      title="Todos acostados"
+                      aria-label="Vista de libros acostados"
+                    >
+                      <Layers className="w-4 h-4" />
+                    </button>
+                  </div>
+                )}
 
                 <div className="flex items-center gap-1.5 text-[11px] font-mono px-2.5 py-1 rounded-full bg-purple-950/40 border border-purple-500/30 text-purple-200 shrink-0">
                   <HardDrive className="w-3 h-3 text-purple-400" />
@@ -2513,7 +2527,9 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                 <div
                   className="bookcase-backwall-layer"
                   style={
-                    shelfBgConfig?.presetId === 'fairy-kawaii' && !shelfBgConfig?.customImage
+                    !kidsMode?.enabled &&
+                    shelfBgConfig?.presetId === 'fairy-kawaii' &&
+                    !shelfBgConfig?.customImage
                       ? {
                           background: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='168' height='168' viewBox='0 0 168 168'%3E%3Cg fill='none'%3E%3Cpath d='M26 28 L28.4 33.6 L34 36 L28.4 38.4 L26 44 L23.6 38.4 L18 36 L23.6 33.6 Z' fill='%23eab308' fill-opacity='0.48'/%3E%3Cpath d='M132 108 L134 112.5 L138.5 114.5 L134 116.5 L132 121 L130 116.5 L125.5 114.5 L130 112.5 Z' fill='%23eab308' fill-opacity='0.42'/%3E%3Cpath d='M98 34 C98 28 106 25 110 29 C114 24 123 27 124 33 C129 34 131 39 127 42 H99 C94 42 93 37 98 34 Z' fill='%23ffffff' fill-opacity='0.88'/%3E%3Cpath d='M20 124 C20 119 27 117 30 120 C34 116 42 118 43 123 C47 124 49 128 45 131 H21 C17 131 16 127 20 124 Z' fill='%23ffffff' fill-opacity='0.8'/%3E%3Cg transform='translate(78 88)'%3E%3Ccircle cx='0' cy='-5' r='3.6' fill='%23f9a8d4' fill-opacity='0.6'/%3E%3Ccircle cx='4.8' cy='-1.5' r='3.6' fill='%23f9a8d4' fill-opacity='0.6'/%3E%3Ccircle cx='3' cy='4' r='3.6' fill='%23f9a8d4' fill-opacity='0.6'/%3E%3Ccircle cx='-3' cy='4' r='3.6' fill='%23f9a8d4' fill-opacity='0.6'/%3E%3Ccircle cx='-4.8' cy='-1.5' r='3.6' fill='%23f9a8d4' fill-opacity='0.6'/%3E%3Ccircle cx='0' cy='0' r='2.3' fill='%23facc15' fill-opacity='0.8'/%3E%3C/g%3E%3Cpath d='M140 50 C140 46 145 45 147 48.5 C149 45 154 46 154 50 C154 54.5 147 58 147 58 C147 58 140 54.5 140 50 Z' fill='%23f472b6' fill-opacity='0.36'/%3E%3Ccircle cx='66' cy='22' r='2.2' fill='%23ffffff' fill-opacity='0.92'/%3E%3Ccircle cx='120' cy='146' r='2.2' fill='%23f9a8d4' fill-opacity='0.52'/%3E%3Ccircle cx='54' cy='150' r='1.8' fill='%23eab308' fill-opacity='0.44'/%3E%3Ccircle cx='14' cy='76' r='2' fill='%23fde047' fill-opacity='0.5'/%3E%3C/g%3E%3C/svg%3E"), linear-gradient(180deg, #fffafd 0%, #ffe6f2 54%, #fbcfe8 100%)`,
                           backgroundSize: '168px 168px, auto',
@@ -2523,8 +2539,9 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                   aria-hidden="true"
                 />
 
-                {/* Custom user background image locked to viewport height so tall mobile shelves never over-zoom or blur */}
+                {/* Custom user background image locked to viewport height (disabled in Kids Mode so only built-in library art displays) */}
                 {(() => {
+                  if (kidsMode?.enabled) return null;
                   const safeShelfBgImage = sanitizeImageUrl(shelfBgConfig?.customImage);
                   if (!safeShelfBgImage) return null;
                   const fit = shelfBgConfig?.fit ?? 'cover';
@@ -2593,22 +2610,103 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                       ? collections.find((c) => c.id === activeCollectionId) || null
                       : null;
                   const isAnyDragging = Boolean(draggedSlotId || touchActiveSlotId);
-                  const isFairyShelf = shelfStyle === 'kids-fairy';
+                  const kidsChromeMap: Partial<
+                    Record<
+                      ShelfStyle,
+                      {
+                        bar: string;
+                        title: string;
+                        btn: string;
+                        icon: string;
+                        select: string;
+                        option: string;
+                        count: string;
+                        emptyCard: string;
+                        emptyTitle: string;
+                        emptyDesc: string;
+                        emptyBtn: string;
+                        addBtn: string;
+                      }
+                    >
+                  > = {
+                    'kids-fairy': {
+                      bar: 'bg-gradient-to-r from-white/94 via-[#fff0f6]/94 to-[#fef9e7]/94 border-[#eab308] text-[#5c1937]',
+                      title: 'text-[#5c1937]',
+                      btn: 'bg-white/95 border-[#eab308] hover:bg-[#fff0f6] text-[#5c1937]',
+                      icon: 'text-[#d4a017]',
+                      select: 'bg-white/95 border-[#eab308] hover:bg-[#fff0f6] text-[#5c1937] focus:border-[#ca8a04]',
+                      option: 'bg-[#fffafd] text-[#5c1937]',
+                      count: 'text-[#831843]',
+                      emptyCard: 'bg-white/94 border-[#eab308]',
+                      emptyTitle: 'text-[#5c1937]',
+                      emptyDesc: 'text-[#831843]',
+                      emptyBtn: 'bg-[#fce7f3] hover:bg-[#f9a8d4]/70 border border-[#eab308] text-[#5c1937]',
+                      addBtn: 'bg-gradient-to-r from-[#f472b6] to-[#ec4899] text-white',
+                    },
+                    'kids-treehouse': {
+                      bar: 'bg-gradient-to-r from-[#f59e0b]/95 via-[#16a34a]/92 to-[#15803d]/95 border-[#fde047] text-white',
+                      title: 'text-[#fefce8] drop-shadow-[0_1px_2px_rgba(20,83,45,0.75)]',
+                      btn: 'bg-[#fef9c3]/95 border-[#f59e0b] hover:bg-white text-[#14532d]',
+                      icon: 'text-[#d97706]',
+                      select: 'bg-[#fef9c3]/95 border-[#f59e0b] hover:bg-white text-[#14532d] focus:border-[#b45309]',
+                      option: 'bg-[#fefce8] text-[#14532d]',
+                      count: 'text-[#fef08a] drop-shadow-[0_1px_2px_rgba(20,83,45,0.75)]',
+                      emptyCard: 'bg-gradient-to-b from-[#15803d]/95 to-[#166534]/95 border-[#fde047]',
+                      emptyTitle: 'text-[#fefce8]',
+                      emptyDesc: 'text-[#dcfce7]',
+                      emptyBtn: 'bg-[#fde047] hover:bg-[#fef08a] border border-[#f59e0b] text-[#14532d]',
+                      addBtn: 'bg-[#fde047] text-[#14532d]',
+                    },
+                    'kids-arcade': {
+                      bar: 'bg-gradient-to-r from-[#f97316]/95 via-[#2563eb]/92 to-[#1d4ed8]/95 border-[#fde047] text-white',
+                      title: 'text-white drop-shadow-[0_1px_2px_rgba(23,37,84,0.8)]',
+                      btn: 'bg-[#fde047] border-[#fef9c3] hover:bg-[#fef08a] text-[#1e3a8a]',
+                      icon: 'text-[#ea580c]',
+                      select: 'bg-[#fde047] border-[#fef9c3] hover:bg-[#fef08a] text-[#1e3a8a] focus:border-[#f97316]',
+                      option: 'bg-[#eff6ff] text-[#1e3a8a]',
+                      count: 'text-[#fef08a] drop-shadow-[0_1px_2px_rgba(23,37,84,0.8)]',
+                      emptyCard: 'bg-gradient-to-b from-[#2563eb]/95 to-[#1d4ed8]/95 border-[#fde047]',
+                      emptyTitle: 'text-white',
+                      emptyDesc: 'text-[#dbeafe]',
+                      emptyBtn: 'bg-[#fb923c] hover:bg-[#fdba74] border border-[#fef08a] text-[#1e3a8a]',
+                      addBtn: 'bg-[#fde047] text-[#1e3a8a]',
+                    },
+                    'kids-galaxy': {
+                      bar: 'bg-gradient-to-r from-[#7c3aed]/95 via-[#4f46e5]/92 to-[#0284c7]/95 border-[#22d3ee] text-white',
+                      title: 'text-white drop-shadow-[0_1px_2px_rgba(30,27,75,0.85)]',
+                      btn: 'bg-[#22d3ee] border-[#fef08a] hover:bg-[#67e8f9] text-[#1e1b4b]',
+                      icon: 'text-[#6d28d9]',
+                      select: 'bg-[#22d3ee] border-[#fef08a] hover:bg-[#67e8f9] text-[#1e1b4b] focus:border-[#fde047]',
+                      option: 'bg-[#eef2ff] text-[#1e1b4b]',
+                      count: 'text-[#fef08a] drop-shadow-[0_1px_2px_rgba(30,27,75,0.85)]',
+                      emptyCard: 'bg-gradient-to-b from-[#4f46e5]/95 to-[#1d4ed8]/95 border-[#22d3ee]',
+                      emptyTitle: 'text-white',
+                      emptyDesc: 'text-[#e0f2fe]',
+                      emptyBtn: 'bg-[#22d3ee] hover:bg-[#67e8f9] border border-[#fef08a] text-[#1e1b4b]',
+                      addBtn: 'bg-[#fde047] text-[#1e1b4b]',
+                    },
+                  };
+                  const activeKidsChrome = kidsChromeMap[shelfStyle] || null;
                   return (
                     <div
                       className={`relative z-10 py-1.5 flex items-center justify-between gap-2 backdrop-blur-xs rounded-xl text-xs shadow-sm border ${
-                        isFairyShelf
-                          ? 'bg-gradient-to-r from-white/90 via-[#fff0f6]/92 to-[#fef9e7]/92 border-[#eab308] text-[#5c1937]'
+                        activeKidsChrome
+                          ? activeKidsChrome.bar
                           : 'border-white/20 bg-black/50 text-white'
                       } ${
-                        shelfStyle === 'kawaii-bat' || shelfStyle === 'fantasy-gold' || shelfStyle === 'dark-gothic'
+                        shelfStyle === 'kawaii-bat' ||
+                        shelfStyle === 'fantasy-gold' ||
+                        shelfStyle === 'dark-gothic' ||
+                        activeKidsChrome
                           ? 'mx-1 sm:mx-2 px-3 sm:px-4'
                           : 'px-2.5 sm:px-3'
                       }`}
                     >
                       <span
                         className={`font-bold flex items-center gap-2 min-w-0 ${
-                          isFairyShelf ? 'text-[#5c1937]' : 'text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]'
+                          activeKidsChrome
+                            ? activeKidsChrome.title
+                            : 'text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]'
                         }`}
                       >
                         <span>{activeCol ? activeCol.emoji : '📚'}</span>
@@ -2631,86 +2729,119 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                           <button
                             type="button"
                             onClick={() => setIsSagaPickerOpen(true)}
-                            className="h-8 px-2.5 rounded-lg bg-[var(--accent-purple)] text-black font-bold text-[11px] flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 hover:opacity-90 transition"
+                            className={`h-8 px-2.5 rounded-lg font-bold text-[11px] flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 hover:opacity-90 transition ${
+                              activeKidsChrome
+                                ? activeKidsChrome.addBtn
+                                : 'bg-[var(--accent-purple)] text-black'
+                            }`}
                             title={`Añadir o quitar libros de ${activeCol.name}`}
                           >
                             <Plus className="w-3.5 h-3.5" />
                             <span>Libros</span>
                           </button>
                         )}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (isBoundSpineOnlyStyle) {
-                              handleSetViewMode(
-                                effectiveViewMode === 'mixed'
-                                  ? 'spines'
-                                  : effectiveViewMode === 'spines'
-                                  ? 'stacks'
-                                  : 'mixed'
-                              );
-                            } else {
-                              handleSetViewMode(
-                                effectiveViewMode === 'mixed'
-                                  ? 'covers'
-                                  : effectiveViewMode === 'covers'
-                                  ? 'spines'
-                                  : effectiveViewMode === 'spines'
-                                  ? 'stacks'
-                                  : 'mixed'
-                              );
-                            }
-                          }}
-                          title={
-                            isBoundSpineOnlyStyle
-                              ? 'Cambiar organización de libros (Mixto: Lomo + Acostado / Lomos / Acostados)'
-                              : 'Cambiar organización de libros (Mixto: Lomo + Acostado / Portadas / Lomos / Acostados)'
-                          }
-                          className={`h-8 px-2 rounded-lg border text-[11px] font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 transition ${
-                            isFairyShelf
-                              ? 'bg-white/95 border-[#eab308] hover:bg-[#fff0f6] text-[#5c1937]'
-                              : 'bg-black/55 border-white/25 hover:border-white text-white'
-                          }`}
-                        >
-                          <RotateCw className={`w-3 h-3 ${isFairyShelf ? 'text-[#d4a017]' : 'text-[var(--accent-pink)]'}`} />
-                          <span>
-                            {effectiveViewMode === 'mixed'
-                              ? 'Mixto'
-                              : effectiveViewMode === 'covers'
-                              ? 'Portadas'
-                              : effectiveViewMode === 'spines'
-                              ? 'Lomos'
-                              : 'Acostados'}
+                        {kidsMode?.enabled ? (
+                          <span
+                            title="En Modo Niños todos los libros muestran su portada ilustrativa"
+                            className={`h-8 px-2 rounded-lg border text-[11px] font-semibold flex items-center gap-1 whitespace-nowrap shrink-0 ${
+                              activeKidsChrome
+                                ? activeKidsChrome.btn
+                                : 'bg-black/55 border-white/25 text-white'
+                            }`}
+                          >
+                            <LayoutGrid
+                              className={`w-3 h-3 ${
+                                activeKidsChrome ? activeKidsChrome.icon : 'text-[var(--accent-pink)]'
+                              }`}
+                            />
+                            <span>Portadas</span>
                           </span>
-                        </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (isBoundSpineOnlyStyle) {
+                                handleSetViewMode(
+                                  effectiveViewMode === 'mixed'
+                                    ? 'spines'
+                                    : effectiveViewMode === 'spines'
+                                    ? 'stacks'
+                                    : 'mixed'
+                                );
+                              } else {
+                                handleSetViewMode(
+                                  effectiveViewMode === 'mixed'
+                                    ? 'covers'
+                                    : effectiveViewMode === 'covers'
+                                    ? 'spines'
+                                    : effectiveViewMode === 'spines'
+                                    ? 'stacks'
+                                    : 'mixed'
+                                );
+                              }
+                            }}
+                            title={
+                              isBoundSpineOnlyStyle
+                                ? 'Cambiar organización de libros (Mixto: Lomo + Acostado / Lomos / Acostados)'
+                                : 'Cambiar organización de libros (Mixto: Lomo + Acostado / Portadas / Lomos / Acostados)'
+                            }
+                            className={`h-8 px-2 rounded-lg border text-[11px] font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 transition ${
+                              activeKidsChrome
+                                ? activeKidsChrome.btn
+                                : 'bg-black/55 border-white/25 hover:border-white text-white'
+                            }`}
+                          >
+                            <RotateCw
+                              className={`w-3 h-3 ${
+                                activeKidsChrome ? activeKidsChrome.icon : 'text-[var(--accent-pink)]'
+                              }`}
+                            />
+                            <span>
+                              {effectiveViewMode === 'mixed'
+                                ? 'Mixto'
+                                : effectiveViewMode === 'covers'
+                                ? 'Portadas'
+                                : effectiveViewMode === 'spines'
+                                ? 'Lomos'
+                                : 'Acostados'}
+                            </span>
+                          </button>
+                        )}
                         <select
                           value={shelfStyle}
                           onChange={(e) => handleSetShelfStyle(e.target.value as ShelfStyle)}
                           aria-label="Cambiar acabado de estantería"
-                          title="Cambiar estilo de mueble de estantería"
-                          className={`h-8 max-w-[126px] sm:max-w-none px-2 rounded-lg border text-[11px] font-semibold focus:outline-none cursor-pointer truncate ${
-                            isFairyShelf
-                              ? 'bg-white/95 border-[#eab308] hover:bg-[#fff0f6] text-[#5c1937] focus:border-[#ca8a04]'
+                          title={
+                            kidsMode?.enabled
+                              ? 'Cambiar biblioteca del Modo Niños'
+                              : 'Cambiar estilo de mueble de estantería'
+                          }
+                          className={`h-8 max-w-[138px] sm:max-w-none px-2 rounded-lg border text-[11px] font-semibold focus:outline-none cursor-pointer truncate ${
+                            activeKidsChrome
+                              ? activeKidsChrome.select
                               : 'bg-black/55 border-white/25 hover:border-white text-white focus:border-white'
                           }`}
                         >
-                          {kidsMode?.enabled && (
+                          {kidsMode?.enabled ? (
+                            <optgroup label="Bibliotecas del Modo Niños">
+                              <option value="kids-fairy" className={activeKidsChrome ? activeKidsChrome.option : 'bg-[#fffafd] text-[#5c1937]'}>🧚‍♀️ Jardín de Hadas</option>
+                              <option value="kids-treehouse" className={activeKidsChrome ? activeKidsChrome.option : 'bg-[#fefce8] text-[#14532d]'}>🌲 Casa del Árbol</option>
+                              <option value="kids-arcade" className={activeKidsChrome ? activeKidsChrome.option : 'bg-[#eff6ff] text-[#1e3a8a]'}>⚡ Estudio Cómic</option>
+                              <option value="kids-galaxy" className={activeKidsChrome ? activeKidsChrome.option : 'bg-[#eef2ff] text-[#1e1b4b]'}>🚀 Estación Galaxia</option>
+                            </optgroup>
+                          ) : (
                             <>
-                              <option value="kids-fairy" className={isFairyShelf ? 'bg-[#fffafd] text-[#5c1937]' : 'bg-[#1a1726] text-white'}>🧚‍♀️ Jardín de Hadas</option>
-                              <option value="kids-treehouse" className={isFairyShelf ? 'bg-[#fffafd] text-[#5c1937]' : 'bg-[#1a1726] text-white'}>🌲 Casa del Árbol</option>
-                              <option value="kids-arcade" className={isFairyShelf ? 'bg-[#fffafd] text-[#5c1937]' : 'bg-[#1a1726] text-white'}>⚡ Estudio Cómic</option>
-                              <option value="kids-galaxy" className={isFairyShelf ? 'bg-[#fffafd] text-[#5c1937]' : 'bg-[#1a1726] text-white'}>🚀 Estación Galaxia</option>
+                              <option value="kawaii-bat" className="bg-[#1a1726] text-white">🦇 Murci-Gato</option>
+                              <option value="fantasy-gold" className="bg-[#1a1726] text-white">✨ Fantasía Dorado</option>
+                              <option value="dark-gothic" className="bg-[#1a1726] text-white">🥀 Dark Gótico</option>
+                              <option value="wood-oak" className="bg-[#1a1726] text-white">🪵 Roble Natural</option>
+                              <option value="digital-neon" className="bg-[#1a1726] text-white">⚡ Cristal Neón</option>
                             </>
                           )}
-                          <option value="kawaii-bat" className={isFairyShelf ? 'bg-[#fffafd] text-[#5c1937]' : 'bg-[#1a1726] text-white'}>🦇 Murci-Gato</option>
-                          <option value="fantasy-gold" className={isFairyShelf ? 'bg-[#fffafd] text-[#5c1937]' : 'bg-[#1a1726] text-white'}>✨ Fantasía Dorado</option>
-                          <option value="dark-gothic" className={isFairyShelf ? 'bg-[#fffafd] text-[#5c1937]' : 'bg-[#1a1726] text-white'}>🥀 Dark Gótico</option>
-                          <option value="wood-oak" className={isFairyShelf ? 'bg-[#fffafd] text-[#5c1937]' : 'bg-[#1a1726] text-white'}>🪵 Roble Natural</option>
-                          <option value="digital-neon" className={isFairyShelf ? 'bg-[#fffafd] text-[#5c1937]' : 'bg-[#1a1726] text-white'}>⚡ Cristal Neón</option>
                         </select>
                         <span
                           className={`hidden sm:inline text-[11px] font-mono font-semibold tabular-nums whitespace-nowrap shrink-0 ${
-                            isFairyShelf ? 'text-[#831843]' : 'text-white'
+                            activeKidsChrome ? activeKidsChrome.count : 'text-white'
                           }`}
                         >
                           {sortedBooks.length} {sortedBooks.length === 1 ? 'TOMO' : 'TOMOS'}
@@ -2726,17 +2857,50 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                   activeCollectionId !== 'all'
                     ? collections.find((c) => c.id === activeCollectionId) || null
                     : null;
+                const emptyChromeMap: Partial<
+                  Record<ShelfStyle, { card: string; title: string; desc: string; btn: string; addBtn: string }>
+                > = {
+                  'kids-fairy': {
+                    card: 'bg-white/94 border-[#eab308]',
+                    title: 'text-[#5c1937]',
+                    desc: 'text-[#831843]',
+                    btn: 'bg-[#fce7f3] hover:bg-[#f9a8d4]/70 border border-[#eab308] text-[#5c1937]',
+                    addBtn: 'bg-gradient-to-r from-[#f472b6] to-[#ec4899] text-white',
+                  },
+                  'kids-treehouse': {
+                    card: 'bg-gradient-to-b from-[#15803d]/95 to-[#166534]/95 border-[#fde047]',
+                    title: 'text-[#fefce8]',
+                    desc: 'text-[#dcfce7]',
+                    btn: 'bg-[#fde047] hover:bg-[#fef08a] border border-[#f59e0b] text-[#14532d]',
+                    addBtn: 'bg-[#fde047] text-[#14532d]',
+                  },
+                  'kids-arcade': {
+                    card: 'bg-gradient-to-b from-[#2563eb]/95 to-[#1d4ed8]/95 border-[#fde047]',
+                    title: 'text-white',
+                    desc: 'text-[#dbeafe]',
+                    btn: 'bg-[#fb923c] hover:bg-[#fdba74] border border-[#fef08a] text-[#1e3a8a]',
+                    addBtn: 'bg-[#fde047] text-[#1e3a8a]',
+                  },
+                  'kids-galaxy': {
+                    card: 'bg-gradient-to-b from-[#4f46e5]/95 to-[#1d4ed8]/95 border-[#22d3ee]',
+                    title: 'text-white',
+                    desc: 'text-[#e0f2fe]',
+                    btn: 'bg-[#22d3ee] hover:bg-[#67e8f9] border border-[#fef08a] text-[#1e1b4b]',
+                    addBtn: 'bg-[#fde047] text-[#1e1b4b]',
+                  },
+                };
+                const emptyKidsChrome = emptyChromeMap[shelfStyle] || null;
                 return (
                   <div className="space-y-4 sm:space-y-5 relative z-10 mt-2">
                     {[0, 1].map((emptyShelfIdx) => (
                       <div key={`empty-shelf-${emptyShelfIdx}`} className="conventional-shelf-row">
                         <div className="bookcase-books-layer">
-                          <div className="min-h-[168px] sm:min-h-[184px] flex items-end justify-center gap-4 px-3 sm:px-6 pt-3 pb-1">
+                          <div className="min-h-[168px] sm:min-h-[184px] flex items-end justify-center gap-4 px-3 sm:px-6 pt-3 pb-0">
                             {emptyShelfIdx === 0 ? (
                               <div
-                                className={`flex flex-col items-center justify-center text-center gap-2.5 backdrop-blur-sm border rounded-2xl px-4 py-4 mb-2 max-w-md shadow-xl ${
-                                  shelfStyle === 'kids-fairy'
-                                    ? 'bg-white/92 border-[#eab308]'
+                                className={`flex flex-col items-center justify-center text-center gap-2.5 backdrop-blur-sm border-2 rounded-2xl px-4 py-4 mb-2 max-w-md shadow-xl ${
+                                  emptyKidsChrome
+                                    ? emptyKidsChrome.card
                                     : 'bg-black/55 border-white/20'
                                 }`}
                               >
@@ -2745,7 +2909,7 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                                 </span>
                                 <p
                                   className={`text-xs sm:text-sm font-bold ${
-                                    shelfStyle === 'kids-fairy' ? 'text-[#5c1937]' : 'text-white'
+                                    emptyKidsChrome ? emptyKidsChrome.title : 'text-white'
                                   }`}
                                 >
                                   {activeCol
@@ -2754,7 +2918,7 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                                 </p>
                                 <p
                                   className={`text-[11px] leading-relaxed ${
-                                    shelfStyle === 'kids-fairy' ? 'text-[#831843]' : 'text-white/80'
+                                    emptyKidsChrome ? emptyKidsChrome.desc : 'text-white/80'
                                   }`}
                                 >
                                   {activeCol
@@ -2766,7 +2930,11 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                                     <button
                                       type="button"
                                       onClick={() => setIsSagaPickerOpen(true)}
-                                      className="px-3.5 py-2 rounded-xl bg-[var(--accent-pink)] text-black text-xs font-bold flex items-center gap-1.5 shadow-md hover:opacity-90 transition cursor-pointer"
+                                      className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-md hover:opacity-90 transition cursor-pointer ${
+                                        emptyKidsChrome
+                                          ? emptyKidsChrome.addBtn
+                                          : 'bg-[var(--accent-pink)] text-black'
+                                      }`}
                                     >
                                       <Plus className="w-3.5 h-3.5" />
                                       <span>Añadir libros a {activeCol.name}</span>
@@ -2780,8 +2948,8 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                                       setSearchQuery('');
                                     }}
                                     className={`px-3 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
-                                      shelfStyle === 'kids-fairy'
-                                        ? 'bg-[#fce7f3] hover:bg-[#f9a8d4]/60 border border-[#eab308] text-[#5c1937]'
+                                      emptyKidsChrome
+                                        ? emptyKidsChrome.btn
                                         : 'bg-white/10 hover:bg-white/20 text-white'
                                     }`}
                                   >
@@ -2917,7 +3085,7 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                                 zIndex: isTouchingCurrent ? 60 : isDecorSelected ? 35 : undefined,
                                 pointerEvents: isTouchingCurrent ? 'none' : 'auto',
                               }}
-                              className={`group relative self-end mb-[-3px] shrink-0 cursor-grab active:cursor-grabbing flex items-end justify-center transition-all duration-200 select-none ${
+                              className={`group relative self-end mb-0 shrink-0 cursor-grab active:cursor-grabbing flex items-end justify-center transition-all duration-200 select-none ${
                                 slot.kind === 'bookend'
                                   ? 'w-[54px] sm:w-[70px] h-[92px] sm:h-[120px]'
                                   : 'w-[54px] sm:w-[68px] h-[86px] sm:h-[108px]'
@@ -3448,7 +3616,7 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                               zIndex: isTouchingCurrent ? 60 : isDecorSelected ? 35 : undefined,
                               pointerEvents: isTouchingCurrent ? 'none' : 'auto',
                             }}
-                            className={`group relative self-end mb-[-3px] shrink-0 cursor-grab active:cursor-grabbing flex items-end justify-center transition-all duration-200 select-none ${
+                            className={`group relative self-end mb-0 shrink-0 cursor-grab active:cursor-grabbing flex items-end justify-center transition-all duration-200 select-none ${
                               slot.kind === 'bookend'
                                 ? 'w-[34px] min-[400px]:w-[40px] sm:w-[54px] md:w-[62px] h-[86px] min-[400px]:h-[98px] sm:h-[126px] md:h-[138px]'
                                 : 'w-[60px] min-[400px]:w-[68px] sm:w-[88px] md:w-[96px] lg:w-[104px] aspect-[2/3]'
@@ -3573,8 +3741,8 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                             </div>
                           )}
 
-                          {/* Quick Orientation Flip Button (Acostar / Lomo) */}
-                          {!isTouchingCurrent && (
+                          {/* Quick Orientation Flip Button (Acostar / Lomo) - hidden in Kids Mode so covers stay visible */}
+                          {!isTouchingCurrent && !kidsMode?.enabled && (
                             <button
                               type="button"
                               onMouseDown={(e) => e.stopPropagation()}
@@ -3618,12 +3786,70 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                                 <span className="hidden sm:inline">Opciones</span>
                               </div>
                             )}
-                            {/* Background collector hardcover finish following displayed shelf order */}
-                            <div
-                              className="absolute inset-0 opacity-95 group-hover:scale-105 transition-transform duration-300"
-                              style={{ background: coverVisual.coverBackground }}
-                            />
-                            {coverVisual.renderCoverOverlay()}
+                            {/* Background: Real illustrative coverImage or themed SVG storybook art in Kids Mode, otherwise collector finish */}
+                            {(() => {
+                              const isKidsBookCover = Boolean(kidsMode?.enabled && isKidsShelfStyle(shelfStyle));
+                              const safeRealCover =
+                                isKidsBookCover
+                                  ? sanitizeImageUrl(book.coverImage)
+                                  : null;
+                              const showRealCover = Boolean(safeRealCover && failedCoverUrls[book.id] !== safeRealCover);
+                              const bookOrderIdx = bookOrderIndexMap.get(book.id) ?? 0;
+
+                              if (isKidsBookCover) {
+                                return (
+                                  <>
+                                    {showRealCover && safeRealCover ? (
+                                      <img
+                                        src={safeRealCover}
+                                        alt={`Portada de ${book.title}`}
+                                        draggable={false}
+                                        loading="lazy"
+                                        decoding="async"
+                                        onError={() =>
+                                          setFailedCoverUrls((prev) =>
+                                            prev[book.id] === safeRealCover
+                                              ? prev
+                                              : { ...prev, [book.id]: safeRealCover }
+                                          )
+                                        }
+                                        className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                                      />
+                                    ) : (
+                                      <KidsBookCoverArt
+                                        style={shelfStyle}
+                                        bookId={book.id}
+                                        orderIndex={bookOrderIdx}
+                                        className="absolute inset-0 w-full h-full group-hover:scale-105 transition-transform duration-300"
+                                      />
+                                    )}
+                                    {/* Realistic hardcover left spine crease & soft glossy sheen */}
+                                    <div
+                                      aria-hidden="true"
+                                      className="absolute inset-y-0 left-0 w-2.5 bg-gradient-to-r from-black/35 via-white/18 to-transparent pointer-events-none z-[2]"
+                                    />
+                                    <div
+                                      aria-hidden="true"
+                                      className="absolute inset-x-0 bottom-0 h-[44%] bg-gradient-to-t from-black/78 via-black/42 to-transparent pointer-events-none z-[2]"
+                                    />
+                                    <div
+                                      className="absolute inset-[2px] rounded-[4px] border border-white/35 pointer-events-none z-[3]"
+                                      aria-hidden="true"
+                                    />
+                                  </>
+                                );
+                              }
+
+                              return (
+                                <>
+                                  <div
+                                    className="absolute inset-0 opacity-95 group-hover:scale-105 transition-transform duration-300"
+                                    style={{ background: coverVisual.coverBackground }}
+                                  />
+                                  {coverVisual.renderCoverOverlay()}
+                                </>
+                              );
+                            })()}
 
                             {/* Bookmark Ribbon on top */}
                             <div
@@ -3636,16 +3862,22 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                               <button
                                 onClick={(e) => onToggleFavorite(book.id, e)}
                                 className={`p-0.5 sm:p-1 rounded-full border transition ${
-                                  coverVisual.isLightSurface
+                                  kidsMode?.enabled
+                                    ? 'bg-white/85 border-white hover:bg-white text-rose-500 shadow-sm'
+                                    : coverVisual.isLightSurface
                                     ? 'bg-white/65 border-white/80 hover:bg-white/90'
                                     : 'bg-black/45 hover:bg-black/65'
                                 }`}
-                                style={{
-                                  color: coverVisual.chipIconColor,
-                                  ...(!coverVisual.isLightSurface
-                                    ? { borderColor: coverVisual.spineEdgeBorder }
-                                    : {}),
-                                }}
+                                style={
+                                  kidsMode?.enabled
+                                    ? undefined
+                                    : {
+                                        color: coverVisual.chipIconColor,
+                                        ...(!coverVisual.isLightSurface
+                                          ? { borderColor: coverVisual.spineEdgeBorder }
+                                          : {}),
+                                      }
+                                }
                                 title={book.favorite ? 'Quitar de favoritos' : 'Añadir a favoritos'}
                               >
                                 <Heart
@@ -3657,16 +3889,22 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
 
                               <span
                                 className={`text-[6px] sm:text-[8px] font-mono font-bold uppercase px-1 sm:px-1.5 py-0.2 rounded-full border leading-tight ${
-                                  coverVisual.isLightSurface
+                                  kidsMode?.enabled
+                                    ? 'bg-black/65 border-white/40 text-white'
+                                    : coverVisual.isLightSurface
                                     ? 'bg-white/65 border-white/80'
                                     : 'bg-black/45'
                                 }`}
-                                style={{
-                                  color: coverVisual.titleColor,
-                                  ...(!coverVisual.isLightSurface
-                                    ? { borderColor: coverVisual.spineEdgeBorder }
-                                    : {}),
-                                }}
+                                style={
+                                  kidsMode?.enabled
+                                    ? undefined
+                                    : {
+                                        color: coverVisual.titleColor,
+                                        ...(!coverVisual.isLightSurface
+                                          ? { borderColor: coverVisual.spineEdgeBorder }
+                                          : {}),
+                                      }
+                                }
                               >
                                 {book.type === 'epub'
                                   ? 'EPUB'
@@ -3676,63 +3914,98 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                               </span>
                             </div>
 
-                            {/* Center Cover Graphic */}
-                            <div className="relative z-10 flex flex-col items-center text-center my-auto py-0.5">
-                              <span
-                                className={`w-6 h-6 sm:w-8 sm:h-8 rounded-full border flex items-center justify-center shadow-inner mb-1 group-hover:scale-105 transition-transform ${
-                                  coverVisual.isLightSurface
-                                    ? 'bg-white/55 border-white/75'
-                                    : 'bg-black/30'
-                                }`}
-                                style={
-                                  !coverVisual.isLightSurface
-                                    ? { borderColor: coverVisual.spineEdgeBorder }
-                                    : undefined
-                                }
-                              >
-                                {coverVisual.renderOrnament('w-3.5 h-3.5 sm:w-4 sm:h-4')}
-                              </span>
-                              <h4
-                                className={`${
-                                  coverVisual.isCuteFont
-                                    ? 'font-cute font-bold'
-                                    : 'font-serif font-semibold tracking-wide'
-                                } text-[8px] sm:text-[10px] md:text-[11px] line-clamp-2 px-0.5 leading-tight`}
-                                style={{
-                                  color: coverVisual.titleColor,
-                                  textShadow: coverVisual.titleShadow,
-                                }}
-                              >
-                                {book.title}
-                              </h4>
-                              {book.author && (
-                                <p
-                                  className="hidden sm:block text-[8px] md:text-[9px] font-medium line-clamp-1 mt-0.5 px-0.5"
+                            {/* Center Cover Graphic (hidden in Kids Mode when real cover art already occupies the face) */}
+                            {kidsMode?.enabled && isKidsShelfStyle(shelfStyle) ? (
+                              (() => {
+                                const safeCheckCover = sanitizeImageUrl(book.coverImage);
+                                const hasRealCover = Boolean(
+                                  safeCheckCover && failedCoverUrls[book.id] !== safeCheckCover
+                                );
+                                return (
+                                  <div className="relative z-10 flex flex-col justify-end text-center mt-auto pt-1 pb-0.5">
+                                    {!hasRealCover && (
+                                      <>
+                                        <h4
+                                          className="font-cute font-extrabold text-[8px] sm:text-[9.5px] md:text-[10.5px] line-clamp-2 px-0.5 leading-tight text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]"
+                                        >
+                                          {book.title}
+                                        </h4>
+                                        {book.author && (
+                                          <p className="hidden sm:block text-[7.5px] md:text-[8.5px] font-medium line-clamp-1 mt-0.5 px-0.5 text-white/90 drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">
+                                            {book.author}
+                                          </p>
+                                        )}
+                                      </>
+                                    )}
+                                  </div>
+                                );
+                              })()
+                            ) : (
+                              <div className="relative z-10 flex flex-col items-center text-center my-auto py-0.5">
+                                <span
+                                  className={`w-6 h-6 sm:w-8 sm:h-8 rounded-full border flex items-center justify-center shadow-inner mb-1 group-hover:scale-105 transition-transform ${
+                                    coverVisual.isLightSurface
+                                      ? 'bg-white/55 border-white/75'
+                                      : 'bg-black/30'
+                                  }`}
+                                  style={
+                                    !coverVisual.isLightSurface
+                                      ? { borderColor: coverVisual.spineEdgeBorder }
+                                      : undefined
+                                  }
+                                >
+                                  {coverVisual.renderOrnament('w-3.5 h-3.5 sm:w-4 sm:h-4')}
+                                </span>
+                                <h4
+                                  className={`${
+                                    coverVisual.isCuteFont
+                                      ? 'font-cute font-bold'
+                                      : 'font-serif font-semibold tracking-wide'
+                                  } text-[8px] sm:text-[10px] md:text-[11px] line-clamp-2 px-0.5 leading-tight`}
                                   style={{
-                                    color: coverVisual.percentColor,
+                                    color: coverVisual.titleColor,
                                     textShadow: coverVisual.titleShadow,
                                   }}
                                 >
-                                  {book.author}
-                                </p>
-                              )}
-                            </div>
+                                  {book.title}
+                                </h4>
+                                {book.author && (
+                                  <p
+                                    className="hidden sm:block text-[8px] md:text-[9px] font-medium line-clamp-1 mt-0.5 px-0.5"
+                                    style={{
+                                      color: coverVisual.percentColor,
+                                      textShadow: coverVisual.titleShadow,
+                                    }}
+                                  >
+                                    {book.author}
+                                  </p>
+                                )}
+                              </div>
+                            )}
 
                             {/* Bottom: Reading Progress Indicator */}
                             <div className="relative z-10">
                               <div
-                                className="flex items-center justify-between text-[7px] sm:text-[8px] font-mono font-bold mb-0.5 leading-none"
-                                style={{
-                                  color: coverVisual.percentColor,
-                                  textShadow: coverVisual.titleShadow,
-                                }}
+                                className={`flex items-center justify-between text-[7px] sm:text-[8px] font-mono font-bold mb-0.5 leading-none ${
+                                  kidsMode?.enabled ? 'text-[#fef08a] drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]' : ''
+                                }`}
+                                style={
+                                  kidsMode?.enabled
+                                    ? undefined
+                                    : {
+                                        color: coverVisual.percentColor,
+                                        textShadow: coverVisual.titleShadow,
+                                      }
+                                }
                               >
                                 <span>{percent}%</span>
                                 <span className="hidden sm:inline">Pág. {book.currentPage || 1}</span>
                               </div>
                               <div
                                 className={`w-full h-[3px] sm:h-1 rounded-full overflow-hidden border ${
-                                  coverVisual.isLightSurface
+                                  kidsMode?.enabled
+                                    ? 'bg-black/50 border-white/40'
+                                    : coverVisual.isLightSurface
                                     ? 'bg-black/20 border-white/40'
                                     : 'bg-black/45 border-white/20'
                                 }`}
@@ -3741,7 +4014,7 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                                   className="h-full rounded-full transition-all duration-300"
                                   style={{
                                     width: `${percent}%`,
-                                    backgroundColor: coverVisual.accentColor,
+                                    backgroundColor: kidsMode?.enabled ? '#fde047' : coverVisual.accentColor,
                                   }}
                                 />
                               </div>
@@ -3848,7 +4121,7 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                               zIndex: isTouchingCurrent ? 60 : isDecorSelected ? 35 : undefined,
                               pointerEvents: isTouchingCurrent ? 'none' : 'auto',
                             }}
-                            className={`group relative self-end mb-[-3px] shrink-0 cursor-grab active:cursor-grabbing flex items-end justify-center transition-all duration-200 select-none ${
+                            className={`group relative self-end mb-0 shrink-0 cursor-grab active:cursor-grabbing flex items-end justify-center transition-all duration-200 select-none ${
                               slot.kind === 'bookend'
                                 ? 'w-[54px] sm:w-[70px] h-[92px] sm:h-[120px]'
                                 : 'w-[54px] sm:w-[66px] h-[84px] sm:h-[104px]'
@@ -4107,7 +4380,7 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                                 zIndex: isTouchingCurrent ? 60 : isDecorSelected ? 35 : undefined,
                                 pointerEvents: isTouchingCurrent ? 'none' : 'auto',
                               }}
-                              className={`group relative self-end mb-[-3px] shrink-0 cursor-grab active:cursor-grabbing flex items-end justify-center transition-all duration-200 select-none ${
+                              className={`group relative self-end mb-0 shrink-0 cursor-grab active:cursor-grabbing flex items-end justify-center transition-all duration-200 select-none ${
                                 slot.kind === 'bookend'
                                   ? 'w-[54px] sm:w-[70px] h-[92px] sm:h-[120px]'
                                   : 'w-[54px] sm:w-[66px] h-[84px] sm:h-[104px]'

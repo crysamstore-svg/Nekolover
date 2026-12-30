@@ -103,7 +103,7 @@ export const ShelfDecorArt: React.FC<{ id: ShelfDecorPropId; className?: string 
     return (
       <KidsDecorSvgArt
         id={safeId}
-        className={`${className} drop-shadow-[0_4px_7px_rgba(0,0,0,0.45)] pointer-events-none select-none`}
+        className={`${className} drop-shadow-[0_2px_4px_rgba(0,0,0,0.34)] pointer-events-none select-none`}
       />
     );
   }
@@ -170,7 +170,7 @@ export const ShelfDecoration: React.FC<ShelfDecorationProps> = memo(({
       className={`relative flex flex-col items-center justify-end ${
         inSlot
           ? 'w-full h-full'
-          : `self-end mb-[-3px] ${
+          : `self-end mb-0 ${
               compact
                 ? 'w-[54px] sm:w-[66px] h-[84px] sm:h-[104px] shrink-0'
                 : position === 'inline'
@@ -324,7 +324,7 @@ export const ShelfBookend: React.FC<ShelfBookendProps> = memo(({
       className={`relative flex flex-col items-center justify-end ${
         inSlot
           ? 'w-full h-full'
-          : `self-end mb-[-3px] ${
+          : `self-end mb-0 ${
               gridSlot
                 ? 'w-full max-w-[78px] sm:max-w-[96px] md:max-w-[106px] aspect-[2/3] mx-auto'
                 : compact
