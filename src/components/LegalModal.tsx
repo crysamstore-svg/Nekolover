@@ -13,7 +13,7 @@ import {
   Lock,
   HeartHandshake
 } from 'lucide-react';
-import { vipManager, ConsentLogRecord } from '../utils/vipManager';
+import { vipManager, LEGAL_VERSION, LEGAL_UPDATED_AT } from '../utils/vipManager';
 
 export type LegalTab = 'terms' | 'privacy' | 'cookies' | 'refund' | 'audit';
 
@@ -30,7 +30,7 @@ export const LegalModal: React.FC<LegalModalProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<LegalTab>(initialTab);
   const consentLogs = vipManager.getConsentLogs();
-  const latestConsent = vipManager.getLatestConsent();
+  const cookiePreference = vipManager.getCookiePreference();
 
   React.useEffect(() => {
     if (isOpen) {
@@ -40,9 +40,15 @@ export const LegalModal: React.FC<LegalModalProps> = ({
 
   if (!isOpen) return null;
 
+  const handleResetCookies = () => {
+    vipManager.resetCookieConsent();
+    onClose();
+  };
+
   return (
     <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 select-none overflow-y-auto">
       <div 
+        data-theme-preview="true"
         className="bg-gradient-to-b from-[#181324] via-[#120f1d] to-[#0a0812] border-2 border-[var(--accent-pink)]/40 rounded-3xl max-w-2xl w-full shadow-[0_0_40px_rgba(255,121,198,0.2)] flex flex-col max-h-[92dvh] overflow-hidden modal-animate my-auto"
         onClick={(e) => e.stopPropagation()}
       >
@@ -53,14 +59,14 @@ export const LegalModal: React.FC<LegalModalProps> = ({
               ⚖️
             </div>
             <div>
-              <h3 className="dark-reborn-font font-bold text-base sm:text-lg text-[var(--accent-pink)] flex items-center gap-2">
+              <h3 className="dark-reborn-font font-bold text-base sm:text-lg text-[var(--accent-pink)] flex flex-wrap items-center gap-2">
                 <span>Centro Legal y Transparencia</span>
                 <span className="text-[10px] px-2 py-0.5 rounded-full bg-pink-500/20 text-pink-300 font-mono">
-                  v1.1.0
+                  v{LEGAL_VERSION}
                 </span>
               </h3>
               <p className="text-[11px] text-[var(--text-muted)]">
-                Términos, Privacidad, Cookies, Reembolsos, Propiedad Intelectual y Registro de Consentimiento
+                Actualizado el {LEGAL_UPDATED_AT} · Privacidad, Cookies, Modo Niños, Reembolsos y Propiedad Intelectual
               </p>
             </div>
           </div>
@@ -148,13 +154,13 @@ export const LegalModal: React.FC<LegalModalProps> = ({
             <div className="space-y-4">
               <div className="bg-black/40 border border-white/10 p-3.5 rounded-2xl">
                 <h4 className="font-bold text-sm text-[var(--accent-pink)] mb-1 flex items-center gap-1.5">
-                  <span>1.</span> Naturaleza del Servicio y Edad Mínima
+                  <span>1.</span> Naturaleza del Servicio y Modo Niños (hasta 16 años)
                 </h4>
                 <p className="text-[11px] text-white/80 mb-1.5">
-                  <strong>NekoLover Read</strong> es un proyecto independiente desarrollado a título personal como una herramienta de software (visor digital local) para que el usuario abra, lea, organice y personalice sus propios archivos (<strong>EPUB, PDF, TXT</strong>) y audios locales directamente en su dispositivo.
+                  <strong>NekoLover Read</strong> es un proyecto independiente desarrollado a título personal como un visor digital local para que el usuario abra, lea, organice y personalice sus propios archivos (<strong>EPUB, PDF, TXT</strong>) y audios locales directamente en su dispositivo.
                 </p>
                 <p className="text-[11px] text-white/75">
-                  Para contratar la suscripción VIP o realizar pagos, debes ser mayor de edad según la ley de tu país (o contar con autorización expresa de tu representante legal).
+                  La app incluye un <strong>Modo Niños y Jóvenes (hasta 16 años)</strong> con bibliotecas exclusivas infantiles/juveniles (como Jardín de Hadas, Casa del Árbol, Estudio Cómic y Estación Galaxia), stickers e insignias basadas únicamente en lectura local. Para menores de edad se recomienda el acompañamiento de su representante legal; <strong>contratar suscripciones o realizar pagos VIP está reservado exclusivamente a mayores de edad o representantes legales autorizados</strong>.
                 </p>
               </div>
 
@@ -167,7 +173,7 @@ export const LegalModal: React.FC<LegalModalProps> = ({
                 </p>
                 <div className="bg-pink-950/40 border border-pink-500/30 p-2.5 rounded-xl text-[10px] text-pink-200 space-y-1">
                   <p>
-                    <strong>🖼️ Recursos visuales y audio:</strong> Los sonidos ambientales de lluvia y ronroneo se sintetizan en el navegador; las decoraciones integradas pertenecen al proyecto o usan estándar Unicode libre, y los fondos predeterminados provienen de Unsplash.
+                    <strong>🖼️ Recursos visuales y audio:</strong> Los sonidos ambientales de lluvia y ronroneo se sintetizan en el navegador. Las estanterías, bibliotecas infantiles, adornos, fondos temáticos (incluido Hadas Kawaii) e iconos integrados son diseño propio en <strong>CSS/SVG puro</strong> o estándar Unicode libre; las imágenes de fondo personalizadas son subidas localmente por el usuario.
                   </p>
                   <p>
                     <strong>🔎 Portadas y sinopsis:</strong> Cuando solicitas buscar la ficha de un libro, la app consulta APIs públicas (Google Books, Apple Books y Open Library) enviando solo título/autor. Las portadas mostradas siguen siendo propiedad intelectual de sus respectivas editoriales o autores y se guardan solo en tu navegador.
@@ -180,16 +186,19 @@ export const LegalModal: React.FC<LegalModalProps> = ({
                   <span>3.</span> Marcas de Terceros e Independencia
                 </h4>
                 <p className="text-[11px] text-white/80">
-                  PayPal, WhatsApp, Banesco, Google Books, Apple Books, Open Library y Unsplash son marcas comerciales de sus respectivos propietarios. Se mencionan exclusivamente para describir métodos de pago, soporte o integraciones técnicas públicas, sin que exista patrocinio, asociación ni respaldo oficial hacia <strong>NekoLover Read</strong>.
+                  PayPal, WhatsApp, Banesco, Google Books, Apple Books, Open Library y Google Fonts son marcas comerciales de sus respectivos propietarios. Se mencionan exclusivamente para describir métodos de pago, soporte o integraciones técnicas públicas, sin que exista patrocinio, asociación ni respaldo oficial hacia <strong>NekoLover Read</strong>.
                 </p>
               </div>
 
               <div className="bg-black/40 border border-white/10 p-3.5 rounded-2xl">
                 <h4 className="font-bold text-sm text-[var(--accent-pink)] mb-1 flex items-center gap-1.5">
-                  <span>4.</span> Suscripción Premium ($2.00 USD/mes — PayPal o Pago Móvil)
+                  <span>4.</span> Acceso VIP y Promoción «Rumbo al 2027»
                 </h4>
                 <p className="text-[11px] text-white/80 mb-2">
-                  El acceso VIP desbloquea tipografías adicionales, colección completa de stickers, fondos e imágenes propias de estantería, decoraciones exclusivas, notas ilimitadas, todos los colores de subrayado y el reproductor de música de fondo mediante <strong>PayPal</strong> (recurrente con 3 días de prueba gratis) o <strong>Pago Móvil en Venezuela</strong> (pago único mensual en Bs. a tasa BCV).
+                  Durante el pase especial <strong>Rumbo al 2027</strong> (hasta el <strong>31 de diciembre de 2026, 23:59 VET / 2027-01-01 04:00 UTC</strong>), las funciones VIP permanecen abiertas de forma gratuita para todos los usuarios sin requerir tarjeta ni generar cargos automáticos. Al finalizar ese periodo, cada usuario regresa automáticamente a su plan anterior (Gratuito o VIP activo).
+                </p>
+                <p className="text-[11px] text-white/80 mb-2">
+                  Fuera del periodo promocional, la suscripción VIP ($2.00 USD/mes) desbloquea tipografías adicionales, colección completa de stickers, fondos propios, decoraciones exclusivas, notas ilimitadas, todos los colores de subrayado y el reproductor de música de fondo mediante <strong>PayPal</strong> (recurrente con 3 días de prueba gratis) o <strong>Pago Móvil en Venezuela</strong> (pago único mensual en Bs. a tasa BCV).
                 </p>
                 <ul className="list-disc list-inside space-y-1 text-[11px] text-white/80 pl-1">
                   <li>
@@ -238,12 +247,21 @@ export const LegalModal: React.FC<LegalModalProps> = ({
                 </div>
               </div>
 
+              <div className="bg-pink-950/35 border border-pink-400/35 p-3.5 rounded-2xl">
+                <h4 className="font-bold text-sm text-pink-200 mb-1">
+                  🧚‍♀️ Protección de Menores — Modo Niños y Jóvenes (hasta 16 años)
+                </h4>
+                <p className="text-[11px] text-white/85 leading-relaxed">
+                  El Modo Niños funciona <strong>100% en el dispositivo</strong>. El apodo opcional, el rango de edad seleccionado y las preferencias visuales/seguras se guardan únicamente en <code className="text-pink-300">localStorage</code> (<code className="text-pink-300">nl_kids_mode_v1</code>). <strong>No creamos perfiles en servidores, no mostramos anuncios, no rastreamos hábitos de lectura ni recopilamos datos personales de menores</strong> (en línea con el RGPD Art. 8, COPPA y LOPNNA). Los padres o representantes pueden desactivar el modo o borrar esos datos locales en cualquier momento.
+                </p>
+              </div>
+
               <div className="bg-black/40 border border-white/10 p-3.5 rounded-2xl">
                 <h4 className="font-bold text-sm text-[var(--accent-pink)] mb-1">
                   Almacenamiento Local y Consultas Externas
                 </h4>
                 <p className="text-[11px] text-white/80 leading-relaxed">
-                  Todos tus libros (PDF/EPUB/TXT), portadas, pistas musicales, notas, subrayados y personalización permanecen exclusivamente en el almacenamiento local (<code className="text-pink-300">IndexedDB</code> y <code className="text-pink-300">localStorage</code>) de tu dispositivo. La conexión con Supabase se utiliza únicamente para verificar códigos VIP, registrar reportes de Pago Móvil y guardar el registro de consentimiento. Para mostrar el monto referencial en bolívares, el panel de Pago Móvil consulta la tasa oficial BCV en <code className="text-pink-300">ve.dolarapi.com</code> sin enviar datos personales.
+                  Todos tus libros (PDF/EPUB/TXT), portadas, pistas musicales, notas, subrayados, estadísticas (en blanco para usuarios nuevos) y personalización permanecen exclusivamente en el almacenamiento local (<code className="text-pink-300">IndexedDB</code> y <code className="text-pink-300">localStorage</code>) de tu dispositivo. La conexión con Supabase se utiliza únicamente para verificar códigos VIP, registrar reportes de Pago Móvil y guardar el registro de consentimiento. Para mostrar el monto referencial en bolívares, el panel de Pago Móvil consulta la tasa oficial BCV en <code className="text-pink-300">ve.dolarapi.com</code> sin enviar datos personales.
                 </p>
               </div>
 
@@ -252,7 +270,7 @@ export const LegalModal: React.FC<LegalModalProps> = ({
                   Conservación, Derechos de Acceso y Supresión (ARCO / RGPD)
                 </h4>
                 <p className="text-[11px] text-white/80 leading-relaxed">
-                  Puedes eliminar todos tus datos locales de lectura en cualquier momento desde <strong>Ajustes → Reiniciar estadísticas y datos</strong> o borrando los datos del navegador. Los reportes de Pago Móvil y consentimientos se conservan únicamente durante el tiempo necesario para validar tu suscripción, brindar soporte y atender posibles auditorías o contracargos. Puedes solicitar acceso, corrección o eliminación de tus datos de contacto/reporte escribiendo a{' '}
+                  Puedes eliminar todos tus datos locales de lectura, preferencias infantiles y estadísticas en cualquier momento desde <strong>Ajustes → Reiniciar estadísticas y datos</strong> o borrando los datos del navegador. Los reportes de Pago Móvil y consentimientos se conservan únicamente durante el tiempo necesario para validar tu suscripción, brindar soporte y atender posibles auditorías o contracargos. Puedes solicitar acceso, corrección o eliminación de tus datos de contacto/reporte escribiendo a{' '}
                   <a
                     href="mailto:nekolover.online@nekolover.online"
                     className="text-amber-300 underline font-mono font-bold hover:text-white"
@@ -267,40 +285,72 @@ export const LegalModal: React.FC<LegalModalProps> = ({
           {/* 3. POLÍTICA DE COOKIES Y ALMACENAMIENTO */}
           {activeTab === 'cookies' && (
             <div className="space-y-4">
-              <div className="bg-black/40 border border-white/10 p-3.5 rounded-2xl">
-                <h4 className="font-bold text-sm text-[var(--accent-pink)] mb-1 flex items-center gap-1.5">
-                  <span>1.</span> Almacenamiento Local, IndexedDB y Caché Offline (PWA)
+              <div className="bg-black/40 border border-white/10 p-3.5 rounded-2xl space-y-2.5">
+                <h4 className="font-bold text-sm text-[var(--accent-pink)] flex items-center gap-1.5">
+                  <span>1.</span> Cookies y Almacenamiento Local Estrictamente Necesarios
                 </h4>
-                <p className="text-[11px] text-white/80 mb-2 leading-relaxed">
-                  Esta aplicación no utiliza cookies publicitarias ni rastreadores de anuncios. Utiliza almacenamiento local del navegador (<code className="text-pink-300 bg-black/60 px-1 py-0.5 rounded">localStorage</code>, <code className="text-pink-300 bg-black/60 px-1 py-0.5 rounded">IndexedDB</code> y caché PWA de Service Worker) con el único fin técnico de:
+                <p className="text-[11px] text-white/80 leading-relaxed">
+                  <strong>NekoLover Read utiliza 0 cookies publicitarias, 0 analítica de terceros y 0 rastreadores de comportamiento.</strong> Emplea únicamente almacenamiento técnico local del navegador (<code className="text-pink-300 bg-black/60 px-1 py-0.5 rounded">localStorage</code>, <code className="text-pink-300 bg-black/60 px-1 py-0.5 rounded">IndexedDB</code> y caché PWA del Service Worker):
                 </p>
-                <ul className="list-disc list-inside space-y-1 text-[11px] text-white/80 pl-1">
-                  <li>Recordar tu membresía VIP (<code className="text-amber-300">nl_vip_subscription</code>) y tu consentimiento legal (<code className="text-emerald-300">consentimiento_privacidad</code>).</li>
-                  <li>Guardar localmente tus libros, pistas de música y progreso de lectura.</li>
-                  <li>Conservar las preferencias de diseño de estanterías (temas, decoraciones, fondos y tipografías).</li>
-                  <li>Mantener la app operativa sin conexión.</li>
-                </ul>
-                <p className="text-[10px] text-[var(--text-muted)] mt-2">
-                  Estos datos permanecen exclusivamente en tu dispositivo y el desarrollador no tiene acceso remoto a tus archivos locales.
-                </p>
+
+                <div className="space-y-1.5 text-[10.5px]">
+                  <div className="p-2.5 rounded-xl bg-black/50 border border-white/10">
+                    <strong className="text-emerald-300 block">• Biblioteca y lectura local (IndexedDB / localStorage):</strong>
+                    <span className="text-white/75">
+                      Libros importados, portadas, progreso, citas, subrayados, notas, marcadores, diario y lista de deseos (<code className="text-pink-300">nl_books</code>, <code className="text-pink-300">nl_quotes</code>, <code className="text-pink-300">nl_highlights</code>, <code className="text-pink-300">nl_bookmarks</code>, <code className="text-pink-300">nl_page_notes</code>, <code className="text-pink-300">nl_journal_entries</code>, <code className="text-pink-300">nl_wishlist_books</code>, <code className="text-pink-300">nl_collections</code>).
+                    </span>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-black/50 border border-white/10">
+                    <strong className="text-pink-300 block">• Personalización y Modo Niños:</strong>
+                    <span className="text-white/75">
+                      Tema visual, tipografía, modo noche, estilo/decoración/fondo de estantería (<code className="text-pink-300">nl_theme</code>, <code className="text-pink-300">nl_font</code>, <code className="text-pink-300">nl_night_mode</code>, <code className="text-pink-300">nl_shelf_style</code>, <code className="text-pink-300">nl_shelf_decor_v1</code>, <code className="text-pink-300">nl_shelf_bg_config</code>) y ajustes del Modo Niños (<code className="text-pink-300">nl_kids_mode_v1</code>: activado, rango de edad, apodo opcional y filtro seguro).
+                    </span>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-black/50 border border-white/10">
+                    <strong className="text-amber-300 block">• Membresía y consentimiento legal:</strong>
+                    <span className="text-white/75">
+                      Estado VIP local (<code className="text-amber-300">nl_vip_subscription</code>), preferencia de cookies (<code className="text-emerald-300">consentimiento_privacidad</code>, <code className="text-emerald-300">consentimiento_privacidad_modo</code>) y registro técnico de aceptación (<code className="text-amber-300">nl_legal_consent_logs</code>).
+                    </span>
+                  </div>
+                </div>
+
+                <div className="pt-1 flex flex-wrap items-center justify-between gap-2 border-t border-white/10">
+                  <span className="text-[10.5px] text-white/75">
+                    Preferencia actual:{' '}
+                    <strong className="text-emerald-300">
+                      {cookiePreference === 'essential'
+                        ? 'Solo esenciales'
+                        : cookiePreference === 'all'
+                        ? 'Aceptación completa'
+                        : 'Pendiente de elección'}
+                    </strong>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleResetCookies}
+                    className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/20 text-[11px] font-semibold text-white transition cursor-pointer"
+                  >
+                    Cambiar preferencia de cookies
+                  </button>
+                </div>
               </div>
 
               <div className="bg-black/40 border border-white/10 p-3.5 rounded-2xl">
                 <h4 className="font-bold text-sm text-[var(--accent-pink)] mb-1 flex items-center gap-1.5">
-                  <span>2.</span> Servicios y APIs de Terceros Utilizados
+                  <span>2.</span> Servicios Externos Opcionales (Solo Bajo tu Acción)
                 </h4>
                 <p className="text-[11px] text-white/80 mb-2">
-                  Solo cuando usas pagos, búsqueda de portadas o tasa BCV, tu navegador realiza solicitudes directas a estos servicios bajo sus propias políticas:
+                  Solo cuando usas pagos, búsqueda de portadas o tasa BCV, tu navegador se conecta directamente a estos servicios bajo sus propias políticas:
                 </p>
                 <div className="space-y-2 text-[11px] text-white/80">
                   <div className="p-2.5 rounded-xl bg-black/50 border border-white/5">
                     <strong className="text-amber-300">🅿️ PayPal:</strong> Al abrir el checkout oficial de PayPal, esta plataforma emplea sus propias cookies estrictamente necesarias para procesar tu suscripción, prevenir fraudes y autenticar tu cuenta.
                   </div>
                   <div className="p-2.5 rounded-xl bg-black/50 border border-white/5">
-                    <strong className="text-emerald-300">⚡ Supabase, Zoho Mail y WhatsApp:</strong> Supabase almacena de forma privada la verificación de códigos VIP, reportes de Pago Móvil y registro de consentimiento; Zoho Mail se usa únicamente para enviarte tu código VIP por correo; y el botón de WhatsApp abre un chat directo opcional con soporte si decides enviar tu comprobante por esa vía.
+                    <strong className="text-emerald-300">⚡ Supabase, Zoho Mail y WhatsApp:</strong> Supabase almacena de forma privada la verificación de códigos VIP, reportes de Pago Móvil y registro de consentimiento; Zoho Mail se usa únicamente para enviarte tu código VIP por correo; y el botón de WhatsApp abre un chat directo opcional con soporte.
                   </div>
                   <div className="p-2.5 rounded-xl bg-black/50 border border-white/5">
-                    <strong className="text-pink-300">📚 Google Books / Apple Books / Open Library / Unsplash / DolarAPI / Google Fonts:</strong> Se consultan únicamente para obtener portadas/sinopsis solicitadas por ti, fondos predeterminados, fuentes tipográficas y tasa BCV referencial.
+                    <strong className="text-pink-300">📚 Google Books / Apple Books / Open Library / DolarAPI / Google Fonts:</strong> Se consultan únicamente para obtener portadas/sinopsis solicitadas por ti, tipografías y tasa BCV referencial.
                   </div>
                 </div>
               </div>
@@ -324,7 +374,7 @@ export const LegalModal: React.FC<LegalModalProps> = ({
                     <span>1.</span> Naturaleza Digital y Regla General de Reembolsos
                   </h5>
                   <p className="text-[11px] text-white/90 leading-relaxed">
-                    Al tratarse de contenido y acceso digital con desbloqueo inmediato tras la activación, por regla general <strong>no se realizan reembolsos por cambio de opinión ni prorrateos</strong> por días no utilizados de un ciclo mensual ya iniciado, sin perjuicio de los derechos irrenunciables que reconozca la normativa de protección al consumidor aplicable en tu jurisdicción.
+                    El acceso promocional <strong>«Rumbo al 2027»</strong> (vigente hasta el 31 de diciembre de 2026) es completamente gratuito y <strong>no genera ningún cobro ni renovación</strong>. En planes de pago, al tratarse de acceso digital con desbloqueo inmediato, por regla general <strong>no se realizan reembolsos por cambio de opinión ni prorrateos</strong> por días no utilizados de un ciclo mensual ya iniciado, sin perjuicio de los derechos irrenunciables que reconozca la normativa de protección al consumidor aplicable en tu jurisdicción.
                   </p>
                 </div>
 
@@ -423,6 +473,12 @@ export const LegalModal: React.FC<LegalModalProps> = ({
                         <span>• Privacidad Aceptada: <strong>{log.privacyAccepted ? 'Sí' : 'No'}</strong></span>
                         <span>• Política Reembolso: <strong>{log.refundPolicyAccepted ? 'Sí' : 'No'}</strong></span>
                         <span>• Versión Legal: <strong>{log.legalVersion}</strong></span>
+                        {log.cookiePreference && (
+                          <span className="col-span-2">
+                            • Preferencia de Cookies:{' '}
+                            <strong>{log.cookiePreference === 'essential' ? 'Solo esenciales' : 'Aceptación completa'}</strong>
+                          </span>
+                        )}
                       </div>
 
                       {log.email && (
@@ -445,7 +501,7 @@ export const LegalModal: React.FC<LegalModalProps> = ({
         {/* Footer */}
         <div className="p-3 sm:p-4 bg-black/60 border-t border-white/10 flex items-center justify-between gap-2 text-xs">
           <span className="text-[10px] text-[var(--text-muted)]">
-            🔒 Transparencia RGPD, ePrivacy, derechos de autor y consumo digital.
+            🔒 Transparencia RGPD, ePrivacy, protección de menores (Modo Niños) y consumo digital.
           </span>
           <button
             onClick={onClose}

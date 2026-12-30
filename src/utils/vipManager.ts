@@ -24,15 +24,20 @@ export interface ConsentLogRecord {
   termsAccepted: boolean;
   privacyAccepted: boolean;
   refundPolicyAccepted: boolean;
+  cookiePreference?: 'all' | 'essential';
   codigo?: string;
   email?: string;
   userAgent?: string;
 }
 
+export const LEGAL_VERSION = '1.2.0';
+export const LEGAL_UPDATED_AT = '29 de diciembre de 2026';
+
 const STORAGE_KEY = 'nl_vip_subscription';
 const LEGACY_PREMIUM_KEY = 'usuario_premium';
 const CONSENT_LOGS_KEY = 'nl_legal_consent_logs';
 const COOKIE_CONSENT_KEY = 'consentimiento_privacidad';
+const COOKIE_PREFERENCE_KEY = 'consentimiento_privacidad_modo';
 const RATE_LIMIT_KEY = 'nl_vip_rl';
 const INTEGRITY_SALT = 'NL-VIP-CORE-2026-DARK-REBORN';
 const MAX_CODE_ATTEMPTS = 5;
@@ -570,7 +575,7 @@ class VipManager {
       timestamp: now.getTime(),
       formattedDate: now.toLocaleString(),
       isoDate: now.toISOString(),
-      legalVersion: '1.1.0',
+      legalVersion: LEGAL_VERSION,
       userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : 'Unknown',
       ...record
     };
@@ -604,14 +609,34 @@ class VipManager {
     return localStorage.getItem(COOKIE_CONSENT_KEY) === 'true';
   }
 
-  public acceptCookieConsent(): void {
+  public getCookiePreference(): 'all' | 'essential' | null {
+    const val = localStorage.getItem(COOKIE_PREFERENCE_KEY);
+    if (val === 'all' || val === 'essential') return val;
+    return this.hasAcceptedCookieConsent() ? 'all' : null;
+  }
+
+  public acceptCookieConsent(mode: 'all' | 'essential' = 'all'): void {
     localStorage.setItem(COOKIE_CONSENT_KEY, 'true');
+    localStorage.setItem(COOKIE_PREFERENCE_KEY, mode);
     this.saveConsentLog({
       consentType: 'cookie_banner',
       termsAccepted: true,
       privacyAccepted: true,
-      refundPolicyAccepted: true
+      refundPolicyAccepted: true,
+      cookiePreference: mode
     });
+  }
+
+  public resetCookieConsent(): void {
+    try {
+      localStorage.removeItem(COOKIE_CONSENT_KEY);
+      localStorage.removeItem(COOKIE_PREFERENCE_KEY);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('nl:cookie-consent-reset'));
+      }
+    } catch (e) {
+      console.warn('Error resetting cookie consent:', e);
+    }
   }
 }
 
