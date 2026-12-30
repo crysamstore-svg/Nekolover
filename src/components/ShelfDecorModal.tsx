@@ -7,6 +7,7 @@ import {
   ShelfDecorTheme,
 } from '../types';
 import {
+  MATURE_DECOR_PROP_IDS,
   SHELF_BOOKEND_CATALOG,
   SHELF_DECOR_CATALOG,
   SHELF_DECOR_PRESETS,
@@ -24,6 +25,7 @@ interface ShelfDecorModalProps {
   onSaveConfig: (nextConfig: ShelfDecorConfig) => void;
   isVip?: boolean;
   onOpenVipModal?: () => void;
+  kidsSafeOnly?: boolean;
 }
 
 export const ShelfDecorModal: React.FC<ShelfDecorModalProps> = ({
@@ -33,6 +35,7 @@ export const ShelfDecorModal: React.FC<ShelfDecorModalProps> = ({
   onSaveConfig,
   isVip = false,
   onOpenVipModal,
+  kidsSafeOnly = false,
 }) => {
   const [draft, setDraft] = useState<ShelfDecorConfig>(() => ({
     theme: config.theme,
@@ -68,7 +71,7 @@ export const ShelfDecorModal: React.FC<ShelfDecorModalProps> = ({
   };
 
   const handleRandomize = () => {
-    const randomCfg = randomizeShelfDecorConfig(Boolean(isVip));
+    const randomCfg = randomizeShelfDecorConfig(Boolean(isVip), kidsSafeOnly);
     setDraft({ ...randomCfg, hiddenSlotIds: [] });
     setFilterCat(randomCfg.theme === 'none' ? 'all' : randomCfg.theme);
   };
@@ -144,10 +147,22 @@ export const ShelfDecorModal: React.FC<ShelfDecorModalProps> = ({
     onClose();
   };
 
+  const safePresets = kidsSafeOnly
+    ? SHELF_DECOR_PRESETS.filter((p) => p.id !== 'dark')
+    : SHELF_DECOR_PRESETS;
+  const safeBookends = kidsSafeOnly
+    ? SHELF_BOOKEND_CATALOG.filter((b) => b.category !== 'dark')
+    : SHELF_BOOKEND_CATALOG;
+  const safeCatalog = kidsSafeOnly
+    ? SHELF_DECOR_CATALOG.filter(
+        (item) => item.category !== 'dark' && !MATURE_DECOR_PROP_IDS.has(item.id)
+      )
+    : SHELF_DECOR_CATALOG;
+
   const filteredCatalog =
     filterCat === 'all'
-      ? SHELF_DECOR_CATALOG
-      : SHELF_DECOR_CATALOG.filter((item) => item.category === filterCat);
+      ? safeCatalog
+      : safeCatalog.filter((item) => item.category === filterCat);
 
   const previewProps = draft.enabledProps.slice(0, 3);
   const activeBookend = draft.bookend && draft.bookend !== 'none' ? draft.bookend : null;
@@ -168,7 +183,9 @@ export const ShelfDecorModal: React.FC<ShelfDecorModalProps> = ({
               Decoraciones y Sujetalibros
             </h3>
             <p className="text-[11px] sm:text-xs text-[var(--text-muted)]">
-              Combina sujetalibros laterales, book nooks y figuras Kawaii, Fantasía o Dark sobre tus repisas
+              {kidsSafeOnly
+                ? 'Modo Niños activo: figuras y sujetalibros infantiles, Kawaii y de fantasía'
+                : 'Combina sujetalibros laterales, book nooks y figuras Niños, Kawaii, Fantasía o Dark sobre tus repisas'}
             </p>
           </div>
           <button
@@ -211,7 +228,9 @@ export const ShelfDecorModal: React.FC<ShelfDecorModalProps> = ({
               className="relative h-36 sm:h-40 rounded-2xl border border-white/20 overflow-hidden flex flex-col justify-end shadow-inner"
               style={{
                 background:
-                  draft.theme === 'kawaii'
+                  draft.theme === 'kids'
+                    ? 'radial-gradient(circle at 50% 35%, rgba(254,240,138,0.28) 0%, transparent 65%), linear-gradient(180deg, #1d4ed8 0%, #1e3a5f 100%)'
+                    : draft.theme === 'kawaii'
                     ? 'radial-gradient(circle at 50% 35%, rgba(255,255,255,0.22) 0%, transparent 65%), linear-gradient(180deg, #4b3854 0%, #2f2238 100%)'
                     : draft.theme === 'fantasy'
                     ? 'radial-gradient(circle at 50% 35%, rgba(255,252,240,0.22) 0%, transparent 65%), linear-gradient(180deg, #2b2654 0%, #171333 100%)'
@@ -220,8 +239,8 @@ export const ShelfDecorModal: React.FC<ShelfDecorModalProps> = ({
                     : 'radial-gradient(circle at 50% 35%, rgba(255,255,255,0.14) 0%, transparent 65%), #1a1624',
               }}
             >
-              {/* Fantasy starry overlay inside preview */}
-              {draft.theme === 'fantasy' && draft.hangingVines && (
+              {/* Fantasy / Kids starry overlay inside preview */}
+              {(draft.theme === 'fantasy' || draft.theme === 'kids') && draft.hangingVines && (
                 <div
                   className="absolute inset-0 opacity-40 pointer-events-none"
                   style={{
@@ -239,6 +258,8 @@ export const ShelfDecorModal: React.FC<ShelfDecorModalProps> = ({
                     background:
                       draft.theme === 'dark'
                         ? 'linear-gradient(180deg, rgba(255,241,242,0.42) 0%, rgba(244,63,94,0.22) 45%, transparent 100%)'
+                        : draft.theme === 'kids'
+                        ? 'linear-gradient(180deg, rgba(255,255,255,0.5) 0%, rgba(56,189,248,0.28) 45%, transparent 100%)'
                         : 'linear-gradient(180deg, rgba(255,255,255,0.48) 0%, rgba(254,240,138,0.25) 45%, transparent 100%)',
                   }}
                 />
@@ -281,7 +302,9 @@ export const ShelfDecorModal: React.FC<ShelfDecorModalProps> = ({
                 className="relative z-20 h-3 w-full border-t"
                 style={{
                   background:
-                    draft.theme === 'kawaii'
+                    draft.theme === 'kids'
+                      ? 'linear-gradient(180deg, #b45309 0%, #78350f 100%)'
+                      : draft.theme === 'kawaii'
                       ? 'linear-gradient(180deg, #9a6b4c 0%, #5c3a21 100%)'
                       : draft.theme === 'dark'
                       ? 'linear-gradient(180deg, #27272a 0%, #09090b 100%)'
@@ -290,6 +313,8 @@ export const ShelfDecorModal: React.FC<ShelfDecorModalProps> = ({
                     draft.ledGlow && draft.theme !== 'none'
                       ? draft.theme === 'dark'
                         ? 'rgba(244,63,94,0.55)'
+                        : draft.theme === 'kids'
+                        ? 'rgba(125,211,252,0.75)'
                         : 'rgba(253,230,138,0.65)'
                       : 'rgba(255,255,255,0.2)',
                 }}
@@ -302,8 +327,8 @@ export const ShelfDecorModal: React.FC<ShelfDecorModalProps> = ({
             <h4 className="font-bold text-white text-xs sm:text-sm mb-2.5">
               Estilos completos (1 toque)
             </h4>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-              {SHELF_DECOR_PRESETS.map((preset) => {
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+              {safePresets.map((preset) => {
                 const isSelected = draft.theme === preset.id;
                 return (
                   <button
@@ -357,11 +382,13 @@ export const ShelfDecorModal: React.FC<ShelfDecorModalProps> = ({
             </div>
 
             <div className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-3 gap-2.5">
-              {SHELF_BOOKEND_CATALOG.map((bk) => {
+              {safeBookends.map((bk) => {
                 const isSelected = draft.bookend === bk.id;
                 const isLocked = Boolean(bk.vipOnly && !isVip);
                 const catLabel =
-                  bk.category === 'kawaii'
+                  bk.category === 'kids'
+                    ? 'Niños'
+                    : bk.category === 'kawaii'
                     ? 'Kawaii'
                     : bk.category === 'fantasy'
                     ? 'Fantasía'
@@ -507,17 +534,24 @@ export const ShelfDecorModal: React.FC<ShelfDecorModalProps> = ({
           <div>
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
               <h4 className="font-bold text-white text-xs sm:text-sm">
-                Personalizar piezas ({draft.enabledProps.length}/{SHELF_DECOR_CATALOG.length})
+                Personalizar piezas ({draft.enabledProps.length}/{safeCatalog.length})
               </h4>
 
               <div className="flex items-center gap-1 bg-black/40 border border-[var(--border-color)] rounded-xl p-1 overflow-x-auto max-w-full scrollbar-none">
-                {(
-                  [
-                    { id: 'all', label: 'Todos' },
-                    { id: 'kawaii', label: 'Kawaii' },
-                    { id: 'fantasy', label: 'Fantasía' },
-                    { id: 'dark', label: 'Dark' },
-                  ] as const
+                {(kidsSafeOnly
+                  ? ([
+                      { id: 'all', label: 'Todos' },
+                      { id: 'kids', label: 'Niños' },
+                      { id: 'kawaii', label: 'Kawaii' },
+                      { id: 'fantasy', label: 'Fantasía' },
+                    ] as const)
+                  : ([
+                      { id: 'all', label: 'Todos' },
+                      { id: 'kids', label: 'Niños' },
+                      { id: 'kawaii', label: 'Kawaii' },
+                      { id: 'fantasy', label: 'Fantasía' },
+                      { id: 'dark', label: 'Dark' },
+                    ] as const)
                 ).map((tab) => (
                   <button
                     key={tab.id}
@@ -540,7 +574,9 @@ export const ShelfDecorModal: React.FC<ShelfDecorModalProps> = ({
                 const isSelected = draft.enabledProps.includes(item.id);
                 const isLocked = Boolean(item.vipOnly && !isVip);
                 const catLabel =
-                  item.category === 'kawaii'
+                  item.category === 'kids'
+                    ? 'Niños'
+                    : item.category === 'kawaii'
                     ? 'Kawaii'
                     : item.category === 'fantasy'
                     ? 'Fantasía'

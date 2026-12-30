@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react';
 import { Trash2, FolderSync, Loader2, UploadCloud, X, Crown } from 'lucide-react';
-import { Book, Quote, PageSticker, Bookmark, BookmarkStyleId, SavedBookmarkDesign, ThemeId, ReadingStatsData, TextHighlight, ReaderModeId, ShelfStyle, ShelfViewMode, ShelfBackgroundConfig, ShelfDecorConfig, ShelfDecorTheme, BookCollection, PageNote, FolderOrganizeMode, JournalEntry, JournalMoodId, JournalCategory, JournalCategoryMotif, WishlistItem, WishlistPriority, WishlistFormat, VipFeatureReason } from './types';
+import { Book, Quote, PageSticker, Bookmark, BookmarkStyleId, SavedBookmarkDesign, ThemeId, ReadingStatsData, TextHighlight, ReaderModeId, ShelfStyle, ShelfViewMode, ShelfBackgroundConfig, ShelfDecorConfig, ShelfDecorTheme, BookCollection, PageNote, FolderOrganizeMode, JournalEntry, JournalMoodId, JournalCategory, JournalCategoryMotif, WishlistItem, WishlistPriority, WishlistFormat, VipFeatureReason, KidsModeConfig } from './types';
 import { 
   DEFAULT_BOOKS, 
   DEFAULT_QUOTES, 
@@ -10,6 +10,7 @@ import { DEFAULT_JOURNAL_CATEGORIES, mergeJournalCategories } from './data/journ
 import { Header } from './components/Header';
 import { Bookshelf } from './components/Bookshelf';
 import { NewYear2027Modal } from './components/NewYear2027Modal';
+import { KidsModeModal } from './components/KidsModeModal';
 import { ThemeModal } from './components/ThemeModal';
 import { FontModal } from './components/FontModal';
 import { AddQuoteModal } from './components/AddQuoteModal';
@@ -19,7 +20,14 @@ import { VipOpenPromoBanner } from './components/VipOpenPromoBanner';
 import { BookmarksDrawer } from './components/BookmarksDrawer';
 import type { HeaderButtonsConfig } from './components/SettingsView';
 import { DEFAULT_SHELF_BG } from './components/ShelfBackgroundModal';
-import { DEFAULT_SHELF_DECOR, isValidShelfBookend, normalizeShelfDecorPropId } from './data/shelfDecorCatalog';
+import {
+  DEFAULT_SHELF_DECOR,
+  MATURE_DECOR_PROP_IDS,
+  getPresetConfigForUser,
+  isValidShelfBookend,
+  normalizeShelfDecorPropId,
+} from './data/shelfDecorCatalog';
+import { isKidsShelfStyle, isKidsThemeId, loadKidsModeConfig, saveKidsModeConfig } from './utils/kidsMode';
 import type { LegalTab } from './components/LegalModal';
 import { CookieConsentBanner } from './components/CookieConsentBanner';
 import {
@@ -162,10 +170,15 @@ export default function App() {
       'lila-claro',
       'nocturno',
       'brujita-lavanda',
-      'carmesi-vampiro'
+      'carmesi-vampiro',
+      'aventura-bosque',
+      'galaxia-junior',
+      'comic-pop',
+      'hadas-rosa',
     ];
     const saved = localStorage.getItem('nl_theme') as ThemeId;
-    return validThemes.includes(saved) ? saved : 'kawaii-dark';
+    const candidate = validThemes.includes(saved) ? saved : 'kawaii-dark';
+    return !loadKidsModeConfig().enabled && isKidsThemeId(candidate) ? 'kawaii-dark' : candidate;
   });
 
   const [currentFont, setCurrentFont] = useState<string>(() => {
@@ -214,14 +227,25 @@ export default function App() {
   });
 
   const [shelfStyle, setShelfStyle] = useState<ShelfStyle>(() => {
-    const validStyles: ShelfStyle[] = ['kawaii-bat', 'fantasy-gold', 'dark-gothic', 'wood-oak', 'digital-neon'];
+    const validStyles: ShelfStyle[] = [
+      'kawaii-bat',
+      'fantasy-gold',
+      'dark-gothic',
+      'wood-oak',
+      'digital-neon',
+      'kids-treehouse',
+      'kids-galaxy',
+      'kids-arcade',
+      'kids-fairy',
+    ];
     if (!localStorage.getItem('nl_shelf_style_bat_v1')) {
       localStorage.setItem('nl_shelf_style_bat_v1', '1');
       localStorage.setItem('nl_shelf_style', 'kawaii-bat');
       return 'kawaii-bat';
     }
     const saved = localStorage.getItem('nl_shelf_style') as ShelfStyle;
-    return validStyles.includes(saved) ? saved : 'kawaii-bat';
+    const candidate = validStyles.includes(saved) ? saved : 'kawaii-bat';
+    return !loadKidsModeConfig().enabled && isKidsShelfStyle(candidate) ? 'kawaii-bat' : candidate;
   });
 
   const [viewMode, setViewMode] = useState<ShelfViewMode>(() => {
@@ -331,7 +355,7 @@ export default function App() {
     const saved = localStorage.getItem('nl_shelf_decor_v1');
     const parsed = safeJsonParse<Partial<ShelfDecorConfig> | null>(saved, null, isPlainRecord);
     if (!parsed) return DEFAULT_SHELF_DECOR;
-    const validThemes: ShelfDecorTheme[] = ['none', 'kawaii', 'dark', 'fantasy'];
+    const validThemes: ShelfDecorTheme[] = ['none', 'kawaii', 'dark', 'fantasy', 'kids'];
     const theme: ShelfDecorTheme = validThemes.includes(parsed.theme as ShelfDecorTheme)
       ? (parsed.theme as ShelfDecorTheme)
       : 'kawaii';
@@ -366,7 +390,7 @@ export default function App() {
   });
 
   const handleUpdateShelfDecorConfig = (cfg: ShelfDecorConfig) => {
-    const validThemes: ShelfDecorTheme[] = ['none', 'kawaii', 'dark', 'fantasy'];
+    const validThemes: ShelfDecorTheme[] = ['none', 'kawaii', 'dark', 'fantasy', 'kids'];
     const theme: ShelfDecorTheme = validThemes.includes(cfg.theme) ? cfg.theme : 'kawaii';
     const normalizedProps = Array.isArray(cfg.enabledProps)
       ? Array.from(
@@ -536,6 +560,78 @@ export default function App() {
 
   // Rumbo al 2027 Countdown & Celebration Modal
   const [isNewYearModalOpen, setIsNewYearModalOpen] = useState(false);
+
+  // Kids & Teen Mode (up to 16 years old)
+  const [kidsMode, setKidsMode] = useState<KidsModeConfig>(() => loadKidsModeConfig());
+  const [isKidsModalOpen, setIsKidsModalOpen] = useState(false);
+
+  const handleApplyKidsMode = (
+    nextConfig: KidsModeConfig,
+    options: {
+      applyPack: boolean;
+      shelfStyle: ShelfStyle;
+      themeId: ThemeId;
+      fontSize?: number;
+    }
+  ) => {
+    saveKidsModeConfig(nextConfig);
+    setKidsMode(nextConfig);
+
+    if (options.applyPack) {
+      setShelfStyle(options.shelfStyle);
+      localStorage.setItem('nl_shelf_style', options.shelfStyle);
+      setCurrentTheme(options.themeId);
+      const kidsDecor = getPresetConfigForUser('kids', true);
+      handleUpdateShelfDecorConfig({ ...kidsDecor, hiddenSlotIds: [] });
+    } else if (nextConfig.hideMatureDecor) {
+      const cleanedProps = shelfDecorConfig.enabledProps.filter(
+        (id) => !MATURE_DECOR_PROP_IDS.has(id)
+      );
+      const nextTheme: ShelfDecorTheme =
+        shelfDecorConfig.theme === 'dark' ? 'kids' : shelfDecorConfig.theme;
+      const nextBookend =
+        shelfDecorConfig.bookend && shelfDecorConfig.bookend.startsWith('dark-')
+          ? 'kids-owls'
+          : shelfDecorConfig.bookend;
+      handleUpdateShelfDecorConfig({
+        ...shelfDecorConfig,
+        theme: nextTheme,
+        enabledProps: cleanedProps,
+        bookend: nextBookend,
+      });
+    }
+
+    if (options.fontSize) {
+      setFontSize(options.fontSize);
+      localStorage.setItem('nl_font_size', String(options.fontSize));
+    }
+
+    setIsKidsModalOpen(false);
+    showToast(
+      `🧸 Modo Niños y Jóvenes activo${nextConfig.readerName ? ` para ${nextConfig.readerName}` : ''}: stickers y bibliotecas listos.`
+    );
+  };
+
+  const handleDisableKidsMode = () => {
+    const nextConfig: KidsModeConfig = { ...kidsMode, enabled: false };
+    saveKidsModeConfig(nextConfig);
+    setKidsMode(nextConfig);
+
+    if (isKidsShelfStyle(shelfStyle)) {
+      setShelfStyle('kawaii-bat');
+      localStorage.setItem('nl_shelf_style', 'kawaii-bat');
+    }
+    if (isKidsThemeId(currentTheme)) {
+      setCurrentTheme('kawaii-dark');
+    }
+    if (shelfDecorConfig.theme === 'kids') {
+      const kawaiiDecor = getPresetConfigForUser('kawaii', isVip);
+      handleUpdateShelfDecorConfig({ ...kawaiiDecor, hiddenSlotIds: [] });
+    }
+
+    setIsKidsModalOpen(false);
+    showToast('Modo Niños desactivado: volviste a tu biblioteca normal.');
+  };
 
   // Sync font preference
   useEffect(() => {
@@ -2740,7 +2836,11 @@ export default function App() {
           'lila-claro',
           'nocturno',
           'brujita-lavanda',
-          'carmesi-vampiro'
+          'carmesi-vampiro',
+          'aventura-bosque',
+          'galaxia-junior',
+          'comic-pop',
+          'hadas-rosa',
         ];
         if (typeof p.theme === 'string' && validThemes.includes(p.theme as ThemeId)) {
           setCurrentTheme(p.theme as ThemeId);
@@ -2769,10 +2869,22 @@ export default function App() {
           localStorage.setItem('nl_font_size', String(clampedFs));
         }
         if (typeof p.shelfStyle === 'string') {
-          const validStyles: ShelfStyle[] = ['kawaii-bat', 'fantasy-gold', 'dark-gothic', 'wood-oak', 'digital-neon'];
-          const nextStyle: ShelfStyle = validStyles.includes(p.shelfStyle as ShelfStyle)
+          const validStyles: ShelfStyle[] = [
+            'kawaii-bat',
+            'fantasy-gold',
+            'dark-gothic',
+            'wood-oak',
+            'digital-neon',
+            'kids-treehouse',
+            'kids-galaxy',
+            'kids-arcade',
+            'kids-fairy',
+          ];
+          const rawImported: ShelfStyle = validStyles.includes(p.shelfStyle as ShelfStyle)
             ? (p.shelfStyle as ShelfStyle)
             : 'kawaii-bat';
+          const nextStyle: ShelfStyle =
+            !kidsMode.enabled && isKidsShelfStyle(rawImported) ? 'kawaii-bat' : rawImported;
           setShelfStyle(nextStyle);
           localStorage.setItem('nl_shelf_style', nextStyle);
         }
@@ -3599,6 +3711,8 @@ export default function App() {
         }}
         isAudioPlaying={isAudioPlaying}
         onOpenThemeModal={() => setIsThemeModalOpen(true)}
+        kidsModeEnabled={kidsMode.enabled}
+        onOpenKidsModal={() => setIsKidsModalOpen(true)}
       />
 
       {/* 24-hour Christmas Open VIP Banner (automatically hides when window expires) */}
@@ -3680,6 +3794,9 @@ export default function App() {
             onCloseFilters={() => setIsLibraryFiltersOpen(false)}
             onActiveFiltersChange={setHasActiveLibraryFilters}
             openAutoOrganizeTick={openAutoOrganizeTick}
+            kidsMode={kidsMode}
+            readingStats={readingStats}
+            onOpenKidsModal={() => setIsKidsModalOpen(true)}
           />
         )}
 
@@ -3747,6 +3864,7 @@ export default function App() {
               onPlaceBookmark={handlePlaceBookmark}
               onRemoveBookmark={handleRemoveBookmark}
               onSaveBookmarkDesign={handleSaveBookmarkDesign}
+              kidsModeEnabled={kidsMode.enabled}
             />
           </Suspense>
         )}
@@ -3856,6 +3974,7 @@ export default function App() {
               onToggleWishlistAcquired={handleToggleWishlistAcquired}
               isVip={isVip}
               onOpenVipModal={openVipModal}
+              kidsMode={kidsMode}
             />
           </Suspense>
         )}
@@ -3936,6 +4055,8 @@ export default function App() {
               onImportBackup={handleImportBackup}
               isVip={isVip}
               onOpenVipModal={openVipModal}
+              kidsMode={kidsMode}
+              onOpenKidsModal={() => setIsKidsModalOpen(true)}
             />
           </Suspense>
         )}
@@ -4112,6 +4233,15 @@ export default function App() {
         isOpen={isNewYearModalOpen}
         onClose={() => setIsNewYearModalOpen(false)}
         onOpenStats={() => setCurrentView('stats')}
+      />
+
+      <KidsModeModal
+        isOpen={isKidsModalOpen}
+        onClose={() => setIsKidsModalOpen(false)}
+        config={kidsMode}
+        currentShelfStyle={shelfStyle}
+        onApply={handleApplyKidsMode}
+        onDisable={handleDisableKidsMode}
       />
 
       <OfflineIndicator />

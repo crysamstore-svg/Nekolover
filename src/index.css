@@ -177,6 +177,111 @@
   --reader-text: #ffffff;
 }
 
+[data-theme="aventura-bosque"] {
+  --bg-color: #f1f8ef;
+  --card-bg: #e5f3e2;
+  --card-hover: #d7ecd3;
+  --border-color: #9ec999;
+  --accent-pink: #15803d;
+  --accent-purple: #d97706;
+  --accent-secondary: #22c55e;
+  --text-main: #14361d;
+  --text-muted: #2f5e39;
+  --shelf-color: #dff0dc;
+  --shelf-border: #16a34a;
+  --reader-bg: #f6fbf4;
+  --reader-text: #14361d;
+  --light-body-bg:
+    radial-gradient(circle at top right, rgba(253, 224, 71, 0.25), transparent 52%),
+    radial-gradient(circle at bottom left, rgba(134, 239, 172, 0.34), transparent 55%),
+    #f1f8ef;
+  --light-title-glow: 0 1px 10px rgba(21, 128, 61, 0.22);
+  --light-tint: rgba(21, 128, 61, 0.1);
+  --light-tint-hover: rgba(21, 128, 61, 0.16);
+  --light-border-tint: rgba(21, 128, 61, 0.26);
+  --light-soft-badge: rgba(220, 252, 231, 0.94);
+  --light-soft-danger: rgba(254, 226, 226, 0.88);
+  --light-modal-backdrop: rgba(20, 54, 29, 0.42);
+  --light-option-bg: #f2fbf1;
+  color-scheme: light;
+}
+
+[data-theme="galaxia-junior"] {
+  --bg-color: #091026;
+  --card-bg: #111c3a;
+  --card-hover: #192952;
+  --border-color: #29417a;
+  --accent-pink: #38bdf8;
+  --accent-purple: #fde047;
+  --accent-secondary: #60a5fa;
+  --text-main: #f0f9ff;
+  --text-muted: rgba(224, 242, 254, 0.88);
+  --shelf-color: #162348;
+  --shelf-border: #38bdf8;
+  --reader-bg: #0b132b;
+  --reader-text: #f0f9ff;
+}
+
+[data-theme="comic-pop"] {
+  --bg-color: #fffaf0;
+  --card-bg: #fff3df;
+  --card-hover: #ffe6c2;
+  --border-color: #f4be7d;
+  --accent-pink: #2563eb;
+  --accent-purple: #ea580c;
+  --accent-secondary: #38bdf8;
+  --text-main: #172554;
+  --text-muted: #475569;
+  --shelf-color: #ffefd6;
+  --shelf-border: #f97316;
+  --reader-bg: #fffdf7;
+  --reader-text: #172554;
+  --light-body-bg:
+    radial-gradient(circle at top right, rgba(125, 211, 252, 0.3), transparent 50%),
+    radial-gradient(circle at bottom left, rgba(253, 186, 116, 0.3), transparent 52%),
+    #fffaf0;
+  --light-title-glow: 0 1px 10px rgba(37, 99, 235, 0.2);
+  --light-tint: rgba(37, 99, 235, 0.1);
+  --light-tint-hover: rgba(37, 99, 235, 0.16);
+  --light-border-tint: rgba(37, 99, 235, 0.24);
+  --light-soft-badge: rgba(219, 234, 254, 0.94);
+  --light-soft-danger: rgba(254, 226, 226, 0.88);
+  --light-modal-backdrop: rgba(23, 37, 84, 0.42);
+  --light-option-bg: #fff9ef;
+  color-scheme: light;
+}
+
+[data-theme="hadas-rosa"] {
+  --bg-color: #fffafd;
+  --card-bg: #fff0f6;
+  --card-hover: #ffe0ee;
+  --border-color: #e9c46a;
+  --accent-pink: #ec4899;
+  --accent-purple: #d4a017;
+  --accent-secondary: #f9a8d4;
+  --text-main: #5c1937;
+  --text-muted: #8c3f5e;
+  --shelf-color: #fff5f9;
+  --shelf-border: #e9c46a;
+  --reader-bg: #fffdfe;
+  --reader-text: #4a1530;
+  --light-body-bg:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cg fill='none' opacity='0.52'%3E%3Cpath d='M32 34 L34.6 40.4 L41 43 L34.6 45.6 L32 52 L29.4 45.6 L23 43 L29.4 40.4 Z' fill='%23eab308' fill-opacity='0.55'/%3E%3Cpath d='M138 118 L140 123 L145 125 L140 127 L138 132 L136 127 L131 125 L136 123 Z' fill='%23f59e0b' fill-opacity='0.45'/%3E%3Cpath d='M118 36 C118 29 127 26 132 31 C137 25 147 28 148 35 C153 36 156 42 151 45 H119 C114 45 113 39 118 36 Z' fill='%23ffffff' fill-opacity='0.9'/%3E%3Cpath d='M28 132 C28 126 36 124 40 128 C44 123 53 125 54 131 C58 132 60 137 56 140 H29 C25 140 24 135 28 132 Z' fill='%23ffffff' fill-opacity='0.82'/%3E%3Cpath d='M88 86 C88 81 95 80 97 85 C99 80 106 81 106 86 C106 92 97 97 97 97 C97 97 88 92 88 86 Z' fill='%23f9a8d4' fill-opacity='0.55'/%3E%3Ccircle cx='78' cy='28' r='2.4' fill='%23f472b6' fill-opacity='0.38'/%3E%3Ccircle cx='160' cy='78' r='2.2' fill='%23eab308' fill-opacity='0.45'/%3E%3Ccircle cx='18' cy='86' r='2' fill='%23f9a8d4' fill-opacity='0.5'/%3E%3Ccircle cx='96' cy='154' r='2.5' fill='%23f472b6' fill-opacity='0.35'/%3E%3C/g%3E%3C/svg%3E"),
+    radial-gradient(circle at top right, rgba(254, 240, 138, 0.36), transparent 48%),
+    radial-gradient(circle at bottom left, rgba(249, 168, 212, 0.38), transparent 54%),
+    radial-gradient(circle at 50% 35%, rgba(255, 255, 255, 0.85), transparent 62%),
+    #fff7fb;
+  --light-title-glow: 0 1px 10px rgba(212, 160, 23, 0.25);
+  --light-tint: rgba(244, 114, 182, 0.12);
+  --light-tint-hover: rgba(244, 114, 182, 0.2);
+  --light-border-tint: rgba(217, 167, 74, 0.36);
+  --light-soft-badge: rgba(255, 245, 214, 0.94);
+  --light-soft-danger: rgba(254, 226, 226, 0.88);
+  --light-modal-backdrop: rgba(92, 25, 55, 0.32);
+  --light-option-bg: #fffafd;
+  color-scheme: light;
+}
+
 html, body {
   overscroll-behavior-y: contain;
   touch-action: manipulation;
@@ -1657,6 +1762,403 @@ body {
   );
 }
 
+/* Kids & Teen Under-Shelf Warm Cheerful LED */
+.shelf-led-kids .bookcase-plank-front,
+.shelf-led-kids .bookcase-crown {
+  box-shadow:
+    0 2px 6px rgba(255, 255, 255, 0.52),
+    0 12px 26px -2px rgba(253, 224, 71, 0.34),
+    0 4px 12px rgba(56, 189, 248, 0.26);
+}
+.shelf-led-kids .bookcase-plank-shadow {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.48) 0%,
+    rgba(253, 224, 71, 0.24) 42%,
+    transparent 100%
+  );
+}
+
+/* ==========================================================================
+   Kids & Teen Bookcase Structures (Pure CSS/SVG, Photo-Free)
+   ========================================================================== */
+
+/* 1. Kids Treehouse — Honey Cedar & Sunlit Forest Green */
+.bookcase-pediment-treehouse {
+  width: 158px;
+  height: 22px;
+  background: linear-gradient(180deg, #b45309 0%, #78350f 100%);
+  border: 2px solid #fde68a;
+  border-bottom: none;
+  border-radius: 14px 14px 0 0;
+}
+.bookcase-foot-treehouse {
+  width: 34px;
+  height: 16px;
+  background: linear-gradient(180deg, #92400e 0%, #451a03 100%);
+  border: 1.5px solid #fcd34d;
+  border-top: none;
+  border-radius: 0 0 12px 12px;
+}
+.bookcase-apron-treehouse {
+  padding: 0 12px;
+  height: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(180deg, #166534 0%, #14532d 100%);
+  border: 1px solid #86efac;
+  border-top: none;
+  border-radius: 0 0 10px 10px;
+}
+.shelf-kids-treehouse {
+  background: linear-gradient(180deg, #9a5b25 0%, #734017 55%, #4d290c 100%);
+  border: 3px solid #d4964f;
+  border-radius: 1.4rem 1.4rem 0.55rem 0.55rem;
+  box-shadow:
+    inset 0 1px 0 rgba(254, 243, 199, 0.55),
+    0 20px 44px -10px rgba(20, 54, 29, 0.55);
+}
+.shelf-kids-treehouse .bookcase-interior {
+  border-radius: 0.9rem 0.9rem 0.35rem 0.35rem;
+  background: #2c4a32;
+}
+.shelf-kids-treehouse .bookcase-backwall-layer {
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(0, 0, 0, 0.14) 0px,
+      rgba(0, 0, 0, 0.14) 1px,
+      rgba(187, 247, 208, 0.08) 2px,
+      transparent 3px,
+      transparent 34px
+    ),
+    linear-gradient(180deg, #325e39 0%, #24472c 60%, #18321e 100%);
+}
+.shelf-kids-treehouse .bookcase-crown {
+  height: 24px;
+  background: linear-gradient(180deg, #c27834 0%, #8f4f1d 60%, #5e3210 100%);
+  border-bottom: 2px solid #3f2009;
+}
+.shelf-kids-treehouse .bookcase-pillar {
+  width: 15px;
+  background: linear-gradient(90deg, #5e3210 0%, #ba7636 48%, #7a441a 100%);
+  border-right: 1px solid rgba(254, 243, 199, 0.35);
+}
+@media (min-width: 640px) {
+  .shelf-kids-treehouse .bookcase-pillar {
+    width: 24px;
+  }
+}
+.shelf-kids-treehouse .bookcase-base {
+  height: 22px;
+  background: linear-gradient(180deg, #8f4f1d 0%, #5e3210 100%);
+  border-top: 2px solid #fcd34d;
+}
+.shelf-kids-treehouse .bookcase-plank-top {
+  background: linear-gradient(180deg, #b87333 0%, #dfa15b 100%);
+  border-top: 1px solid rgba(254, 249, 195, 0.65);
+}
+.shelf-kids-treehouse .bookcase-plank-front {
+  background: linear-gradient(180deg, #c9833f 0%, #96551e 60%, #5c310e 100%);
+  border-top: 1px solid #fde68a;
+  border-bottom: 2px solid #3b1e08;
+}
+.shelf-kids-treehouse .bookcase-plank-pin {
+  background: radial-gradient(circle at 35% 30%, #fef9c3, #f59e0b 65%, #78350f 100%);
+}
+
+/* 2. Kids Galaxy — Midnight Cobalt & Starlight Gold */
+.bookcase-pediment-galaxy {
+  width: 162px;
+  height: 22px;
+  background: linear-gradient(180deg, #1d4ed8 0%, #1e1b4b 100%);
+  border: 2px solid #38bdf8;
+  border-bottom: none;
+  border-radius: 16px 16px 0 0;
+}
+.bookcase-foot-galaxy {
+  width: 34px;
+  height: 16px;
+  background: linear-gradient(180deg, #1e3a8a 0%, #0f172a 100%);
+  border: 1.5px solid #38bdf8;
+  border-top: none;
+  border-radius: 0 0 12px 2px;
+}
+.bookcase-apron-galaxy {
+  padding: 0 12px;
+  height: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+  border: 1px solid #38bdf8;
+  border-top: none;
+  border-radius: 0 0 10px 10px;
+}
+.shelf-kids-galaxy {
+  background: linear-gradient(180deg, #1e2b58 0%, #141c3c 55%, #0c1229 100%);
+  border: 3px solid #38bdf8;
+  border-radius: 1.4rem 1.4rem 0.55rem 0.55rem;
+  box-shadow:
+    inset 0 1px 0 rgba(186, 230, 253, 0.4),
+    0 22px 48px -10px rgba(8, 47, 73, 0.7);
+}
+.shelf-kids-galaxy .bookcase-interior {
+  border-radius: 0.9rem 0.9rem 0.35rem 0.35rem;
+  background: #0d1533;
+}
+.shelf-kids-galaxy .bookcase-backwall-layer {
+  background:
+    radial-gradient(circle at 18% 22%, rgba(253, 224, 71, 0.14), transparent 36%),
+    radial-gradient(circle at 82% 68%, rgba(56, 189, 248, 0.16), transparent 42%),
+    linear-gradient(180deg, #131e45 0%, #0c132d 62%, #080d21 100%);
+}
+.shelf-kids-galaxy .bookcase-crown {
+  height: 24px;
+  background: linear-gradient(180deg, #253a7a 0%, #172554 100%);
+  border-bottom: 2px solid #0ea5e9;
+}
+.shelf-kids-galaxy .bookcase-pillar {
+  width: 15px;
+  background: linear-gradient(90deg, #0f172a 0%, #273e82 48%, #172554 100%);
+  border-right: 1px solid rgba(125, 211, 252, 0.4);
+}
+@media (min-width: 640px) {
+  .shelf-kids-galaxy .bookcase-pillar {
+    width: 24px;
+  }
+}
+.shelf-kids-galaxy .bookcase-base {
+  height: 22px;
+  background: linear-gradient(180deg, #1e3a8a 0%, #0f172a 100%);
+  border-top: 2px solid #38bdf8;
+}
+.shelf-kids-galaxy .bookcase-plank-top {
+  background: linear-gradient(180deg, #1e3a8a 0%, #3b82f6 100%);
+  border-top: 1px solid #bae6fd;
+}
+.shelf-kids-galaxy .bookcase-plank-front {
+  background: linear-gradient(180deg, #2563eb 0%, #1e3a8a 60%, #0f172a 100%);
+  border-top: 1px solid #7dd3fc;
+  border-bottom: 2px solid #020617;
+}
+.shelf-kids-galaxy .bookcase-plank-pin {
+  background: radial-gradient(circle at 35% 30%, #fef9c3, #fde047 65%, #854d0e 100%);
+}
+
+/* 3. Kids Arcade — Vivid Cobalt, Tangerine & Cream Pop */
+.bookcase-pediment-arcade {
+  width: 158px;
+  height: 22px;
+  background: linear-gradient(180deg, #2563eb 0%, #1e40af 100%);
+  border: 2px solid #fde047;
+  border-bottom: none;
+  border-radius: 10px 10px 0 0;
+}
+.bookcase-foot-arcade {
+  width: 34px;
+  height: 16px;
+  background: linear-gradient(180deg, #f97316 0%, #c2410c 100%);
+  border: 1.5px solid #fef08a;
+  border-top: none;
+  border-radius: 0 0 8px 8px;
+}
+.bookcase-apron-arcade {
+  padding: 0 12px;
+  height: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(180deg, #1e3a8a 0%, #172554 100%);
+  border: 1px solid #fde047;
+  border-top: none;
+  border-radius: 0 0 8px 8px;
+}
+.shelf-kids-arcade {
+  background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 55%, #1e3a8a 100%);
+  border: 3px solid #fb923c;
+  border-radius: 1.2rem 1.2rem 0.55rem 0.55rem;
+  box-shadow:
+    inset 0 1px 0 rgba(254, 249, 195, 0.55),
+    0 20px 44px -10px rgba(23, 37, 84, 0.58);
+}
+.shelf-kids-arcade .bookcase-interior {
+  border-radius: 0.75rem 0.75rem 0.35rem 0.35rem;
+  background: #172554;
+}
+.shelf-kids-arcade .bookcase-backwall-layer {
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.04) 0px,
+      rgba(255, 255, 255, 0.04) 2px,
+      transparent 2px,
+      transparent 30px
+    ),
+    linear-gradient(180deg, #1e3a8a 0%, #172554 62%, #0f172a 100%);
+}
+.shelf-kids-arcade .bookcase-crown {
+  height: 24px;
+  background: linear-gradient(180deg, #fb923c 0%, #ea580c 100%);
+  border-bottom: 2px solid #9a3412;
+}
+.shelf-kids-arcade .bookcase-pillar {
+  width: 15px;
+  background: linear-gradient(90deg, #1e3a8a 0%, #3b82f6 48%, #1d4ed8 100%);
+  border-right: 1px solid rgba(254, 240, 138, 0.48);
+}
+@media (min-width: 640px) {
+  .shelf-kids-arcade .bookcase-pillar {
+    width: 24px;
+  }
+}
+.shelf-kids-arcade .bookcase-base {
+  height: 22px;
+  background: linear-gradient(180deg, #ea580c 0%, #9a3412 100%);
+  border-top: 2px solid #fde047;
+}
+.shelf-kids-arcade .bookcase-plank-top {
+  background: linear-gradient(180deg, #f97316 0%, #fdba74 100%);
+  border-top: 1px solid #fef08a;
+}
+.shelf-kids-arcade .bookcase-plank-front {
+  background: linear-gradient(180deg, #fb923c 0%, #ea580c 60%, #9a3412 100%);
+  border-top: 1px solid #fef08a;
+  border-bottom: 2px solid #7c2d12;
+}
+.shelf-kids-arcade .bookcase-plank-pin {
+  background: radial-gradient(circle at 35% 30%, #fef9c3, #38bdf8 65%, #1e3a8a 100%);
+}
+
+/* Kids Fairy / Pink, Pearl White & Gold Bookcase (Pure CSS/SVG) */
+.bookcase-pediment-fairy {
+  min-width: 174px;
+  height: 28px;
+  border-radius: 18px 18px 0 0;
+  background: linear-gradient(180deg, #ffffff 0%, #fce7f3 58%, #f9a8d4 100%);
+  border: 2px solid #eab308;
+  border-bottom: none;
+  box-shadow: 0 -4px 16px rgba(234, 179, 8, 0.28);
+}
+.bookcase-foot-fairy {
+  width: 34px;
+  height: 16px;
+  border-radius: 4px 4px 12px 12px;
+  background: linear-gradient(180deg, #fffafd 0%, #f9a8d4 65%, #d4a017 100%);
+  border: 1.5px solid #eab308;
+  box-shadow: 0 4px 10px rgba(131, 24, 67, 0.2);
+}
+.bookcase-apron-fairy {
+  padding: 2px 14px;
+  border-radius: 0 0 14px 14px;
+  background: linear-gradient(180deg, #ffffff 0%, #fce7f3 100%);
+  border: 1.5px solid #eab308;
+  border-top: none;
+  box-shadow: 0 4px 10px rgba(234, 179, 8, 0.2);
+}
+.shelf-kids-fairy {
+  background: #fff9fc;
+  border: 3px solid #eab308;
+  box-shadow:
+    0 20px 44px rgba(190, 24, 93, 0.18),
+    0 0 0 2px rgba(255, 255, 255, 0.9),
+    inset 0 2px 0 #ffffff;
+}
+.shelf-kids-fairy .bookcase-interior {
+  background: #fff2f8;
+  box-shadow: inset 0 10px 24px rgba(236, 72, 153, 0.11);
+}
+.shelf-kids-fairy .bookcase-backwall-layer {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='168' height='168' viewBox='0 0 168 168'%3E%3Cg fill='none'%3E%3Cpath d='M26 28 L28.4 33.6 L34 36 L28.4 38.4 L26 44 L23.6 38.4 L18 36 L23.6 33.6 Z' fill='%23eab308' fill-opacity='0.48'/%3E%3Cpath d='M132 108 L134 112.5 L138.5 114.5 L134 116.5 L132 121 L130 116.5 L125.5 114.5 L130 112.5 Z' fill='%23eab308' fill-opacity='0.42'/%3E%3Cpath d='M98 34 C98 28 106 25 110 29 C114 24 123 27 124 33 C129 34 131 39 127 42 H99 C94 42 93 37 98 34 Z' fill='%23ffffff' fill-opacity='0.88'/%3E%3Cpath d='M20 124 C20 119 27 117 30 120 C34 116 42 118 43 123 C47 124 49 128 45 131 H21 C17 131 16 127 20 124 Z' fill='%23ffffff' fill-opacity='0.8'/%3E%3Cg transform='translate(78 88)'%3E%3Ccircle cx='0' cy='-5' r='3.6' fill='%23f9a8d4' fill-opacity='0.6'/%3E%3Ccircle cx='4.8' cy='-1.5' r='3.6' fill='%23f9a8d4' fill-opacity='0.6'/%3E%3Ccircle cx='3' cy='4' r='3.6' fill='%23f9a8d4' fill-opacity='0.6'/%3E%3Ccircle cx='-3' cy='4' r='3.6' fill='%23f9a8d4' fill-opacity='0.6'/%3E%3Ccircle cx='-4.8' cy='-1.5' r='3.6' fill='%23f9a8d4' fill-opacity='0.6'/%3E%3Ccircle cx='0' cy='0' r='2.3' fill='%23facc15' fill-opacity='0.8'/%3E%3C/g%3E%3Cpath d='M140 50 C140 46 145 45 147 48.5 C149 45 154 46 154 50 C154 54.5 147 58 147 58 C147 58 140 54.5 140 50 Z' fill='%23f472b6' fill-opacity='0.36'/%3E%3Ccircle cx='66' cy='22' r='2.2' fill='%23ffffff' fill-opacity='0.92'/%3E%3Ccircle cx='120' cy='146' r='2.2' fill='%23f9a8d4' fill-opacity='0.52'/%3E%3Ccircle cx='54' cy='150' r='1.8' fill='%23eab308' fill-opacity='0.44'/%3E%3Ccircle cx='14' cy='76' r='2' fill='%23fde047' fill-opacity='0.5'/%3E%3C/g%3E%3C/svg%3E"),
+    radial-gradient(circle at 18% 18%, rgba(255, 255, 255, 0.92), transparent 44%),
+    radial-gradient(circle at 82% 28%, rgba(254, 240, 138, 0.44), transparent 42%),
+    linear-gradient(180deg, #fffafd 0%, #ffe6f2 54%, #fbcfe8 100%);
+  background-size: 168px 168px, auto, auto, auto;
+}
+.shelf-kids-fairy .conventional-shelf-row::before {
+  background: radial-gradient(
+    ellipse 92% 76% at 50% 48%,
+    rgba(255, 255, 255, 0.56) 0%,
+    rgba(254, 240, 138, 0.2) 48%,
+    rgba(249, 168, 212, 0.12) 78%,
+    transparent 94%
+  );
+}
+.shelf-kids-fairy .bookcase-crown {
+  height: 18px;
+  background: linear-gradient(180deg, #ffffff 0%, #fce7f3 58%, #f9a8d4 100%);
+  border-bottom: 2.5px solid #eab308;
+  box-shadow: 0 2px 8px rgba(234, 179, 8, 0.28);
+}
+.shelf-kids-fairy .bookcase-pillar {
+  width: 24px;
+  background: linear-gradient(90deg, #f9a8d4 0%, #ffffff 48%, #fce7f3 78%, #f5d061 100%);
+  border-inline: 1.5px solid #eab308;
+}
+@media (min-width: 640px) {
+  .shelf-kids-fairy .bookcase-pillar {
+    width: 44px;
+  }
+}
+.shelf-kids-fairy .bookcase-base {
+  height: 20px;
+  background: linear-gradient(180deg, #ffffff 0%, #fce7f3 52%, #f5d061 100%);
+  border-top: 2px solid #eab308;
+}
+.shelf-kids-fairy .bookcase-plank-top {
+  background: linear-gradient(180deg, #fffdf9 0%, #fff0f6 62%, #fbcfe8 100%);
+  border-top: 1px solid #f5d061;
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    inset 0 -2px 4px rgba(236, 72, 153, 0.16);
+}
+.shelf-kids-fairy .bookcase-plank-front {
+  background: linear-gradient(180deg, #ffffff 0%, #fce7f3 44%, #f9a8d4 84%, #f472b6 100%);
+  border-top: 2px solid #eab308;
+  border-bottom: 2.5px solid #ca8a04;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 6px 14px rgba(190, 24, 93, 0.18),
+    0 2px 6px rgba(234, 179, 8, 0.25);
+}
+.shelf-kids-fairy .bookcase-plank-pin {
+  background: radial-gradient(circle at 35% 30%, #ffffff, #fde047 60%, #b45309 100%);
+  box-shadow: inset 0 -1px 1px rgba(180, 83, 9, 0.35), 0 1px 0 rgba(255, 255, 255, 0.9);
+  opacity: 0.95;
+}
+.shelf-kids-fairy .bookcase-bracket-left,
+.shelf-kids-fairy .bookcase-bracket-right {
+  background: linear-gradient(180deg, #f5d061 0%, #fff0f6 42%, #f9a8d4 100%);
+  border-color: #eab308;
+  box-shadow: 0 5px 10px rgba(190, 24, 93, 0.18);
+}
+.shelf-kids-fairy .bookcase-plank-shadow {
+  background: linear-gradient(
+    180deg,
+    rgba(234, 179, 8, 0.22) 0%,
+    rgba(244, 114, 182, 0.16) 44%,
+    transparent 100%
+  );
+}
+.shelf-kids-fairy.shelf-led-kids .bookcase-plank-front,
+.shelf-kids-fairy.shelf-led-kids .bookcase-crown {
+  box-shadow:
+    0 2px 6px rgba(255, 255, 255, 0.85),
+    0 10px 24px -2px rgba(253, 224, 71, 0.42),
+    0 4px 12px rgba(244, 114, 182, 0.26);
+}
+.shelf-kids-fairy.shelf-led-kids .bookcase-plank-shadow {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.72) 0%,
+    rgba(254, 240, 138, 0.34) 40%,
+    rgba(249, 168, 212, 0.14) 75%,
+    transparent 100%
+  );
+}
+
 /* Inline Message-Bubble Note Icon inside Reader */
 .nl-inline-note-icon {
   display: inline-flex;
@@ -1785,79 +2287,79 @@ body {
 }
 
 /* ==========================================================================
-   Light Pastel Themes (Vainilla con Fresa, Azul Cielo, Lila Pastel Clarito)
+   Light Pastel & Kids Themes (Vainilla con Fresa, Azul Cielo, Lila, Bosque, Cómic Pop)
    ========================================================================== */
-:is([data-theme="vanilla-fresa-claro"], [data-theme="azul-cielo-claro"], [data-theme="lila-claro"]):not([data-night-mode="true"]) body {
+:is([data-theme="vanilla-fresa-claro"], [data-theme="azul-cielo-claro"], [data-theme="lila-claro"], [data-theme="aventura-bosque"], [data-theme="comic-pop"], [data-theme="hadas-rosa"]):not([data-night-mode="true"]) body {
   background: var(--light-body-bg) !important;
   color: var(--text-main) !important;
 }
 
-:is([data-theme="vanilla-fresa-claro"], [data-theme="azul-cielo-claro"], [data-theme="lila-claro"]):not([data-night-mode="true"]) .dark-reborn-title {
+:is([data-theme="vanilla-fresa-claro"], [data-theme="azul-cielo-claro"], [data-theme="lila-claro"], [data-theme="aventura-bosque"], [data-theme="comic-pop"], [data-theme="hadas-rosa"]):not([data-night-mode="true"]) .dark-reborn-title {
   text-shadow: var(--light-title-glow);
 }
 
 /* Crisp dark ink text on light pastel surfaces (keep book covers, dark buttons & reader pages intact) */
-:is([data-theme="vanilla-fresa-claro"], [data-theme="azul-cielo-claro"], [data-theme="lila-claro"]):not([data-night-mode="true"]) :where(.text-white, .text-white\/95, .text-white\/90, .text-white\/85, .text-white\/80, .text-gray-200, .text-gray-300):not(.bookcase-cabinet *):not(.book-cover-artwork *):not(#page-container *):not([data-theme-preview="true"] *):not(.bg-rose-600):not(.bg-red-500):not(.bg-red-600):not(.bg-purple-600):not(.bg-emerald-600):not([class*="from-pink-500"]):not([class*="from-red-600"]):not([class*="bg-purple-600"]) {
+:is([data-theme="vanilla-fresa-claro"], [data-theme="azul-cielo-claro"], [data-theme="lila-claro"], [data-theme="aventura-bosque"], [data-theme="comic-pop"], [data-theme="hadas-rosa"]):not([data-night-mode="true"]) :where(.text-white, .text-white\/95, .text-white\/90, .text-white\/85, .text-white\/80, .text-gray-200, .text-gray-300):not(.bookcase-cabinet *):not(.book-cover-artwork *):not(#page-container *):not([data-theme-preview="true"] *):not(.bg-rose-600):not(.bg-red-500):not(.bg-red-600):not(.bg-purple-600):not(.bg-emerald-600):not([class*="from-pink-500"]):not([class*="from-red-600"]):not([class*="bg-purple-600"]) {
   color: var(--text-main) !important;
 }
 
-:is([data-theme="vanilla-fresa-claro"], [data-theme="azul-cielo-claro"], [data-theme="lila-claro"]):not([data-night-mode="true"]) :where(.text-white\/75, .text-white\/70, .text-white\/60, .text-white\/50, .text-white\/45, .text-gray-400):not(.bookcase-cabinet *):not(.book-cover-artwork *):not(#page-container *):not([data-theme-preview="true"] *) {
+:is([data-theme="vanilla-fresa-claro"], [data-theme="azul-cielo-claro"], [data-theme="lila-claro"], [data-theme="aventura-bosque"], [data-theme="comic-pop"], [data-theme="hadas-rosa"]):not([data-night-mode="true"]) :where(.text-white\/75, .text-white\/70, .text-white\/60, .text-white\/50, .text-white\/45, .text-gray-400):not(.bookcase-cabinet *):not(.book-cover-artwork *):not(#page-container *):not([data-theme-preview="true"] *) {
   color: var(--text-muted) !important;
 }
 
-:is([data-theme="vanilla-fresa-claro"], [data-theme="azul-cielo-claro"], [data-theme="lila-claro"]):not([data-night-mode="true"]) :where(.hover\:text-white:hover):not(.bookcase-cabinet *):not(.book-cover-artwork *):not(.bg-rose-600):not(.bg-red-500):not(.bg-red-600):not(.bg-purple-600):not([class*="from-pink-500"]):not([class*="from-red-600"]) {
+:is([data-theme="vanilla-fresa-claro"], [data-theme="azul-cielo-claro"], [data-theme="lila-claro"], [data-theme="aventura-bosque"], [data-theme="comic-pop"], [data-theme="hadas-rosa"]):not([data-night-mode="true"]) :where(.hover\:text-white:hover):not(.bookcase-cabinet *):not(.book-cover-artwork *):not(.bg-rose-600):not(.bg-red-500):not(.bg-red-600):not(.bg-purple-600):not([class*="from-pink-500"]):not([class*="from-red-600"]) {
   color: var(--text-main) !important;
 }
 
 /* Deepen bright dark-mode-tuned accent text so it reads comfortably on light backgrounds */
-:is([data-theme="vanilla-fresa-claro"], [data-theme="azul-cielo-claro"], [data-theme="lila-claro"]):not([data-night-mode="true"]) :where(.text-purple-200, .text-purple-300):not(.bookcase-cabinet *) {
+:is([data-theme="vanilla-fresa-claro"], [data-theme="azul-cielo-claro"], [data-theme="lila-claro"], [data-theme="aventura-bosque"], [data-theme="comic-pop"], [data-theme="hadas-rosa"]):not([data-night-mode="true"]) :where(.text-purple-200, .text-purple-300):not(.bookcase-cabinet *) {
   color: #6d28d9 !important;
 }
-:is([data-theme="vanilla-fresa-claro"], [data-theme="azul-cielo-claro"], [data-theme="lila-claro"]):not([data-night-mode="true"]) :where(.text-rose-200, .text-rose-300, .text-pink-300):not(.bookcase-cabinet *) {
+:is([data-theme="vanilla-fresa-claro"], [data-theme="azul-cielo-claro"], [data-theme="lila-claro"], [data-theme="aventura-bosque"], [data-theme="comic-pop"], [data-theme="hadas-rosa"]):not([data-night-mode="true"]) :where(.text-rose-200, .text-rose-300, .text-pink-300):not(.bookcase-cabinet *) {
   color: #be185d !important;
 }
-:is([data-theme="vanilla-fresa-claro"], [data-theme="azul-cielo-claro"], [data-theme="lila-claro"]):not([data-night-mode="true"]) :where(.text-amber-300):not(.bookcase-cabinet *) {
+:is([data-theme="vanilla-fresa-claro"], [data-theme="azul-cielo-claro"], [data-theme="lila-claro"], [data-theme="aventura-bosque"], [data-theme="comic-pop"], [data-theme="hadas-rosa"]):not([data-night-mode="true"]) :where(.text-amber-300):not(.bookcase-cabinet *) {
   color: #b45309 !important;
 }
-:is([data-theme="vanilla-fresa-claro"], [data-theme="azul-cielo-claro"], [data-theme="lila-claro"]):not([data-night-mode="true"]) :where(.text-emerald-300, .text-emerald-400):not(.bookcase-cabinet *) {
+:is([data-theme="vanilla-fresa-claro"], [data-theme="azul-cielo-claro"], [data-theme="lila-claro"], [data-theme="aventura-bosque"], [data-theme="comic-pop"], [data-theme="hadas-rosa"]):not([data-night-mode="true"]) :where(.text-emerald-300, .text-emerald-400):not(.bookcase-cabinet *) {
   color: #047857 !important;
 }
-:is([data-theme="vanilla-fresa-claro"], [data-theme="azul-cielo-claro"], [data-theme="lila-claro"]):not([data-night-mode="true"]) :where(.text-indigo-300):not(.bookcase-cabinet *) {
+:is([data-theme="vanilla-fresa-claro"], [data-theme="azul-cielo-claro"], [data-theme="lila-claro"], [data-theme="aventura-bosque"], [data-theme="comic-pop"], [data-theme="hadas-rosa"]):not([data-night-mode="true"]) :where(.text-indigo-300):not(.bookcase-cabinet *) {
   color: #4338ca !important;
 }
 
 /* Soft bright card & input surfaces instead of dark translucent black boxes */
-:is([data-theme="vanilla-fresa-claro"], [data-theme="azul-cielo-claro"], [data-theme="lila-claro"]):not([data-night-mode="true"]) :where(.bg-black\/30, .bg-black\/35, .bg-black\/40, .bg-black\/45, .bg-black\/50, .bg-black\/60, .bg-black\/75, .bg-black\/80):not(.fixed):not(.bookcase-cabinet *):not(.book-cover-artwork *):not(#page-container *):not([data-theme-preview="true"]) {
+:is([data-theme="vanilla-fresa-claro"], [data-theme="azul-cielo-claro"], [data-theme="lila-claro"], [data-theme="aventura-bosque"], [data-theme="comic-pop"], [data-theme="hadas-rosa"]):not([data-night-mode="true"]) :where(.bg-black\/30, .bg-black\/35, .bg-black\/40, .bg-black\/45, .bg-black\/50, .bg-black\/60, .bg-black\/75, .bg-black\/80):not(.fixed):not(.bookcase-cabinet *):not(.book-cover-artwork *):not(#page-container *):not([data-theme-preview="true"]) {
   background-color: rgba(255, 255, 255, 0.84) !important;
 }
 
-:is([data-theme="vanilla-fresa-claro"], [data-theme="azul-cielo-claro"], [data-theme="lila-claro"]):not([data-night-mode="true"]) :where(.bg-white\/5, .bg-white\/10, .bg-white\/15, .bg-white\/20):not(.bookcase-cabinet *):not(.book-cover-artwork *) {
+:is([data-theme="vanilla-fresa-claro"], [data-theme="azul-cielo-claro"], [data-theme="lila-claro"], [data-theme="aventura-bosque"], [data-theme="comic-pop"], [data-theme="hadas-rosa"]):not([data-night-mode="true"]) :where(.bg-white\/5, .bg-white\/10, .bg-white\/15, .bg-white\/20):not(.bookcase-cabinet *):not(.book-cover-artwork *) {
   background-color: var(--light-tint) !important;
 }
 
-:is([data-theme="vanilla-fresa-claro"], [data-theme="azul-cielo-claro"], [data-theme="lila-claro"]):not([data-night-mode="true"]) :where(.hover\:bg-white\/10:hover, .hover\:bg-white\/15:hover, .hover\:bg-white\/20:hover):not(.bookcase-cabinet *):not(.book-cover-artwork *) {
+:is([data-theme="vanilla-fresa-claro"], [data-theme="azul-cielo-claro"], [data-theme="lila-claro"], [data-theme="aventura-bosque"], [data-theme="comic-pop"], [data-theme="hadas-rosa"]):not([data-night-mode="true"]) :where(.hover\:bg-white\/10:hover, .hover\:bg-white\/15:hover, .hover\:bg-white\/20:hover):not(.bookcase-cabinet *):not(.book-cover-artwork *) {
   background-color: var(--light-tint-hover) !important;
 }
 
-:is([data-theme="vanilla-fresa-claro"], [data-theme="azul-cielo-claro"], [data-theme="lila-claro"]):not([data-night-mode="true"]) :where(.border-white\/5, .border-white\/10, .border-white\/15, .border-white\/20, .border-white\/25):not(.bookcase-cabinet *):not(.book-cover-artwork *):not([data-theme-preview="true"] *) {
+:is([data-theme="vanilla-fresa-claro"], [data-theme="azul-cielo-claro"], [data-theme="lila-claro"], [data-theme="aventura-bosque"], [data-theme="comic-pop"], [data-theme="hadas-rosa"]):not([data-night-mode="true"]) :where(.border-white\/5, .border-white\/10, .border-white\/15, .border-white\/20, .border-white\/25):not(.bookcase-cabinet *):not(.book-cover-artwork *):not([data-theme-preview="true"] *) {
   border-color: var(--light-border-tint) !important;
 }
 
-:is([data-theme="vanilla-fresa-claro"], [data-theme="azul-cielo-claro"], [data-theme="lila-claro"]):not([data-night-mode="true"]) .bg-purple-950\/40,
-:is([data-theme="vanilla-fresa-claro"], [data-theme="azul-cielo-claro"], [data-theme="lila-claro"]):not([data-night-mode="true"]) .bg-purple-950\/60 {
+:is([data-theme="vanilla-fresa-claro"], [data-theme="azul-cielo-claro"], [data-theme="lila-claro"], [data-theme="aventura-bosque"], [data-theme="comic-pop"], [data-theme="hadas-rosa"]):not([data-night-mode="true"]) .bg-purple-950\/40,
+:is([data-theme="vanilla-fresa-claro"], [data-theme="azul-cielo-claro"], [data-theme="lila-claro"], [data-theme="aventura-bosque"], [data-theme="comic-pop"], [data-theme="hadas-rosa"]):not([data-night-mode="true"]) .bg-purple-950\/60 {
   background-color: var(--light-soft-badge) !important;
 }
 
-:is([data-theme="vanilla-fresa-claro"], [data-theme="azul-cielo-claro"], [data-theme="lila-claro"]):not([data-night-mode="true"]) .bg-red-950\/20 {
+:is([data-theme="vanilla-fresa-claro"], [data-theme="azul-cielo-claro"], [data-theme="lila-claro"], [data-theme="aventura-bosque"], [data-theme="comic-pop"], [data-theme="hadas-rosa"]):not([data-night-mode="true"]) .bg-red-950\/20 {
   background-color: var(--light-soft-danger) !important;
 }
 
 /* Soft pastel modal overlay instead of heavy black backdrop */
-:is([data-theme="vanilla-fresa-claro"], [data-theme="azul-cielo-claro"], [data-theme="lila-claro"]):not([data-night-mode="true"]) .fixed.inset-0:where(.bg-black\/85, .bg-black\/80, .bg-black\/75) {
+:is([data-theme="vanilla-fresa-claro"], [data-theme="azul-cielo-claro"], [data-theme="lila-claro"], [data-theme="aventura-bosque"], [data-theme="comic-pop"], [data-theme="hadas-rosa"]):not([data-night-mode="true"]) .fixed.inset-0:where(.bg-black\/85, .bg-black\/80, .bg-black\/75) {
   background-color: var(--light-modal-backdrop) !important;
 }
 
-:is([data-theme="vanilla-fresa-claro"], [data-theme="azul-cielo-claro"], [data-theme="lila-claro"]):not([data-night-mode="true"]) select option {
+:is([data-theme="vanilla-fresa-claro"], [data-theme="azul-cielo-claro"], [data-theme="lila-claro"], [data-theme="aventura-bosque"], [data-theme="comic-pop"], [data-theme="hadas-rosa"]):not([data-night-mode="true"]) select option {
   background-color: var(--light-option-bg) !important;
   color: var(--text-main) !important;
 }

@@ -22,7 +22,7 @@ import {
 } from 'lucide-react';
 import { ReadingAreaChart, ReadingBarChart } from './CustomReadingCharts';
 import { ReadingStatusBookShelf } from './ReadingStatusBookShelf';
-import { ReadingStatsData, Book, WishlistItem, VipFeatureReason } from '../types';
+import { ReadingStatsData, Book, WishlistItem, VipFeatureReason, KidsModeConfig } from '../types';
 import {
   getChartDataForDays,
   formatMinutes,
@@ -31,6 +31,7 @@ import {
   logReadingSession,
   resetReadingStatsToZero,
 } from '../utils/stats';
+import { computeKidsProgress, getKidsAgeGroupMeta } from '../utils/kidsMode';
 import { resolveCoverGradient } from '../utils/db';
 import { sanitizeImageUrl } from '../utils/sanitizeHtml';
 
@@ -53,6 +54,7 @@ interface StatsPanelProps {
   onToggleWishlistAcquired?: (id: string) => void;
   isVip?: boolean;
   onOpenVipModal?: (reason?: VipFeatureReason) => void;
+  kidsMode?: KidsModeConfig;
 }
 
 type StatsScreenTab = 'overview' | 'reading-status';
@@ -113,9 +115,11 @@ export const StatsPanel: React.FC<StatsPanelProps> = ({
   onToggleWishlistAcquired,
   isVip = false,
   onOpenVipModal,
+  kidsMode,
 }) => {
+  const kidsProgress = useMemo(() => computeKidsProgress(stats), [stats]);
   const [activeScreen, setActiveScreen] = useState<StatsScreenTab>(
-    isVip ? 'reading-status' : 'overview'
+    isVip && !kidsMode?.enabled ? 'reading-status' : 'overview'
   );
   const [modalCategory, setModalCategory] = useState<ModalBookCategory | null>(null);
   const [timeframe, setTimeframe] = useState<7 | 14 | 30>(14);
@@ -650,6 +654,74 @@ export const StatsPanel: React.FC<StatsPanelProps> = ({
                 </button>
               </div>
             </div>
+          )}
+
+          {/* Kids/Teen Badges Shelf (computed purely from real readingStats) */}
+          {kidsMode?.enabled && (
+            <section className="bg-[var(--card-bg)] border border-[var(--border-color)] rounded-3xl p-4 sm:p-6 shadow-xl space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h3 className="font-bold text-base text-white flex items-center gap-2">
+                    <span>{getKidsAgeGroupMeta(kidsMode.ageGroup).emoji}</span>
+                    <span>Tus Insignias y Stickers de Lectura</span>
+                  </h3>
+                  <p className="text-xs text-[var(--text-muted)] mt-0.5 tabular-nums">
+                    Nivel {kidsProgress.level} · {kidsProgress.levelTitle} · {kidsProgress.xp} pts · {kidsProgress.unlockedCount}/{kidsProgress.badges.length} insignias desbloqueadas
+                  </p>
+                </div>
+                <div className="w-full sm:w-44 h-2.5 rounded-full bg-black/25 overflow-hidden">
+                  <div
+                    className="h-full rounded-full transition-all duration-300"
+                    style={{
+                      width: `${Math.max(4, Math.round((kidsProgress.xpInLevel / kidsProgress.xpForNextLevel) * 100))}%`,
+                      background: 'linear-gradient(90deg, var(--accent-pink), var(--accent-purple))',
+                    }}
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                {kidsProgress.badges.map((badge) => (
+                  <div
+                    key={badge.id}
+                    className={`rounded-2xl border p-3 flex flex-col gap-1.5 transition ${
+                      badge.unlocked
+                        ? 'border-[var(--accent-pink)]/60 bg-[var(--accent-pink)]/10'
+                        : 'border-[var(--border-color)] bg-black/20 opacity-80'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className={`text-2xl leading-none ${badge.unlocked ? '' : 'grayscale opacity-50'}`}
+                        aria-hidden="true"
+                      >
+                        {badge.emoji}
+                      </span>
+                      <span
+                        className={`text-[10px] font-bold tabular-nums ${
+                          badge.unlocked ? 'text-emerald-300' : 'text-[var(--text-muted)]'
+                        }`}
+                      >
+                        {badge.unlocked ? 'Lista' : `${badge.progress}%`}
+                      </span>
+                    </div>
+                    <div className="text-xs font-bold text-white leading-tight">{badge.title}</div>
+                    <div className="text-[11px] text-[var(--text-muted)] leading-snug">{badge.goal}</div>
+                    <div className="mt-1 h-1.5 w-full rounded-full bg-black/25 overflow-hidden">
+                      <div
+                        className="h-full rounded-full"
+                        style={{
+                          width: `${badge.progress}%`,
+                          background: badge.unlocked
+                            ? '#22c55e'
+                            : 'var(--accent-purple)',
+                        }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
           )}
 
           {/* 4 Summary Metric Cards */}

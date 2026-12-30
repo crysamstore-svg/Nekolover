@@ -56,6 +56,16 @@ export const SHELF_TEXTURE_PRESETS = [
     }
   },
   {
+    id: 'fairy-kawaii',
+    name: 'Hadas Kawaii (Rosa, Blanco y Dorado)',
+    desc: 'Nubes blancas, estrellas doradas, corazones y flores pastel',
+    image: null,
+    previewStyle: {
+      background:
+        `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cpath d='M24 22 L26 27 L31 29 L26 31 L24 36 L22 31 L17 29 L22 27 Z' fill='%23eab308' fill-opacity='0.6'/%3E%3Cpath d='M70 30 C70 25 77 23 80 26 C83 22 90 24 91 29 C95 30 96 34 93 36 H71 C67 36 66 32 70 30 Z' fill='%23ffffff' fill-opacity='0.92'/%3E%3Cpath d='M42 78 C42 74 47 73 49 76.5 C51 73 56 74 56 78 C56 82.5 49 86 49 86 C49 86 42 82.5 42 78 Z' fill='%23f472b6' fill-opacity='0.48'/%3E%3Ccircle cx='96' cy='86' r='3' fill='%23fde047' fill-opacity='0.7'/%3E%3C/svg%3E"), linear-gradient(180deg, #fffafd 0%, #ffe4f1 55%, #fbcfe8 100%)`
+    }
+  },
+  {
     id: 'kawaii-beadboard',
     name: 'Madera Ciruela Satinada',
     desc: 'Tablas machihembradas suaves en tono ciruela mate',

@@ -87,6 +87,30 @@ export const SHELF_BOOKEND_CATALOG: ShelfBookendCatalogItem[] = [
     accentColor: '#fb7185',
     vipOnly: true,
   },
+  {
+    id: 'kids-rockets',
+    category: 'kids',
+    name: 'Cohetes Estelares',
+    subtitle: 'Dúo espacial listo para despegar',
+    reaction: '¡3, 2, 1… despegue hacia tu próximo capítulo!',
+    accentColor: '#38bdf8',
+  },
+  {
+    id: 'kids-owls',
+    category: 'kids',
+    name: 'Búhos Sabios',
+    subtitle: 'Búhos lectores de madera y gafas',
+    reaction: 'Los búhos cuidan tus libros y celebran tu racha.',
+    accentColor: '#f59e0b',
+  },
+  {
+    id: 'kids-fairies',
+    category: 'kids',
+    name: 'Hadas y Flores',
+    subtitle: 'Alas rosas y ramillete floral encantado',
+    reaction: 'Un toque de polvo de hadas y flores para tus libros favoritos.',
+    accentColor: '#f472b6',
+  },
 ];
 
 export const SHELF_DECOR_PRESETS: ShelfDecorPreset[] = [
@@ -161,6 +185,34 @@ export const SHELF_DECOR_PRESETS: ShelfDecorPreset[] = [
     ledGlow: true,
     hangingVines: true,
     cardAccent: '#fb7185',
+  },
+  {
+    id: 'kids',
+    name: 'Niños & Jóvenes',
+    shortLabel: 'Kids',
+    subtitle: 'Hadas, flores, unicornio, cohete, dino y búho lector',
+    description:
+      'Casita de Hadas, Ramo de Flores, Unicornio Rosa, Cohete Espacial, Mini Dino, Búho Lector y Copa Lectora.',
+    props: [
+      'kids-fairy-house',
+      'kids-flower-bouquet',
+      'kids-unicorn',
+      'kids-butterfly-jar',
+      'kids-rocket',
+      'kids-owl',
+      'kids-dino',
+      'kids-globe',
+      'kids-trophy',
+      'kids-gamepad',
+      'kids-headphones',
+      'kids-telescope',
+      'kids-plant',
+      'kids-compass',
+    ],
+    bookend: 'kids-fairies',
+    ledGlow: true,
+    hangingVines: true,
+    cardAccent: '#f472b6',
   },
 ];
 
@@ -637,7 +689,144 @@ export const SHELF_DECOR_CATALOG: ShelfDecorCatalogItem[] = [
     reaction: 'Votos de sangre y noches eternas encuadernados en sombra.',
     accentColor: '#a855f7',
   },
+
+  // 4. NIÑOS & JÓVENES (10 SVG figurines)
+  {
+    id: 'kids-rocket',
+    category: 'kids',
+    name: 'Cohete Espacial',
+    subtitle: 'Nave colorida lista para explorar galaxias',
+    reaction: '¡Listo para despegar hacia tu próxima historia!',
+    accentColor: '#f97316',
+  },
+  {
+    id: 'kids-dino',
+    category: 'kids',
+    name: 'Mini Dino Lector',
+    subtitle: 'Dinosaurio verde amigable con su libro',
+    reaction: '¡Rawr! ¡Un capítulo más antes de dormir!',
+    accentColor: '#22c55e',
+  },
+  {
+    id: 'kids-globe',
+    category: 'kids',
+    name: 'Globo Terráqueo',
+    subtitle: 'Mapa giratorio de madera y cobalto',
+    reaction: 'Cada libro te lleva a un nuevo rincón del planeta.',
+    accentColor: '#38bdf8',
+  },
+  {
+    id: 'kids-owl',
+    category: 'kids',
+    name: 'Búho Lector',
+    subtitle: 'Búho con gafas y corbatín rojo',
+    reaction: '¡Excelente lectura! Sigue así para subir de nivel.',
+    accentColor: '#f59e0b',
+  },
+  {
+    id: 'kids-headphones',
+    category: 'kids',
+    name: 'Audífonos Pop',
+    subtitle: 'Auriculares gamer azul y ámbar',
+    reaction: 'Modo concentración activado para tu historia favorita.',
+    accentColor: '#6366f1',
+  },
+  {
+    id: 'kids-trophy',
+    category: 'kids',
+    name: 'Copa Lectora',
+    subtitle: 'Trofeo dorado de campeones de lectura',
+    reaction: '¡Tu esfuerzo diario merece un gran trofeo!',
+    accentColor: '#fbbf24',
+  },
+  {
+    id: 'kids-plant',
+    category: 'kids',
+    name: 'Cactus Feliz',
+    subtitle: 'Maceta terracota con florecita rosa',
+    reaction: 'Tu hábito de leer crece cada día como esta plantita.',
+    accentColor: '#4ade80',
+  },
+  {
+    id: 'kids-telescope',
+    category: 'kids',
+    name: 'Telescopio Estelar',
+    subtitle: 'Mira estrellas y planetas desde tu estante',
+    reaction: '¡Descubre mundos y constelaciones en cada página!',
+    accentColor: '#60a5fa',
+  },
+  {
+    id: 'kids-gamepad',
+    category: 'kids',
+    name: 'Control Arcade',
+    subtitle: 'Mando retro con botones de colores',
+    reaction: '¡Nuevo logro desbloqueado: seguir leyendo!',
+    accentColor: '#f43f5e',
+  },
+  {
+    id: 'kids-compass',
+    category: 'kids',
+    name: 'Brújula Aventura',
+    subtitle: 'Brújula dorada para grandes exploradores',
+    reaction: 'Siempre apunta hacia una gran aventura.',
+    accentColor: '#eab308',
+  },
+  {
+    id: 'kids-fairy-house',
+    category: 'kids',
+    name: 'Casita de Hadas',
+    subtitle: 'Seta rosa con puertita mágica y flores',
+    reaction: 'Una casita rosada del bosque guarda cuentos encantados.',
+    accentColor: '#f472b6',
+  },
+  {
+    id: 'kids-flower-bouquet',
+    category: 'kids',
+    name: 'Ramo de Flores',
+    subtitle: 'Florero pastel con rosas, margaritas y mariposa',
+    reaction: '¡Flores frescas y alegría en cada repisa!',
+    accentColor: '#ec4899',
+  },
+  {
+    id: 'kids-butterfly-jar',
+    category: 'kids',
+    name: 'Frasco de Hadas',
+    subtitle: 'Luz rosada con mariposas y destellos',
+    reaction: 'Polvo de hadas brillante para iluminar tu lectura.',
+    accentColor: '#e879f9',
+  },
+  {
+    id: 'kids-unicorn',
+    category: 'kids',
+    name: 'Unicornio Rosa',
+    subtitle: 'Unicornio dulce con crin arcoíris y estrella',
+    reaction: 'Cree en la magia de imaginar mundos nuevos.',
+    accentColor: '#f9a8d4',
+  },
 ];
+
+// Decoraciones maduras ocultas automáticamente en Modo Niños y Jóvenes
+export const MATURE_DECOR_PROP_IDS: ReadonlySet<ShelfDecorPropId> = new Set([
+  'dark-bloody-knife',
+  'dark-bloody-skull',
+  'dark-broken-heart',
+  'dark-bloody-dagger',
+  'dark-masked-stalker',
+  'dark-black-widow',
+  'dark-ouija-board',
+  'dark-skull-rose-candles',
+  'dark-floral-skull',
+  'dark-vows-stack',
+  'dark-raven-perch',
+  'dark-candle-heart',
+  'dark-crimson-roses-vase',
+  'dark-sacred-heart',
+  'dark-crimson-hourglass',
+  'dark-black-rose-vase',
+  'dark-ghost-specter',
+  'dark-bat-stand',
+  'dark-gothic-candle',
+]);
 
 export const DEFAULT_SHELF_DECOR: ShelfDecorConfig = {
   theme: 'kawaii',
@@ -728,11 +917,24 @@ export function getPresetConfigForUser(
   };
 }
 
-export function randomizeShelfDecorConfig(isVip: boolean): ShelfDecorConfig {
-  const themes: Exclude<ShelfDecorTheme, 'none'>[] = ['kawaii', 'fantasy', 'dark'];
-  const pickedTheme = themes[Math.floor(Math.random() * themes.length)];
+export function randomizeShelfDecorConfig(
+  isVip: boolean,
+  kidsSafeOnly = false
+): ShelfDecorConfig {
+  const themes: Exclude<ShelfDecorTheme, 'none'>[] = kidsSafeOnly
+    ? ['kids', 'kawaii', 'fantasy']
+    : ['kawaii', 'fantasy', 'dark', 'kids'];
+  const pickedTheme = kidsSafeOnly
+    ? Math.random() < 0.65
+      ? 'kids'
+      : themes[Math.floor(Math.random() * themes.length)]
+    : themes[Math.floor(Math.random() * themes.length)];
 
-  const availableProps = SHELF_DECOR_CATALOG.filter((item) => isVip || !item.vipOnly);
+  const availableProps = SHELF_DECOR_CATALOG.filter(
+    (item) =>
+      (kidsSafeOnly ? item.category !== 'dark' && !MATURE_DECOR_PROP_IDS.has(item.id) : true) &&
+      (kidsSafeOnly || isVip || !item.vipOnly)
+  );
   const themeProps = availableProps.filter((item) => item.category === pickedTheme);
   const otherProps = availableProps.filter((item) => item.category !== pickedTheme);
 
@@ -754,11 +956,16 @@ export function randomizeShelfDecorConfig(isVip: boolean): ShelfDecorConfig {
     (p) => p.id
   );
 
-  const eligibleBookends = SHELF_BOOKEND_CATALOG.filter((b) => isVip || !b.vipOnly);
+  const eligibleBookends = SHELF_BOOKEND_CATALOG.filter(
+    (b) =>
+      (kidsSafeOnly ? b.category !== 'dark' : true) &&
+      (kidsSafeOnly || isVip || !b.vipOnly)
+  );
   const themeBookends = eligibleBookends.filter((b) => b.category === pickedTheme);
   const bookendPool = themeBookends.length > 0 && Math.random() < 0.72 ? themeBookends : eligibleBookends;
   const pickedBookend =
-    bookendPool[Math.floor(Math.random() * bookendPool.length)]?.id || 'readers-silhouette';
+    bookendPool[Math.floor(Math.random() * bookendPool.length)]?.id ||
+    (kidsSafeOnly ? 'kids-rockets' : 'readers-silhouette');
 
   return {
     theme: pickedTheme,

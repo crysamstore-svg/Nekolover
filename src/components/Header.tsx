@@ -60,6 +60,8 @@ interface HeaderProps {
   onOpenAudioModal?: () => void;
   isAudioPlaying?: boolean;
   onOpenThemeModal?: () => void;
+  kidsModeEnabled?: boolean;
+  onOpenKidsModal?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -87,6 +89,8 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenAudioModal,
   isAudioPlaying = false,
   onOpenThemeModal,
+  kidsModeEnabled = false,
+  onOpenKidsModal,
 }) => {
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
   const isBooksSection = currentView === 'library';
@@ -169,6 +173,31 @@ export const Header: React.FC<HeaderProps> = ({
             {hasActiveLibraryFilters && !isLibraryFiltersOpen && (
               <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-[var(--accent-pink)]" />
             )}
+          </button>
+        )}
+
+        {/* Prominent Kids & Teen Mode Button */}
+        {onOpenKidsModal && (
+          <button
+            type="button"
+            onClick={() => {
+              setIsMoreMenuOpen(false);
+              onOpenKidsModal();
+            }}
+            aria-label="Abrir Modo Niños y Jóvenes"
+            title="Modo Niños y Jóvenes (hasta 16 años): Hadas, flores, rosa, aventura y stickers"
+            className={`min-h-[36px] px-2.5 sm:px-3 py-1.5 rounded-xl border text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 shrink-0 whitespace-nowrap shadow-sm ${
+              kidsModeEnabled
+                ? 'bg-gradient-to-r from-pink-500 via-fuchsia-500 to-rose-400 text-white border-pink-200 shadow-pink-500/30'
+                : 'bg-gradient-to-r from-pink-500/20 via-fuchsia-500/20 to-amber-400/20 border-pink-400/60 text-pink-200 hover:from-pink-500/35 hover:to-amber-400/30 hover:text-white'
+            }`}
+          >
+            <span className="text-sm leading-none shrink-0" aria-hidden="true">
+              {kidsModeEnabled ? '🧚‍♀️' : '🧸'}
+            </span>
+            <span className="hidden min-[400px]:inline">
+              {kidsModeEnabled ? 'Niños ON' : 'Modo Niños'}
+            </span>
           </button>
         )}
 
@@ -517,6 +546,28 @@ export const Header: React.FC<HeaderProps> = ({
                       <Palette className="w-3.5 h-3.5 text-[var(--accent-pink)] shrink-0" />
                       <span className="truncate">Cambiar tema visual</span>
                     </span>
+                  </button>
+                )}
+
+                {/* Modo Niños y Jóvenes (hasta 16) */}
+                {onOpenKidsModal && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMoreMenuOpen(false);
+                      onOpenKidsModal();
+                    }}
+                    className={`w-full px-3 py-2 rounded-xl text-xs font-semibold hover:bg-emerald-500/15 flex items-center justify-between transition cursor-pointer ${
+                      kidsModeEnabled ? 'bg-emerald-500/15 text-emerald-200' : 'text-[var(--text-main)]'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2 min-w-0">
+                      <span className="text-sm leading-none shrink-0">🧸</span>
+                      <span className="truncate">Modo Niños y Jóvenes (hasta 16)</span>
+                    </span>
+                    {kidsModeEnabled && (
+                      <span className="text-[10px] font-bold text-emerald-300 shrink-0">Activo</span>
+                    )}
                   </button>
                 )}
 

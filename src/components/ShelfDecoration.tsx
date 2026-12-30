@@ -10,6 +10,12 @@ import {
   SHELF_DECOR_CATALOG,
   normalizeShelfDecorPropId,
 } from '../data/shelfDecorCatalog';
+import {
+  KidsBookendSvgArt,
+  KidsDecorSvgArt,
+  isKidsBookendId,
+  isKidsDecorPropId,
+} from './KidsDecorSvgArt';
 
 export type LegacyDecorationType =
   | 'pink-dragon'
@@ -26,7 +32,7 @@ function resolvePropId(type: DecorationType): ShelfDecorPropId {
   return normalizeShelfDecorPropId(String(type)) ?? 'kawaii-twin-hearts';
 }
 
-const DECOR_IMAGE_PATHS: Record<ShelfDecorPropId, string> = {
+const DECOR_IMAGE_PATHS: Partial<Record<ShelfDecorPropId, string>> = {
   // Kawaii (10)
   'kawaii-eye-left': '/decorations/kawaii/kawaii-eye-left.png',
   'kawaii-eye-right': '/decorations/kawaii/kawaii-eye-right.png',
@@ -93,6 +99,14 @@ export const ShelfDecorArt: React.FC<{ id: ShelfDecorPropId; className?: string 
   className = 'w-full h-full',
 }) => {
   const safeId = resolvePropId(id);
+  if (isKidsDecorPropId(safeId)) {
+    return (
+      <KidsDecorSvgArt
+        id={safeId}
+        className={`${className} drop-shadow-[0_4px_7px_rgba(0,0,0,0.45)] pointer-events-none select-none`}
+      />
+    );
+  }
   const src = DECOR_IMAGE_PATHS[safeId];
 
   return (
@@ -202,9 +216,8 @@ export const ShelfDecoration: React.FC<ShelfDecorationProps> = memo(({
 /* ==========================================================================
    Bookends (Sujetalibros Izquierdo & Derecho descansando sobre la repisa)
    ========================================================================== */
-const BOOKEND_IMAGE_PATHS: Record<
-  Exclude<ShelfBookendId, 'none' | 'dark-dynamic' | 'readers-silhouette'>,
-  string
+const BOOKEND_IMAGE_PATHS: Partial<
+  Record<Exclude<ShelfBookendId, 'none' | 'dark-dynamic' | 'readers-silhouette'>, string>
 > = {
   'fairy-wings': '/decorations/bookends/fairy-wings.png',
   'gothic-raven-skull': '/decorations/bookends/gothic-raven-skull.png',
@@ -217,6 +230,15 @@ export const ShelfBookendArt: React.FC<{
   className?: string;
 }> = memo(({ id, side, className = 'w-full h-full' }) => {
   const isRight = side === 'right';
+  if (isKidsBookendId(id)) {
+    return (
+      <KidsBookendSvgArt
+        id={id as 'kids-rockets' | 'kids-owls' | 'kids-fairies'}
+        side={side}
+        className={`${className} pointer-events-none select-none`}
+      />
+    );
+  }
   const resolvedId: Exclude<ShelfBookendId, 'none' | 'dark-dynamic'> =
     id === 'dark-dynamic'
       ? isRight
@@ -224,7 +246,7 @@ export const ShelfBookendArt: React.FC<{
         : 'gothic-raven-skull'
       : id;
 
-  let src: string;
+  let src: string | undefined;
   let flipRight = false;
 
   if (resolvedId === 'readers-silhouette') {
@@ -350,71 +372,114 @@ export const ShelfBookend: React.FC<ShelfBookendProps> = memo(({
    Atmospheric Bookcase Backwall Overlay (Hanging Vines, Starry Moon Wallpaper,
    Gothic Arch Vignette)
    ========================================================================== */
-export const ShelfAtmosphereBackwall: React.FC<{ config: ShelfDecorConfig }> = memo(({ config }) => {
-  if (config.theme === 'none') return null;
+export const ShelfAtmosphereBackwall: React.FC<{ config: ShelfDecorConfig; isFairy?: boolean }> = memo(({ config, isFairy = false }) => {
+  if (config.theme === 'none' && !isFairy) return null;
 
   return (
     <div className="absolute inset-0 pointer-events-none z-[1] overflow-hidden" aria-hidden="true">
-      {config.theme === 'kawaii' && (
+      {isFairy ? (
         <>
           <div
             className="absolute inset-0"
             style={{
               background:
-                'radial-gradient(circle at 50% 22%, rgba(255, 255, 255, 0.26), transparent 60%), radial-gradient(circle at 22% 18%, rgba(255, 250, 240, 0.22), transparent 55%), radial-gradient(circle at 80% 72%, rgba(252, 231, 243, 0.2), transparent 55%)',
-            }}
-          />
-          {config.hangingVines && (
-            <>
-              <HangingIvySvg side="left" variant="kawaii" />
-              <HangingIvySvg side="right" variant="kawaii" />
-            </>
-          )}
-        </>
-      )}
-
-      {config.theme === 'fantasy' && (
-        <>
-          <div
-            className="absolute inset-0"
-            style={{
-              background:
-                'radial-gradient(circle at 50% 18%, rgba(255, 253, 244, 0.25), rgba(224, 231, 255, 0.12) 48%, transparent 72%)',
-            }}
-          />
-          {config.hangingVines && (
-            <>
-              <div
-                className="absolute inset-0 opacity-38"
-                style={{
-                  backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cpath d='M48 34 A14 14 0 1 0 64 52 A11 11 0 1 1 48 34 Z' fill='%23fffbeb'/%3E%3Ccircle cx='120' cy='40' r='2' fill='%23ffffff'/%3E%3Ccircle cx='152' cy='90' r='1.6' fill='%23fef3c7'/%3E%3Ccircle cx='28' cy='112' r='1.8' fill='%23ffffff'/%3E%3Ccircle cx='96' cy='140' r='2.1' fill='%23fde68a'/%3E%3Cpath d='M138 134 L141 140 L147 142 L141 144 L138 150 L135 144 L129 142 L135 140 Z' fill='%23ffffff'/%3E%3Cpath d='M76 86 C76 78 86 74 92 78 C98 72 110 75 112 83 C118 84 121 90 116 94 H79 C73 94 72 88 76 86 Z' fill='none' stroke='%23ffffff' stroke-opacity='0.42' stroke-width='1.4'/%3E%3C/svg%3E")`,
-                  backgroundSize: '180px 180px',
-                }}
-              />
-              <HangingIvySvg side="left" variant="fantasy" />
-              <HangingIvySvg side="right" variant="fantasy" />
-            </>
-          )}
-        </>
-      )}
-
-      {config.theme === 'dark' && (
-        <>
-          <div
-            className="absolute inset-0"
-            style={{
-              background:
-                'radial-gradient(circle at 50% 24%, rgba(255, 245, 247, 0.22), rgba(254, 205, 211, 0.1) 42%, transparent 68%), radial-gradient(circle at 50% 100%, rgba(0, 0, 0, 0.42), transparent 65%)',
+                'radial-gradient(circle at 20% 16%, rgba(255, 255, 255, 0.58), transparent 46%), radial-gradient(circle at 80% 22%, rgba(254, 240, 138, 0.28), transparent 48%), radial-gradient(circle at 50% 82%, rgba(249, 168, 212, 0.24), transparent 58%)',
             }}
           />
           {config.hangingVines && (
             <div
-              className="absolute inset-0 opacity-24"
+              className="absolute inset-0 opacity-65"
               style={{
-                backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cpath d='M60 10 L75 35 L60 60 L45 35 Z' fill='none' stroke='%23ffe4e6' stroke-opacity='0.42' stroke-width='1'/%3E%3Ccircle cx='60' cy='60' r='3' fill='none' stroke='%23ffffff' stroke-opacity='0.36'/%3E%3C/svg%3E")`,
-                backgroundSize: '120px 120px',
+                backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cpath d='M28 24 L30.2 29.8 L36 32 L30.2 34.2 L28 40 L25.8 34.2 L20 32 L25.8 29.8 Z' fill='%23eab308' fill-opacity='0.65'/%3E%3Cpath d='M118 46 C118 41 124 40 126.5 44 C129 40 135 41 135 46 C135 51 126.5 55.5 126.5 55.5 C126.5 55.5 118 51 118 46 Z' fill='%23f472b6' fill-opacity='0.48'/%3E%3Cpath d='M84 110 L86 114.5 L90.5 116.5 L86 118.5 L84 123 L82 118.5 L77.5 116.5 L82 114.5 Z' fill='%23ffffff' fill-opacity='0.92'/%3E%3Ccircle cx='40' cy='128' r='2.6' fill='%23facc15' fill-opacity='0.58'/%3E%3Ccircle cx='132' cy='118' r='2.2' fill='%23f9a8d4' fill-opacity='0.62'/%3E%3C/svg%3E")`,
+                backgroundSize: '160px 160px',
               }}
             />
+          )}
+        </>
+      ) : (
+        <>
+          {config.theme === 'kawaii' && (
+            <>
+              <div
+                className="absolute inset-0"
+                style={{
+                  background:
+                    'radial-gradient(circle at 50% 22%, rgba(255, 255, 255, 0.26), transparent 60%), radial-gradient(circle at 22% 18%, rgba(255, 250, 240, 0.22), transparent 55%), radial-gradient(circle at 80% 72%, rgba(252, 231, 243, 0.2), transparent 55%)',
+                }}
+              />
+              {config.hangingVines && (
+                <>
+                  <HangingIvySvg side="left" variant="kawaii" />
+                  <HangingIvySvg side="right" variant="kawaii" />
+                </>
+              )}
+            </>
+          )}
+
+          {config.theme === 'fantasy' && (
+            <>
+              <div
+                className="absolute inset-0"
+                style={{
+                  background:
+                    'radial-gradient(circle at 50% 18%, rgba(255, 253, 244, 0.25), rgba(224, 231, 255, 0.12) 48%, transparent 72%)',
+                }}
+              />
+              {config.hangingVines && (
+                <>
+                  <div
+                    className="absolute inset-0 opacity-38"
+                    style={{
+                      backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cpath d='M48 34 A14 14 0 1 0 64 52 A11 11 0 1 1 48 34 Z' fill='%23fffbeb'/%3E%3Ccircle cx='120' cy='40' r='2' fill='%23ffffff'/%3E%3Ccircle cx='152' cy='90' r='1.6' fill='%23fef3c7'/%3E%3Ccircle cx='28' cy='112' r='1.8' fill='%23ffffff'/%3E%3Ccircle cx='96' cy='140' r='2.1' fill='%23fde68a'/%3E%3Cpath d='M138 134 L141 140 L147 142 L141 144 L138 150 L135 144 L129 142 L135 140 Z' fill='%23ffffff'/%3E%3Cpath d='M76 86 C76 78 86 74 92 78 C98 72 110 75 112 83 C118 84 121 90 116 94 H79 C73 94 72 88 76 86 Z' fill='none' stroke='%23ffffff' stroke-opacity='0.42' stroke-width='1.4'/%3E%3C/svg%3E")`,
+                      backgroundSize: '180px 180px',
+                    }}
+                  />
+                  <HangingIvySvg side="left" variant="fantasy" />
+                  <HangingIvySvg side="right" variant="fantasy" />
+                </>
+              )}
+            </>
+          )}
+
+          {config.theme === 'dark' && (
+            <>
+              <div
+                className="absolute inset-0"
+                style={{
+                  background:
+                    'radial-gradient(circle at 50% 24%, rgba(255, 245, 247, 0.22), rgba(254, 205, 211, 0.1) 42%, transparent 68%), radial-gradient(circle at 50% 100%, rgba(0, 0, 0, 0.42), transparent 65%)',
+                }}
+              />
+              {config.hangingVines && (
+                <div
+                  className="absolute inset-0 opacity-24"
+                  style={{
+                    backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cpath d='M60 10 L75 35 L60 60 L45 35 Z' fill='none' stroke='%23ffe4e6' stroke-opacity='0.42' stroke-width='1'/%3E%3Ccircle cx='60' cy='60' r='3' fill='none' stroke='%23ffffff' stroke-opacity='0.36'/%3E%3C/svg%3E")`,
+                    backgroundSize: '120px 120px',
+                  }}
+                />
+              )}
+            </>
+          )}
+          {config.theme === 'kids' && (
+            <>
+              <div
+                className="absolute inset-0"
+                style={{
+                  background:
+                    'radial-gradient(circle at 22% 18%, rgba(254, 240, 138, 0.2), transparent 52%), radial-gradient(circle at 80% 24%, rgba(125, 211, 252, 0.2), transparent 52%), radial-gradient(circle at 50% 80%, rgba(134, 239, 172, 0.14), transparent 60%)',
+                }}
+              />
+              {config.hangingVines && (
+                <div
+                  className="absolute inset-0 opacity-35"
+                  style={{
+                    backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cpath d='M28 24 L30 30 L36 32 L30 34 L28 40 L26 34 L20 32 L26 30 Z' fill='%23fde047'/%3E%3Ccircle cx='120' cy='46' r='3' fill='%237dd3fc'/%3E%3Cpath d='M86 112 L87.8 116 L92 117.5 L87.8 119 L86 123 L84.2 119 L80 117.5 L84.2 116 Z' fill='%23ffffff'/%3E%3Ccircle cx='42' cy='128' r='2.4' fill='%2386efac'/%3E%3C/svg%3E")`,
+                    backgroundSize: '160px 160px',
+                  }}
+                />
+              )}
+            </>
           )}
         </>
       )}
@@ -455,5 +520,6 @@ export const getLedGlowClass = (theme: ShelfDecorTheme, enabled: boolean): strin
   if (theme === 'kawaii') return 'shelf-led-kawaii';
   if (theme === 'fantasy') return 'shelf-led-fantasy';
   if (theme === 'dark') return 'shelf-led-dark';
+  if (theme === 'kids') return 'shelf-led-kids';
   return '';
 };

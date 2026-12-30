@@ -23,7 +23,7 @@ import {
   Download,
   Upload
 } from 'lucide-react';
-import { ReaderModeId, ThemeId, ShelfStyle, ShelfViewMode, ShelfBackgroundConfig, ShelfDecorConfig, ShelfDecorPropId, ShelfDecorTheme, VipFeatureReason } from '../types';
+import { ReaderModeId, ThemeId, ShelfStyle, ShelfViewMode, ShelfBackgroundConfig, ShelfDecorConfig, ShelfDecorPropId, ShelfDecorTheme, VipFeatureReason, KidsModeConfig } from '../types';
 import { READER_MODES, FONT_OPTIONS, THEME_OPTIONS } from '../data/defaultBooks';
 import { ShelfBackgroundModal, DEFAULT_SHELF_BG } from './ShelfBackgroundModal';
 import { ShelfDecorModal } from './ShelfDecorModal';
@@ -91,6 +91,8 @@ interface SettingsViewProps {
   onImportBackup?: (file: File) => void;
   isVip?: boolean;
   onOpenVipModal?: (reason?: VipFeatureReason) => void;
+  kidsMode?: KidsModeConfig;
+  onOpenKidsModal?: () => void;
 }
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
@@ -130,7 +132,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onImportBackup,
   isVip = false,
   onOpenVipModal,
+  kidsMode,
+  onOpenKidsModal,
 }) => {
+  const kidsSafeOnly = Boolean(kidsMode?.enabled && kidsMode.hideMatureDecor);
   const [activeTab, setActiveTab] = useState<'contrast' | 'typography' | 'margins' | 'header' | 'shelf' | 'legal'>('contrast');
   const [isBgModalOpen, setIsBgModalOpen] = useState<boolean>(false);
   const [isDecorModalOpen, setIsDecorModalOpen] = useState<boolean>(false);
@@ -159,7 +164,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   const handleRandomizeDecor = () => {
     onUpdateShelfDecorConfig?.({
-      ...randomizeShelfDecorConfig(Boolean(isVip)),
+      ...randomizeShelfDecorConfig(Boolean(isVip), kidsSafeOnly),
       hiddenSlotIds: [],
     });
   };
@@ -788,12 +793,47 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
             </div>
 
+            {/* Kids / Teen Mode Quick Card */}
+            {onOpenKidsModal && (
+              <div className="p-3.5 rounded-2xl border border-emerald-400/40 bg-emerald-500/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-start gap-2.5">
+                  <span className="text-xl leading-none shrink-0 mt-0.5">🧸</span>
+                  <div>
+                    <div className="text-xs font-bold text-white flex items-center gap-2">
+                      <span>Modo Niños y Jóvenes (hasta 16 años)</span>
+                      {kidsMode?.enabled && (
+                        <span className="text-[10px] font-bold text-emerald-300">Activo</span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
+                      Bibliotecas Casa del Árbol, Cómic y Galaxia, 6 packs de stickers desbloqueados, insignias por lectura real y filtro de adornos oscuros.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={onOpenKidsModal}
+                  className="min-h-[40px] px-4 py-2 rounded-xl bg-emerald-400 text-slate-950 font-bold text-xs hover:opacity-90 active:scale-95 transition shrink-0 cursor-pointer"
+                >
+                  {kidsMode?.enabled ? 'Configurar' : 'Activar'}
+                </button>
+              </div>
+            )}
+
             <div className="pt-3 border-t border-white/5">
               <label className="text-xs font-bold text-white block mb-2">
                 Acabado del Estante Convencional:
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {[
+                  ...(kidsMode?.enabled
+                    ? [
+                        { id: 'kids-fairy' as const, name: '🧚‍♀️ Jardín de Hadas (Niñas)', desc: 'Rosa pastel, blanco perla y dorado con hadas y flores' },
+                        { id: 'kids-treehouse' as const, name: '🌲 Casa del Árbol (Niños)', desc: 'Madera cálida, búho lector, hojas y repisas color bosque' },
+                        { id: 'kids-arcade' as const, name: '⚡ Estudio Cómic (Juvenil)', desc: 'Azul cobalto, naranja vibrante y acentos de rayo pop' },
+                        { id: 'kids-galaxy' as const, name: '🚀 Estación Galaxia (Espacio)', desc: 'Estantería espacial con Saturno, estrellas y acabado azul oro' },
+                      ]
+                    : []),
                   { id: 'kawaii-bat' as const, name: '🦇 Murci-Gato Kawaii', desc: 'Mueble arqueado púrpura mate con murci-gato, hiedra corazón y patitas' },
                   { id: 'fantasy-gold' as const, name: '✨ Fantasía Dorado & Cristal', desc: 'Mueble barroco dorado con gema aguamarina, hiedra con flores y patas esculpidas' },
                   { id: 'dark-gothic' as const, name: '🥀 Dark Romance Gótico', desc: 'Arco obsidiana con corazón carmesí, velas negras, espinas y rosas rojas' },
@@ -840,7 +880,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                           ? ' · Con sujetalibros'
                           : ''
                       } · ${
-                        effectiveDecorConfig.theme === 'kawaii'
+                        effectiveDecorConfig.theme === 'kids'
+                          ? 'Niños'
+                          : effectiveDecorConfig.theme === 'kawaii'
                           ? 'Kawaii'
                           : effectiveDecorConfig.theme === 'fantasy'
                           ? 'Fantasía'
@@ -849,8 +891,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </span>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                {SHELF_DECOR_PRESETS.map((preset) => {
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                {(kidsSafeOnly ? SHELF_DECOR_PRESETS.filter((p) => p.id !== 'dark') : SHELF_DECOR_PRESETS).map((preset) => {
                   const isActive = effectiveDecorConfig.theme === preset.id;
                   return (
                     <button
@@ -1279,6 +1321,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         }}
         isVip={isVip}
         onOpenVipModal={() => onOpenVipModal?.('shelf_decor')}
+        kidsSafeOnly={kidsSafeOnly}
       />
 
     </div>

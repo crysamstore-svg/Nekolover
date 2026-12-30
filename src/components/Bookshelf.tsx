@@ -31,7 +31,7 @@ import {
   ShelfPlankLights,
   ChristmasHolidayShelfLedge,
 } from './ChristmasDecorations';
-import { Book, BookCategory, BookCollection, BookShelfOrientation, FolderOrganizeMode, ShelfStyle, ShelfViewMode, ShelfBackgroundConfig, ShelfDecorConfig, ShelfDecorPropId, ShelfBookendId } from '../types';
+import { Book, BookCategory, BookCollection, BookShelfOrientation, FolderOrganizeMode, KidsModeConfig, ReadingStatsData, ShelfStyle, ShelfViewMode, ShelfBackgroundConfig, ShelfDecorConfig, ShelfDecorPropId, ShelfBookendId } from '../types';
 import {
   ShelfDecoration,
   ShelfBookend,
@@ -94,6 +94,29 @@ import {
   isShelfPropVip,
   isShelfBookendVip,
 } from '../data/shelfDecorCatalog';
+import {
+  KidsTreehouseCrownCrest,
+  KidsTreehousePilasters,
+  KidsTreehouseBottomApron,
+  KidsGalaxyCrownCrest,
+  KidsGalaxyPilasters,
+  KidsGalaxyBottomApron,
+  KidsArcadeCrownCrest,
+  KidsArcadePilasters,
+  KidsArcadeBottomApron,
+  KidsFairyCrownCrest,
+  KidsFairyPilasters,
+  KidsFairyBottomApron,
+} from './KidsBookcaseOrnaments';
+import {
+  getKidsBookFinish,
+  KidsBookSpineOverlay,
+  KidsBookFlatOverlay,
+  KidsBookCoverOverlay,
+  KidsBookOrnamentIcon,
+} from './KidsBookParts';
+import { KidsMotivationBar } from './KidsMotivationBar';
+import { isKidsShelfStyle } from '../utils/kidsMode';
 import { HeaderButtonsConfig } from './SettingsView';
 import { resolveCoverGradient, normalizeBookEmoji } from '../utils/db';
 import { sanitizeImageUrl } from '../utils/sanitizeHtml';
@@ -154,6 +177,9 @@ interface BookshelfProps {
   onCloseFilters?: () => void;
   onActiveFiltersChange?: (hasActive: boolean) => void;
   openAutoOrganizeTick?: number;
+  kidsMode?: KidsModeConfig;
+  readingStats?: ReadingStatsData;
+  onOpenKidsModal?: () => void;
 }
 
 export const Bookshelf: React.FC<BookshelfProps> = ({
@@ -194,6 +220,10 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
   onCloseFilters,
   onActiveFiltersChange,
   openAutoOrganizeTick = 0,
+  onNavigateToStats,
+  kidsMode,
+  readingStats,
+  onOpenKidsModal,
 }) => {
   const [activeCategory, setActiveCategory] = useState<BookCategory>('all');
   const [activeCollectionId, setActiveCollectionId] = useState<string>('all');
@@ -330,7 +360,17 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
   // Shelf Appearance & View Mode Customization (Conventional Shelf)
   const [internalShelfStyle, setInternalShelfStyle] = useState<ShelfStyle>(() => {
     const saved = localStorage.getItem('nl_shelf_style') as ShelfStyle;
-    const valid: ShelfStyle[] = ['kawaii-bat', 'fantasy-gold', 'dark-gothic', 'wood-oak', 'digital-neon'];
+    const valid: ShelfStyle[] = [
+      'kawaii-bat',
+      'fantasy-gold',
+      'dark-gothic',
+      'wood-oak',
+      'digital-neon',
+      'kids-treehouse',
+      'kids-galaxy',
+      'kids-arcade',
+      'kids-fairy',
+    ];
     return valid.includes(saved) ? saved : 'kawaii-bat';
   });
 
@@ -357,10 +397,26 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
     }
   });
 
-  const validShelfStyles: ShelfStyle[] = ['kawaii-bat', 'fantasy-gold', 'dark-gothic', 'wood-oak', 'digital-neon'];
+  const validShelfStyles: ShelfStyle[] = [
+    'kawaii-bat',
+    'fantasy-gold',
+    'dark-gothic',
+    'wood-oak',
+    'digital-neon',
+    'kids-treehouse',
+    'kids-galaxy',
+    'kids-arcade',
+    'kids-fairy',
+  ];
   const validViewModes: ShelfViewMode[] = ['mixed', 'covers', 'spines', 'stacks'];
   const rawShelfStyle = propShelfStyle ?? internalShelfStyle;
-  const shelfStyle: ShelfStyle = validShelfStyles.includes(rawShelfStyle) ? rawShelfStyle : 'kawaii-bat';
+  const candidateShelfStyle: ShelfStyle = validShelfStyles.includes(rawShelfStyle)
+    ? rawShelfStyle
+    : 'kawaii-bat';
+  const shelfStyle: ShelfStyle =
+    !kidsMode?.enabled && isKidsShelfStyle(candidateShelfStyle)
+      ? 'kawaii-bat'
+      : candidateShelfStyle;
   const rawViewMode = propViewMode ?? internalViewMode;
   const viewMode: ShelfViewMode = validViewModes.includes(rawViewMode) ? rawViewMode : 'mixed';
   const isKawaiiBatBookStyle = shelfStyle === 'kawaii-bat';
@@ -1010,6 +1066,31 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
   const getShelfBookVisual = (bookId: string, fallbackIndex: number) => {
     const orderIndex = bookOrderIndexMap.get(bookId) ?? fallbackIndex;
 
+    if (isKidsShelfStyle(shelfStyle)) {
+      const f = getKidsBookFinish(shelfStyle, bookId, orderIndex);
+      const isLightSurface = shelfStyle === 'kids-treehouse' && f.titleColor === '#451a03';
+      return {
+        isLightSurface,
+        isCuteFont: true,
+        spineBackground: f.spineBackground,
+        flatBackground: f.flatBackground,
+        coverBackground: f.coverBackground,
+        spineEdgeBorder: f.spineEdgeBorder,
+        titleColor: f.titleColor,
+        titleShadow: f.titleShadow,
+        percentColor: f.percentColor,
+        accentColor: f.accentColor,
+        chipIconColor: f.accentColor,
+        ribbonGradient: f.ribbonGradient,
+        renderSpineOverlay: () => <KidsBookSpineOverlay accentColor={f.accentColor} />,
+        renderFlatOverlay: () => <KidsBookFlatOverlay accentColor={f.accentColor} />,
+        renderCoverOverlay: () => <KidsBookCoverOverlay accentColor={f.accentColor} />,
+        renderOrnament: (className: string) => (
+          <KidsBookOrnamentIcon motif={f.motif} fill={f.iconFill} stroke={f.iconStroke} className={className} />
+        ),
+      };
+    }
+
     if (isKawaiiBatBookStyle) {
       const f = getKawaiiBatBookFinish(bookId, orderIndex);
       return {
@@ -1634,6 +1715,10 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
     'dark-gothic': 'shelf-dark-gothic',
     'wood-oak': 'shelf-wood-oak',
     'digital-neon': 'shelf-digital-neon',
+    'kids-treehouse': 'shelf-kids-treehouse',
+    'kids-galaxy': 'shelf-kids-galaxy',
+    'kids-arcade': 'shelf-kids-arcade',
+    'kids-fairy': 'shelf-kids-fairy',
   };
 
   const selectedDecorSlot = useMemo(
@@ -2330,34 +2415,72 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
           </div>
         </div>
       ) : (
-        <div
-          className={`flex-1 flex flex-col relative ${
-            shelfStyle === 'kawaii-bat' || shelfStyle === 'fantasy-gold' || shelfStyle === 'dark-gothic'
-              ? 'pt-[22px] sm:pt-[28px] pb-3 px-2 sm:px-4'
-              : 'pt-[18px] sm:pt-[22px] pb-3 px-1.5 sm:px-3'
-          }`}
-        >
-          {shelfStyle === 'wood-oak' && <WoodOakCrownCrest />}
-          {shelfStyle === 'digital-neon' && <DigitalNeonCrownCrest />}
-          <SimplePilasterAccents style={shelfStyle} />
-          {shelfStyle === 'kawaii-bat' && (
-            <>
-              <KawaiiBatCrownCompanion />
-              <KawaiiBatHangingPlanter />
-            </>
+        <div className="flex-1 flex flex-col">
+          {kidsMode?.enabled && readingStats && (
+            <KidsMotivationBar
+              kidsMode={kidsMode}
+              stats={readingStats}
+              currentShelfStyle={shelfStyle}
+              onSelectShelfStyle={handleSetShelfStyle}
+              onOpenStats={() => onNavigateToStats?.()}
+              onOpenKidsModal={() => onOpenKidsModal?.()}
+            />
           )}
-          {shelfStyle === 'fantasy-gold' && (
-            <>
-              <FantasyGoldCrownCrest />
-              <FantasyGoldBotanicalVine />
-            </>
-          )}
-          {shelfStyle === 'dark-gothic' && (
-            <>
-              <DarkGothicCrownCrest />
-              <DarkGothicRoseVines />
-            </>
-          )}
+          <div
+            className={`flex-1 flex flex-col relative ${
+              shelfStyle === 'kawaii-bat' ||
+              shelfStyle === 'fantasy-gold' ||
+              shelfStyle === 'dark-gothic' ||
+              isKidsShelfStyle(shelfStyle)
+                ? 'pt-[22px] sm:pt-[28px] pb-3 px-2 sm:px-4'
+                : 'pt-[18px] sm:pt-[22px] pb-3 px-1.5 sm:px-3'
+            }`}
+          >
+            {shelfStyle === 'wood-oak' && <WoodOakCrownCrest />}
+            {shelfStyle === 'digital-neon' && <DigitalNeonCrownCrest />}
+            <SimplePilasterAccents style={shelfStyle} />
+            {shelfStyle === 'kawaii-bat' && (
+              <>
+                <KawaiiBatCrownCompanion />
+                <KawaiiBatHangingPlanter />
+              </>
+            )}
+            {shelfStyle === 'fantasy-gold' && (
+              <>
+                <FantasyGoldCrownCrest />
+                <FantasyGoldBotanicalVine />
+              </>
+            )}
+            {shelfStyle === 'dark-gothic' && (
+              <>
+                <DarkGothicCrownCrest />
+                <DarkGothicRoseVines />
+              </>
+            )}
+            {shelfStyle === 'kids-treehouse' && (
+              <>
+                <KidsTreehouseCrownCrest />
+                <KidsTreehousePilasters />
+              </>
+            )}
+            {shelfStyle === 'kids-galaxy' && (
+              <>
+                <KidsGalaxyCrownCrest />
+                <KidsGalaxyPilasters />
+              </>
+            )}
+            {shelfStyle === 'kids-arcade' && (
+              <>
+                <KidsArcadeCrownCrest />
+                <KidsArcadePilasters />
+              </>
+            )}
+            {shelfStyle === 'kids-fairy' && (
+              <>
+                <KidsFairyCrownCrest />
+                <KidsFairyPilasters />
+              </>
+            )}
           <div
             ref={bookcaseRef}
             data-shelf-style={shelfStyle}
@@ -2387,7 +2510,18 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                 }`}
               >
                 {/* Architectural Backwall Parallax Layer */}
-                <div className="bookcase-backwall-layer" aria-hidden="true" />
+                <div
+                  className="bookcase-backwall-layer"
+                  style={
+                    shelfBgConfig?.presetId === 'fairy-kawaii' && !shelfBgConfig?.customImage
+                      ? {
+                          background: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='168' height='168' viewBox='0 0 168 168'%3E%3Cg fill='none'%3E%3Cpath d='M26 28 L28.4 33.6 L34 36 L28.4 38.4 L26 44 L23.6 38.4 L18 36 L23.6 33.6 Z' fill='%23eab308' fill-opacity='0.48'/%3E%3Cpath d='M132 108 L134 112.5 L138.5 114.5 L134 116.5 L132 121 L130 116.5 L125.5 114.5 L130 112.5 Z' fill='%23eab308' fill-opacity='0.42'/%3E%3Cpath d='M98 34 C98 28 106 25 110 29 C114 24 123 27 124 33 C129 34 131 39 127 42 H99 C94 42 93 37 98 34 Z' fill='%23ffffff' fill-opacity='0.88'/%3E%3Cpath d='M20 124 C20 119 27 117 30 120 C34 116 42 118 43 123 C47 124 49 128 45 131 H21 C17 131 16 127 20 124 Z' fill='%23ffffff' fill-opacity='0.8'/%3E%3Cg transform='translate(78 88)'%3E%3Ccircle cx='0' cy='-5' r='3.6' fill='%23f9a8d4' fill-opacity='0.6'/%3E%3Ccircle cx='4.8' cy='-1.5' r='3.6' fill='%23f9a8d4' fill-opacity='0.6'/%3E%3Ccircle cx='3' cy='4' r='3.6' fill='%23f9a8d4' fill-opacity='0.6'/%3E%3Ccircle cx='-3' cy='4' r='3.6' fill='%23f9a8d4' fill-opacity='0.6'/%3E%3Ccircle cx='-4.8' cy='-1.5' r='3.6' fill='%23f9a8d4' fill-opacity='0.6'/%3E%3Ccircle cx='0' cy='0' r='2.3' fill='%23facc15' fill-opacity='0.8'/%3E%3C/g%3E%3Cpath d='M140 50 C140 46 145 45 147 48.5 C149 45 154 46 154 50 C154 54.5 147 58 147 58 C147 58 140 54.5 140 50 Z' fill='%23f472b6' fill-opacity='0.36'/%3E%3Ccircle cx='66' cy='22' r='2.2' fill='%23ffffff' fill-opacity='0.92'/%3E%3Ccircle cx='120' cy='146' r='2.2' fill='%23f9a8d4' fill-opacity='0.52'/%3E%3Ccircle cx='54' cy='150' r='1.8' fill='%23eab308' fill-opacity='0.44'/%3E%3Ccircle cx='14' cy='76' r='2' fill='%23fde047' fill-opacity='0.5'/%3E%3C/g%3E%3C/svg%3E"), linear-gradient(180deg, #fffafd 0%, #ffe6f2 54%, #fbcfe8 100%)`,
+                          backgroundSize: '168px 168px, auto',
+                        }
+                      : undefined
+                  }
+                  aria-hidden="true"
+                />
 
                 {/* Custom user background image locked to viewport height so tall mobile shelves never over-zoom or blur */}
                 {(() => {
@@ -2450,7 +2584,7 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                 })()}
 
                 {/* Atmospheric Theme Overlay (Vines, Starry Moon Sky, Obsidian Vignette) */}
-                <ShelfAtmosphereBackwall config={effectiveDecorConfig} />
+                <ShelfAtmosphereBackwall config={effectiveDecorConfig} isFairy={shelfStyle === 'kids-fairy'} />
 
                 {/* Top Library Shelf Header - Clean & Spacious on Mobile with Scrim Contrast */}
                 {(() => {
@@ -2459,15 +2593,24 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                       ? collections.find((c) => c.id === activeCollectionId) || null
                       : null;
                   const isAnyDragging = Boolean(draggedSlotId || touchActiveSlotId);
+                  const isFairyShelf = shelfStyle === 'kids-fairy';
                   return (
                     <div
-                      className={`relative z-10 py-1.5 flex items-center justify-between gap-2 border border-white/20 bg-black/50 backdrop-blur-xs rounded-xl text-xs text-white shadow-sm ${
+                      className={`relative z-10 py-1.5 flex items-center justify-between gap-2 backdrop-blur-xs rounded-xl text-xs shadow-sm border ${
+                        isFairyShelf
+                          ? 'bg-gradient-to-r from-white/90 via-[#fff0f6]/92 to-[#fef9e7]/92 border-[#eab308] text-[#5c1937]'
+                          : 'border-white/20 bg-black/50 text-white'
+                      } ${
                         shelfStyle === 'kawaii-bat' || shelfStyle === 'fantasy-gold' || shelfStyle === 'dark-gothic'
                           ? 'mx-1 sm:mx-2 px-3 sm:px-4'
                           : 'px-2.5 sm:px-3'
                       }`}
                     >
-                      <span className="font-bold flex items-center gap-2 text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)] min-w-0">
+                      <span
+                        className={`font-bold flex items-center gap-2 min-w-0 ${
+                          isFairyShelf ? 'text-[#5c1937]' : 'text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]'
+                        }`}
+                      >
                         <span>{activeCol ? activeCol.emoji : '📚'}</span>
                         <span className="truncate uppercase">
                           {isAnyDragging
@@ -2523,9 +2666,13 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                               ? 'Cambiar organización de libros (Mixto: Lomo + Acostado / Lomos / Acostados)'
                               : 'Cambiar organización de libros (Mixto: Lomo + Acostado / Portadas / Lomos / Acostados)'
                           }
-                          className="h-8 px-2 rounded-lg bg-black/55 border border-white/25 hover:border-white text-[11px] font-semibold text-white flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
+                          className={`h-8 px-2 rounded-lg border text-[11px] font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 transition ${
+                            isFairyShelf
+                              ? 'bg-white/95 border-[#eab308] hover:bg-[#fff0f6] text-[#5c1937]'
+                              : 'bg-black/55 border-white/25 hover:border-white text-white'
+                          }`}
                         >
-                          <RotateCw className="w-3 h-3 text-[var(--accent-pink)]" />
+                          <RotateCw className={`w-3 h-3 ${isFairyShelf ? 'text-[#d4a017]' : 'text-[var(--accent-pink)]'}`} />
                           <span>
                             {effectiveViewMode === 'mixed'
                               ? 'Mixto'
@@ -2541,15 +2688,31 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                           onChange={(e) => handleSetShelfStyle(e.target.value as ShelfStyle)}
                           aria-label="Cambiar acabado de estantería"
                           title="Cambiar estilo de mueble de estantería"
-                          className="h-8 max-w-[126px] sm:max-w-none px-2 rounded-lg bg-black/55 border border-white/25 hover:border-white text-[11px] font-semibold text-white focus:outline-none focus:border-white cursor-pointer truncate"
+                          className={`h-8 max-w-[126px] sm:max-w-none px-2 rounded-lg border text-[11px] font-semibold focus:outline-none cursor-pointer truncate ${
+                            isFairyShelf
+                              ? 'bg-white/95 border-[#eab308] hover:bg-[#fff0f6] text-[#5c1937] focus:border-[#ca8a04]'
+                              : 'bg-black/55 border-white/25 hover:border-white text-white focus:border-white'
+                          }`}
                         >
-                          <option value="kawaii-bat" className="bg-[#1a1726] text-white">🦇 Murci-Gato</option>
-                          <option value="fantasy-gold" className="bg-[#1a1726] text-white">✨ Fantasía Dorado</option>
-                          <option value="dark-gothic" className="bg-[#1a1726] text-white">🥀 Dark Gótico</option>
-                          <option value="wood-oak" className="bg-[#1a1726] text-white">🪵 Roble Natural</option>
-                          <option value="digital-neon" className="bg-[#1a1726] text-white">⚡ Cristal Neón</option>
+                          {kidsMode?.enabled && (
+                            <>
+                              <option value="kids-fairy" className={isFairyShelf ? 'bg-[#fffafd] text-[#5c1937]' : 'bg-[#1a1726] text-white'}>🧚‍♀️ Jardín de Hadas</option>
+                              <option value="kids-treehouse" className={isFairyShelf ? 'bg-[#fffafd] text-[#5c1937]' : 'bg-[#1a1726] text-white'}>🌲 Casa del Árbol</option>
+                              <option value="kids-arcade" className={isFairyShelf ? 'bg-[#fffafd] text-[#5c1937]' : 'bg-[#1a1726] text-white'}>⚡ Estudio Cómic</option>
+                              <option value="kids-galaxy" className={isFairyShelf ? 'bg-[#fffafd] text-[#5c1937]' : 'bg-[#1a1726] text-white'}>🚀 Estación Galaxia</option>
+                            </>
+                          )}
+                          <option value="kawaii-bat" className={isFairyShelf ? 'bg-[#fffafd] text-[#5c1937]' : 'bg-[#1a1726] text-white'}>🦇 Murci-Gato</option>
+                          <option value="fantasy-gold" className={isFairyShelf ? 'bg-[#fffafd] text-[#5c1937]' : 'bg-[#1a1726] text-white'}>✨ Fantasía Dorado</option>
+                          <option value="dark-gothic" className={isFairyShelf ? 'bg-[#fffafd] text-[#5c1937]' : 'bg-[#1a1726] text-white'}>🥀 Dark Gótico</option>
+                          <option value="wood-oak" className={isFairyShelf ? 'bg-[#fffafd] text-[#5c1937]' : 'bg-[#1a1726] text-white'}>🪵 Roble Natural</option>
+                          <option value="digital-neon" className={isFairyShelf ? 'bg-[#fffafd] text-[#5c1937]' : 'bg-[#1a1726] text-white'}>⚡ Cristal Neón</option>
                         </select>
-                        <span className="hidden sm:inline text-[11px] font-mono font-semibold text-white tabular-nums whitespace-nowrap shrink-0">
+                        <span
+                          className={`hidden sm:inline text-[11px] font-mono font-semibold tabular-nums whitespace-nowrap shrink-0 ${
+                            isFairyShelf ? 'text-[#831843]' : 'text-white'
+                          }`}
+                        >
                           {sortedBooks.length} {sortedBooks.length === 1 ? 'TOMO' : 'TOMOS'}
                         </span>
                       </div>
@@ -2570,16 +2733,30 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                         <div className="bookcase-books-layer">
                           <div className="min-h-[168px] sm:min-h-[184px] flex items-end justify-center gap-4 px-3 sm:px-6 pt-3 pb-1">
                             {emptyShelfIdx === 0 ? (
-                              <div className="flex flex-col items-center justify-center text-center gap-2.5 bg-black/55 backdrop-blur-sm border border-white/20 rounded-2xl px-4 py-4 mb-2 max-w-md shadow-xl">
+                              <div
+                                className={`flex flex-col items-center justify-center text-center gap-2.5 backdrop-blur-sm border rounded-2xl px-4 py-4 mb-2 max-w-md shadow-xl ${
+                                  shelfStyle === 'kids-fairy'
+                                    ? 'bg-white/92 border-[#eab308]'
+                                    : 'bg-black/55 border-white/20'
+                                }`}
+                              >
                                 <span className="text-3xl leading-none">
                                   {activeCol ? activeCol.emoji : '🔍'}
                                 </span>
-                                <p className="text-xs sm:text-sm font-bold text-white">
+                                <p
+                                  className={`text-xs sm:text-sm font-bold ${
+                                    shelfStyle === 'kids-fairy' ? 'text-[#5c1937]' : 'text-white'
+                                  }`}
+                                >
                                   {activeCol
                                     ? `Estantería "${activeCol.name}" lista`
                                     : 'Sin tomos en este filtro'}
                                 </p>
-                                <p className="text-[11px] text-white/80 leading-relaxed">
+                                <p
+                                  className={`text-[11px] leading-relaxed ${
+                                    shelfStyle === 'kids-fairy' ? 'text-[#831843]' : 'text-white/80'
+                                  }`}
+                                >
                                   {activeCol
                                     ? 'Este estante de saga aún no tiene libros. Añade tus favoritos desde la biblioteca o arrastra libros sobre la pestaña de esta saga.'
                                     : 'Prueba con otro filtro o limpia la búsqueda para volver a ver toda tu biblioteca.'}
@@ -2602,7 +2779,11 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                                       setActiveCategory('all');
                                       setSearchQuery('');
                                     }}
-                                    className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold transition cursor-pointer"
+                                    className={`px-3 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
+                                      shelfStyle === 'kids-fairy'
+                                        ? 'bg-[#fce7f3] hover:bg-[#f9a8d4]/60 border border-[#eab308] text-[#5c1937]'
+                                        : 'bg-white/10 hover:bg-white/20 text-white'
+                                    }`}
                                   >
                                     Ver toda la biblioteca
                                   </button>
@@ -4216,6 +4397,11 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
           {shelfStyle === 'kawaii-bat' && <KawaiiBatCabinetFeet />}
           {shelfStyle === 'fantasy-gold' && <FantasyGoldBottomApron />}
           {shelfStyle === 'dark-gothic' && <DarkGothicBottomApron />}
+          {shelfStyle === 'kids-treehouse' && <KidsTreehouseBottomApron />}
+          {shelfStyle === 'kids-galaxy' && <KidsGalaxyBottomApron />}
+          {shelfStyle === 'kids-arcade' && <KidsArcadeBottomApron />}
+          {shelfStyle === 'kids-fairy' && <KidsFairyBottomApron />}
+          </div>
         </div>
       )}
 

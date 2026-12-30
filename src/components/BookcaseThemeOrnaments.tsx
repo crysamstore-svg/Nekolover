@@ -1,5 +1,6 @@
 import React, { memo } from 'react';
 import { ShelfStyle } from '../types';
+import { KidsShelfFrontInlay } from './KidsBookcaseOrnaments';
 
 /* ==========================================================================
    1. WOOD OAK — CLASSIC STUDY LIBRARY (ANTIQUE BRASS HARDWARE & INDEX PLAQUE)
@@ -336,6 +337,15 @@ export const DarkGothicBottomApron: React.FC = memo(() => {
    ========================================================================== */
 
 export const ShelfFrontCenterInlay: React.FC<{ style: ShelfStyle }> = memo(({ style }) => {
+  if (
+    style === 'kids-treehouse' ||
+    style === 'kids-galaxy' ||
+    style === 'kids-arcade' ||
+    style === 'kids-fairy'
+  ) {
+    return <KidsShelfFrontInlay style={style} />;
+  }
+
   if (style === 'kawaii-bat') {
     return (
       <div className="flex items-center gap-2 flex-1 max-w-[140px]" aria-hidden="true">

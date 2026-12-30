@@ -40,7 +40,7 @@ import {
   LocateFixed
 } from 'lucide-react';
 import { Book, PageSticker, TextHighlight, HighlightColor, ReaderModeId, PageNote, Quote, Bookmark, BookmarkStyleId, SavedBookmarkDesign } from '../types';
-import { KAWAII_STICKERS, FREE_CAT_STICKERS, READER_MODES } from '../data/defaultBooks';
+import { KAWAII_STICKERS, FREE_CAT_STICKERS, KIDS_STICKER_PACKS, ALL_KIDS_STICKERS, READER_MODES } from '../data/defaultBooks';
 import { getFileFromDB, saveFileToDB } from '../utils/db';
 import { parseEpubFile, ParsedEpubChapter } from '../utils/epubParser';
 import { ReadingSettingsModal, TtsVoiceOption } from './ReadingSettingsModal';
@@ -332,6 +332,7 @@ interface ReaderProps {
   ) => void;
   onRemoveBookmark?: (page: number) => void;
   onSaveBookmarkDesign?: (design: Omit<SavedBookmarkDesign, 'id' | 'createdAt'>) => void;
+  kidsModeEnabled?: boolean;
 }
 
 export const Reader: React.FC<ReaderProps> = ({
@@ -369,7 +370,8 @@ export const Reader: React.FC<ReaderProps> = ({
   savedBookmarkDesigns = [],
   onPlaceBookmark,
   onRemoveBookmark,
-  onSaveBookmarkDesign
+  onSaveBookmarkDesign,
+  kidsModeEnabled = false,
 }) => {
   const [currentPage, setCurrentPage] = useState<number>(book.currentPage || 1);
   const [totalPages, setTotalPages] = useState<number>(book.totalPages || 1);
@@ -414,6 +416,7 @@ export const Reader: React.FC<ReaderProps> = ({
   const [isStickerDrawerOpen, setIsStickerDrawerOpen] = useState<boolean>(false);
   const [stickerMenuPosition, setStickerMenuPosition] = useState<{ left: number; top: number } | null>(null);
   const [selectedStickerId, setSelectedStickerId] = useState<string | null>(null);
+  const [activeStickerPack, setActiveStickerPack] = useState<string>('hadas');
   const [defaultStickerScale, setDefaultStickerScale] = useState<number>(() => {
     const saved = localStorage.getItem('nl_default_sticker_scale');
     return saved ? Number(saved) : 1.0;
@@ -1558,9 +1561,10 @@ export const Reader: React.FC<ReaderProps> = ({
 
   // Movable Stickers logic with stick / unstick (pegar y volver a mover)
   const handleAddSticker = (emoji: string, _stickerIndex?: number) => {
-    // Restricción VIP: solo los stickers de gatitos son gratuitos, los demás requieren VIP
+    // En Modo Niños los 6 packs juveniles están desbloqueados gratis; fuera de ese modo solo gatitos son gratis sin VIP
     const isCatSticker = FREE_CAT_STICKERS.includes(emoji);
-    if (!isVip && !isCatSticker) {
+    const isKidsUnlocked = kidsModeEnabled && ALL_KIDS_STICKERS.includes(emoji);
+    if (!isVip && !isCatSticker && !isKidsUnlocked) {
       onOpenVipModal?.('stickers');
       setToastHighlight('👑 Este sticker es exclusivo para miembros VIP ($2/mes). ¡Los stickers de gatitos son gratis!');
       return;
@@ -3182,51 +3186,92 @@ export const Reader: React.FC<ReaderProps> = ({
             </div>
           </div>
 
-          {!isVip && (
-            <p className="text-[10px] text-amber-300 font-semibold mb-2 flex items-center justify-between bg-amber-400/10 px-2 py-1 rounded-lg border border-amber-400/20">
-              <span>Gratis: Stickers de gatitos 😸</span>
-              <button
-                type="button"
-                onClick={() => onOpenVipModal?.('stickers')}
-                className="underline hover:text-white flex items-center gap-1"
-              >
-                <span>VIP: Todos los stickers</span>
-                <span>👑</span>
-              </button>
-            </p>
-          )}
+          {kidsModeEnabled ? (
+            <>
+              <div className="flex items-center gap-1 mb-2 overflow-x-auto pb-1 scrollbar-none">
+                {KIDS_STICKER_PACKS.map((pack) => (
+                  <button
+                    key={pack.id}
+                    type="button"
+                    onClick={() => setActiveStickerPack(pack.id)}
+                    className={`min-h-[30px] px-2.5 py-1 rounded-lg text-[10px] font-bold whitespace-nowrap shrink-0 transition flex items-center gap-1 ${
+                      activeStickerPack === pack.id
+                        ? 'bg-[var(--accent-pink)] text-black shadow-sm'
+                        : 'bg-black/40 text-[var(--text-muted)] hover:text-white border border-white/10'
+                    }`}
+                  >
+                    <span>{pack.emoji}</span>
+                    <span>{pack.label}</span>
+                  </button>
+                ))}
+              </div>
 
-          <div className="grid grid-cols-6 gap-2 max-h-48 overflow-y-auto p-1 scrollbar-none">
-            {KAWAII_STICKERS.map((emoji, idx) => {
-              const isCat = FREE_CAT_STICKERS.includes(emoji);
-              const isLocked = !isVip && !isCat;
-              return (
-                <button
-                  key={idx}
-                  onClick={() => {
-                    if (isLocked) {
-                      onOpenVipModal?.('stickers');
-                      return;
-                    }
-                    handleAddSticker(emoji, idx);
-                  }}
-                  className={`text-2xl p-1.5 rounded-xl transition transform hover:scale-125 flex items-center justify-center border relative active:scale-95 ${
-                    isLocked
-                      ? 'bg-black/50 border-amber-400/30 opacity-75 hover:border-amber-400'
-                      : 'bg-black/40 hover:bg-white/15 border-transparent hover:border-[var(--accent-pink)]'
-                  }`}
-                  title={isLocked ? 'Sticker Exclusivo VIP ($2/mes) 👑 (Solo gatitos son gratis)' : 'Pegar sticker'}
-                >
-                  <span>{emoji}</span>
-                  {isLocked && (
-                    <span className="absolute -top-1 -right-1 text-[9px] leading-none">
-                      👑
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
+              <div className="grid grid-cols-6 gap-2 max-h-48 overflow-y-auto p-1 scrollbar-none">
+                {(
+                  KIDS_STICKER_PACKS.find((p) => p.id === activeStickerPack)?.stickers ||
+                  KIDS_STICKER_PACKS[0].stickers
+                ).map((emoji, idx) => (
+                  <button
+                    key={`${activeStickerPack}-${idx}`}
+                    type="button"
+                    onClick={() => handleAddSticker(emoji, idx)}
+                    className="text-2xl p-1.5 rounded-xl transition transform hover:scale-125 flex items-center justify-center border active:scale-95 bg-black/40 hover:bg-white/15 border-transparent hover:border-[var(--accent-pink)]"
+                    title="Pegar sticker"
+                  >
+                    <span>{emoji}</span>
+                  </button>
+                ))}
+              </div>
+            </>
+          ) : (
+            <>
+              {!isVip && (
+                <p className="text-[10px] text-amber-300 font-semibold mb-2 flex items-center justify-between bg-amber-400/10 px-2 py-1 rounded-lg border border-amber-400/20">
+                  <span>Gratis: Stickers de gatitos 😸</span>
+                  <button
+                    type="button"
+                    onClick={() => onOpenVipModal?.('stickers')}
+                    className="underline hover:text-white flex items-center gap-1"
+                  >
+                    <span>VIP: Todos los stickers</span>
+                    <span>👑</span>
+                  </button>
+                </p>
+              )}
+
+              <div className="grid grid-cols-6 gap-2 max-h-48 overflow-y-auto p-1 scrollbar-none">
+                {KAWAII_STICKERS.map((emoji, idx) => {
+                  const isCat = FREE_CAT_STICKERS.includes(emoji);
+                  const isLocked = !isVip && !isCat;
+                  return (
+                    <button
+                      key={idx}
+                      onClick={() => {
+                        if (isLocked) {
+                          onOpenVipModal?.('stickers');
+                          return;
+                        }
+                        handleAddSticker(emoji, idx);
+                      }}
+                      className={`text-2xl p-1.5 rounded-xl transition transform hover:scale-125 flex items-center justify-center border relative active:scale-95 ${
+                        isLocked
+                          ? 'bg-black/50 border-amber-400/30 opacity-75 hover:border-amber-400'
+                          : 'bg-black/40 hover:bg-white/15 border-transparent hover:border-[var(--accent-pink)]'
+                      }`}
+                      title={isLocked ? 'Sticker Exclusivo VIP ($2/mes) 👑 (Solo gatitos son gratis)' : 'Pegar sticker'}
+                    >
+                      <span>{emoji}</span>
+                      {isLocked && (
+                        <span className="absolute -top-1 -right-1 text-[9px] leading-none">
+                          👑
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          )}
 
           {currentPageStickers.length > 0 && (
             <div className="mt-2.5 pt-2 border-t border-[var(--border-color)] flex justify-between items-center text-[10px]">

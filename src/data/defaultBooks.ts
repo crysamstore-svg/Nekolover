@@ -113,6 +113,45 @@ export const THEME_OPTIONS: ThemeOption[] = [
     primary: '#f43f5e',
     card: '#210c12',
     accent: '#fda4af'
+  },
+  {
+    id: 'aventura-bosque',
+    name: 'Aventura en el Bosque',
+    subtitle: 'Menta Soleada, Madera Cálida & Hojas (Niños)',
+    icon: '🌲',
+    primary: '#15803d',
+    card: '#eef8ef',
+    accent: '#f59e0b',
+    isLight: true
+  },
+  {
+    id: 'galaxia-junior',
+    name: 'Galaxia Estelar',
+    subtitle: 'Azul Espacio, Oro & Cian Brillante (10–16)',
+    icon: '🚀',
+    primary: '#38bdf8',
+    card: '#111c3a',
+    accent: '#fbbf24'
+  },
+  {
+    id: 'comic-pop',
+    name: 'Cómic Pop',
+    subtitle: 'Azul Cobalto, Naranja Vibrante & Papel (Niños)',
+    icon: '⚡',
+    primary: '#2563eb',
+    card: '#fff8ee',
+    accent: '#f97316',
+    isLight: true
+  },
+  {
+    id: 'hadas-rosa',
+    name: 'Hadas Rosa y Dorado',
+    subtitle: 'Rosa Pastel, Blanco Perla & Dorado Mágico (Niñas)',
+    icon: '🧚‍♀️',
+    primary: '#ec4899',
+    card: '#fff5f9',
+    accent: '#eab308',
+    isLight: true
   }
 ];
 
@@ -194,6 +233,62 @@ export const KAWAII_STICKERS: string[] = [
   ...FREE_CAT_STICKERS,
   ...PREMIUM_STICKERS
 ];
+
+export interface StickerPack {
+  id: string;
+  label: string;
+  emoji: string;
+  stickers: string[];
+}
+
+export const KIDS_STICKER_PACKS: StickerPack[] = [
+  {
+    id: 'gatitos',
+    label: 'Gatitos',
+    emoji: '🐱',
+    stickers: FREE_CAT_STICKERS,
+  },
+  {
+    id: 'hadas',
+    label: 'Hadas & Rosa',
+    emoji: '🧚‍♀️',
+    stickers: ['🧚‍♀️', '🌸', '🌷', '🌺', '💐', '🦋', '🦄', '🎀', '💖', '👑', '🪄', '✨'],
+  },
+  {
+    id: 'espacio',
+    label: 'Aventura',
+    emoji: '🚀',
+    stickers: ['🚀', '🛸', '🪐', '⭐', '🌟', '☄️', '🔭', '🧭', '🗺️', '🏔️', '🌈', '⛵'],
+  },
+  {
+    id: 'animales',
+    label: 'Animales',
+    emoji: '🦊',
+    stickers: ['🦊', '🐼', '🐨', '🐰', '🦁', '🐯', '🦄', '🐬', '🦖', '🦉', '🐸', '🦋'],
+  },
+  {
+    id: 'juegos',
+    label: 'Cómic & Pop',
+    emoji: '🎮',
+    stickers: ['🎮', '🎧', '🎨', '🎸', '⚡', '🔥', '🏆', '🥇', '🏅', '🧩', '🎲', '💥'],
+  },
+  {
+    id: 'alegria',
+    label: 'Alegría',
+    emoji: '🎉',
+    stickers: ['🍦', '🍕', '🍩', '🍪', '🧁', '🍓', '🍉', '🎈', '🎉', '💖', '😎', '🤩'],
+  },
+  {
+    id: 'lectura',
+    label: 'Lectura',
+    emoji: '📚',
+    stickers: ['📚', '✏️', '🎒', '🔬', '💡', '🌻', '🌸', '🍀', '💎', '🎯', '✅', '✨'],
+  },
+];
+
+export const ALL_KIDS_STICKERS: string[] = Array.from(
+  new Set(KIDS_STICKER_PACKS.flatMap((p) => p.stickers))
+);
 
 export const DEFAULT_BOOKS: Book[] = [
   {

@@ -2,7 +2,25 @@ export type BookCategory = 'all' | 'reading' | 'unread' | 'completed' | 'abandon
 
 export type BookType = 'demo' | 'pdf' | 'epub' | 'text';
 
-export type ShelfStyle = 'kawaii-bat' | 'fantasy-gold' | 'dark-gothic' | 'wood-oak' | 'digital-neon';
+export type ShelfStyle =
+  | 'kawaii-bat'
+  | 'fantasy-gold'
+  | 'dark-gothic'
+  | 'wood-oak'
+  | 'digital-neon'
+  | 'kids-treehouse'
+  | 'kids-galaxy'
+  | 'kids-arcade'
+  | 'kids-fairy';
+
+export type KidsAgeGroup = 'explorador' | 'aventura' | 'juvenil';
+
+export interface KidsModeConfig {
+  enabled: boolean;
+  ageGroup: KidsAgeGroup;
+  readerName: string;
+  hideMatureDecor: boolean;
+}
 
 export type ShelfViewMode = 'mixed' | 'covers' | 'spines' | 'stacks';
 
@@ -170,7 +188,11 @@ export type ThemeId =
   | 'lila-claro'
   | 'nocturno'
   | 'brujita-lavanda'
-  | 'carmesi-vampiro';
+  | 'carmesi-vampiro'
+  | 'aventura-bosque'
+  | 'galaxia-junior'
+  | 'comic-pop'
+  | 'hadas-rosa';
 
 export interface ThemeOption {
   id: ThemeId;
@@ -227,7 +249,7 @@ export interface ShelfBackgroundConfig {
   positionY?: number; // 0 to 100 (%)
 }
 
-export type ShelfDecorTheme = 'none' | 'kawaii' | 'dark' | 'fantasy';
+export type ShelfDecorTheme = 'none' | 'kawaii' | 'dark' | 'fantasy' | 'kids';
 
 export type ShelfBookendId =
   | 'none'
@@ -235,7 +257,10 @@ export type ShelfBookendId =
   | 'fairy-wings'
   | 'gothic-raven-skull'
   | 'dark-rose-sword'
-  | 'dark-dynamic';
+  | 'dark-dynamic'
+  | 'kids-rockets'
+  | 'kids-owls'
+  | 'kids-fairies';
 
 export type ShelfDecorPropId =
   // Kawaii props (10)
@@ -296,7 +321,22 @@ export type ShelfDecorPropId =
   | 'dark-crimson-roses-vase'
   | 'dark-sacred-heart'
   | 'dark-crimson-hourglass'
-  | 'dark-skull-rose-candles';
+  | 'dark-skull-rose-candles'
+  // Kids & Teen SVG props (14)
+  | 'kids-rocket'
+  | 'kids-dino'
+  | 'kids-globe'
+  | 'kids-owl'
+  | 'kids-headphones'
+  | 'kids-trophy'
+  | 'kids-plant'
+  | 'kids-telescope'
+  | 'kids-gamepad'
+  | 'kids-compass'
+  | 'kids-fairy-house'
+  | 'kids-flower-bouquet'
+  | 'kids-butterfly-jar'
+  | 'kids-unicorn';
 
 export interface ShelfDecorConfig {
   theme: ShelfDecorTheme;
