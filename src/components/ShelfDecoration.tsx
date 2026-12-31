@@ -117,7 +117,7 @@ export const ShelfDecorArt: React.FC<{ id: ShelfDecorPropId; className?: string 
       draggable={false}
       loading="lazy"
       decoding="async"
-      className={`${className} object-contain object-bottom drop-shadow-[0_4px_8px_rgba(0,0,0,0.68)] pointer-events-none select-none`}
+      className={`${className} object-contain object-bottom drop-shadow-[0_2px_4px_rgba(0,0,0,0.52)] pointer-events-none select-none`}
     />
   );
 });
@@ -266,7 +266,7 @@ export const ShelfBookendArt: React.FC<{
       draggable={false}
       loading="lazy"
       decoding="async"
-      className={`${className} object-contain object-bottom drop-shadow-[0_4px_8px_rgba(0,0,0,0.72)] pointer-events-none select-none ${
+      className={`${className} object-contain object-bottom drop-shadow-[0_2px_4px_rgba(0,0,0,0.55)] pointer-events-none select-none ${
         flipRight ? '-scale-x-100' : ''
       }`}
     />

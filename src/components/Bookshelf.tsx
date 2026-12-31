@@ -116,6 +116,7 @@ import {
   KidsBookOrnamentIcon,
 } from './KidsBookParts';
 import { KidsBookCoverArt } from './KidsBookCoverArt';
+import { NormalBookCoverArt } from './NormalBookCoverArt';
 import { KidsMotivationBar } from './KidsMotivationBar';
 import { isKidsShelfStyle } from '../utils/kidsMode';
 import { HeaderButtonsConfig } from './SettingsView';
@@ -3352,104 +3353,99 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                                 className="relative w-full aspect-[2/3] rounded-r-md rounded-l-sm shadow-[0_4px_10px_rgba(0,0,0,0.85)] overflow-hidden border group-hover:border-[var(--accent-pink)]/65 flex flex-col justify-between p-1.5 pl-2.5 text-left book-cover-shadow"
                                 style={{ borderColor: coverVisual.spineEdgeBorder }}
                               >
-                                <div
-                                  className="absolute inset-0 opacity-95"
-                                  style={{ background: coverVisual.coverBackground }}
-                                />
-                                {coverVisual.renderCoverOverlay()}
-                                <div className="relative z-10 flex items-center justify-between gap-0.5">
-                                  <button
-                                    onClick={(e) => onToggleFavorite(book.id, e)}
-                                    className={`p-0.5 rounded-full border transition ${
-                                      coverVisual.isLightSurface
-                                        ? 'bg-white/65 border-white/80 hover:bg-white/90'
-                                        : 'bg-black/45 hover:bg-black/65'
-                                    }`}
-                                    style={{
-                                      color: coverVisual.chipIconColor,
-                                      ...(!coverVisual.isLightSurface
-                                        ? { borderColor: coverVisual.spineEdgeBorder }
-                                        : {}),
-                                    }}
-                                    title={book.favorite ? 'Quitar de favoritos' : 'Añadir a favoritos'}
-                                  >
-                                    <Heart
-                                      className={`w-2.5 h-2.5 ${
-                                        book.favorite ? 'fill-rose-500 text-rose-500' : ''
-                                      }`}
-                                    />
-                                  </button>
-                                  <span
-                                    className={`text-[7px] font-mono font-bold uppercase px-1 rounded border ${
-                                      coverVisual.isLightSurface
-                                        ? 'bg-white/65 border-white/80'
-                                        : 'bg-black/45'
-                                    }`}
-                                    style={{
-                                      color: coverVisual.titleColor,
-                                      ...(!coverVisual.isLightSurface
-                                        ? { borderColor: coverVisual.spineEdgeBorder }
-                                        : {}),
-                                    }}
-                                  >
-                                    {book.type === 'epub' ? 'EPUB' : book.type === 'pdf' ? 'PDF' : 'NEKO'}
-                                  </span>
-                                </div>
-                                <div className="relative z-10 flex flex-col items-center text-center my-auto py-0.5 px-0.5">
-                                  <span
-                                    className={`w-6 h-6 sm:w-7 sm:h-7 rounded-full border flex items-center justify-center shadow-inner mb-1 ${
-                                      coverVisual.isLightSurface
-                                        ? 'bg-white/55 border-white/75'
-                                        : 'bg-black/30'
-                                    }`}
-                                    style={
-                                      !coverVisual.isLightSurface
-                                        ? { borderColor: coverVisual.spineEdgeBorder }
-                                        : undefined
-                                    }
-                                  >
-                                    {coverVisual.renderOrnament('w-3.5 h-3.5 sm:w-4 sm:h-4')}
-                                  </span>
-                                  <h4
-                                    className={`${
-                                      coverVisual.isCuteFont
-                                        ? 'font-cute font-bold'
-                                        : 'font-serif font-semibold tracking-wide'
-                                    } text-[8px] sm:text-[9.5px] line-clamp-2 leading-tight`}
-                                    style={{
-                                      color: coverVisual.titleColor,
-                                      textShadow: coverVisual.titleShadow,
-                                    }}
-                                  >
-                                    {book.title}
-                                  </h4>
-                                </div>
-                                <div className="relative z-10">
-                                  <div
-                                    className="text-[7px] font-mono font-bold mb-0.5 leading-none"
-                                    style={{
-                                      color: coverVisual.percentColor,
-                                      textShadow: coverVisual.titleShadow,
-                                    }}
-                                  >
-                                    {percent}%
-                                  </div>
-                                  <div
-                                    className={`w-full h-[3px] rounded-full overflow-hidden border ${
-                                      coverVisual.isLightSurface
-                                        ? 'bg-black/20 border-white/40'
-                                        : 'bg-black/45 border-white/20'
-                                    }`}
-                                  >
-                                    <div
-                                      className="h-full rounded-full"
-                                      style={{
-                                        width: `${percent}%`,
-                                        backgroundColor: coverVisual.accentColor,
-                                      }}
-                                    />
-                                  </div>
-                                </div>
+                                {(() => {
+                                  const safeRealCover = sanitizeImageUrl(book.coverImage);
+                                  const showRealCover = Boolean(
+                                    safeRealCover && failedCoverUrls[book.id] !== safeRealCover
+                                  );
+                                  const orderIdx = bookOrderIndexMap.get(book.id) ?? segIdx;
+                                  return (
+                                    <>
+                                      {showRealCover && safeRealCover ? (
+                                        <img
+                                          src={safeRealCover}
+                                          alt={`Portada de ${book.title}`}
+                                          draggable={false}
+                                          loading="lazy"
+                                          decoding="async"
+                                          onError={() =>
+                                            setFailedCoverUrls((prev) =>
+                                              prev[book.id] === safeRealCover
+                                                ? prev
+                                                : { ...prev, [book.id]: safeRealCover }
+                                            )
+                                          }
+                                          className="absolute inset-0 w-full h-full object-cover"
+                                        />
+                                      ) : isKidsShelfStyle(shelfStyle) ? (
+                                        <KidsBookCoverArt
+                                          style={shelfStyle}
+                                          bookId={book.id}
+                                          orderIndex={orderIdx}
+                                          className="absolute inset-0 w-full h-full"
+                                        />
+                                      ) : (
+                                        <NormalBookCoverArt
+                                          style={shelfStyle}
+                                          bookId={book.id}
+                                          orderIndex={orderIdx}
+                                          className="absolute inset-0 w-full h-full"
+                                        />
+                                      )}
+                                      <div
+                                        aria-hidden="true"
+                                        className="absolute inset-y-0 left-0 w-2 bg-gradient-to-r from-black/40 via-white/15 to-transparent pointer-events-none z-[2]"
+                                      />
+                                      <div
+                                        aria-hidden="true"
+                                        className="absolute inset-x-0 bottom-0 h-[44%] bg-gradient-to-t from-black/80 via-black/42 to-transparent pointer-events-none z-[2]"
+                                      />
+                                      <div className="relative z-10 flex items-center justify-between gap-0.5">
+                                        <button
+                                          onClick={(e) => onToggleFavorite(book.id, e)}
+                                          className="p-0.5 rounded-full border bg-black/55 border-white/40 hover:bg-black/75 text-white transition"
+                                          title={book.favorite ? 'Quitar de favoritos' : 'Añadir a favoritos'}
+                                        >
+                                          <Heart
+                                            className={`w-2.5 h-2.5 ${
+                                              book.favorite ? 'fill-rose-500 text-rose-500' : ''
+                                            }`}
+                                          />
+                                        </button>
+                                        <span className="text-[7px] font-mono font-bold uppercase px-1 rounded border bg-black/65 border-white/35 text-white">
+                                          {book.type === 'epub' ? 'EPUB' : book.type === 'pdf' ? 'PDF' : 'NEKO'}
+                                        </span>
+                                      </div>
+                                      <div className="relative z-10 flex flex-col justify-end text-center mt-auto pt-1 pb-0.5">
+                                        {!showRealCover && (
+                                          <h4
+                                            className={`${
+                                              coverVisual.isCuteFont
+                                                ? 'font-cute font-bold'
+                                                : 'font-serif font-semibold tracking-wide'
+                                            } text-[8px] sm:text-[9.5px] line-clamp-2 leading-tight text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.92)]`}
+                                          >
+                                            {book.title}
+                                          </h4>
+                                        )}
+                                      </div>
+                                      <div className="relative z-10">
+                                        <div className="text-[7px] font-mono font-bold mb-0.5 leading-none text-[#fef08a] drop-shadow-[0_1px_2px_rgba(0,0,0,0.92)]">
+                                          {percent}%
+                                        </div>
+                                        <div className="w-full h-[3px] rounded-full overflow-hidden border bg-black/50 border-white/35">
+                                          <div
+                                            className="h-full rounded-full"
+                                            style={{
+                                              width: `${percent}%`,
+                                              backgroundColor: coverVisual.accentColor,
+                                            }}
+                                          />
+                                        </div>
+                                      </div>
+                                    </>
+                                  );
+                                })()}
                               </div>
                             </div>
                           );
@@ -3786,67 +3782,59 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                                 <span className="hidden sm:inline">Opciones</span>
                               </div>
                             )}
-                            {/* Background: Real illustrative coverImage or themed SVG storybook art in Kids Mode, otherwise collector finish */}
+                            {/* Background: Real illustrative coverImage or themed SVG cover art in BOTH Kids & Normal modes */}
                             {(() => {
                               const isKidsBookCover = Boolean(kidsMode?.enabled && isKidsShelfStyle(shelfStyle));
-                              const safeRealCover =
-                                isKidsBookCover
-                                  ? sanitizeImageUrl(book.coverImage)
-                                  : null;
+                              const safeRealCover = sanitizeImageUrl(book.coverImage);
                               const showRealCover = Boolean(safeRealCover && failedCoverUrls[book.id] !== safeRealCover);
                               const bookOrderIdx = bookOrderIndexMap.get(book.id) ?? 0;
 
-                              if (isKidsBookCover) {
-                                return (
-                                  <>
-                                    {showRealCover && safeRealCover ? (
-                                      <img
-                                        src={safeRealCover}
-                                        alt={`Portada de ${book.title}`}
-                                        draggable={false}
-                                        loading="lazy"
-                                        decoding="async"
-                                        onError={() =>
-                                          setFailedCoverUrls((prev) =>
-                                            prev[book.id] === safeRealCover
-                                              ? prev
-                                              : { ...prev, [book.id]: safeRealCover }
-                                          )
-                                        }
-                                        className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                                      />
-                                    ) : (
-                                      <KidsBookCoverArt
-                                        style={shelfStyle}
-                                        bookId={book.id}
-                                        orderIndex={bookOrderIdx}
-                                        className="absolute inset-0 w-full h-full group-hover:scale-105 transition-transform duration-300"
-                                      />
-                                    )}
-                                    {/* Realistic hardcover left spine crease & soft glossy sheen */}
-                                    <div
-                                      aria-hidden="true"
-                                      className="absolute inset-y-0 left-0 w-2.5 bg-gradient-to-r from-black/35 via-white/18 to-transparent pointer-events-none z-[2]"
-                                    />
-                                    <div
-                                      aria-hidden="true"
-                                      className="absolute inset-x-0 bottom-0 h-[44%] bg-gradient-to-t from-black/78 via-black/42 to-transparent pointer-events-none z-[2]"
-                                    />
-                                    <div
-                                      className="absolute inset-[2px] rounded-[4px] border border-white/35 pointer-events-none z-[3]"
-                                      aria-hidden="true"
-                                    />
-                                  </>
-                                );
-                              }
-
                               return (
                                 <>
+                                  {showRealCover && safeRealCover ? (
+                                    <img
+                                      src={safeRealCover}
+                                      alt={`Portada de ${book.title}`}
+                                      draggable={false}
+                                      loading="lazy"
+                                      decoding="async"
+                                      onError={() =>
+                                        setFailedCoverUrls((prev) =>
+                                          prev[book.id] === safeRealCover
+                                            ? prev
+                                            : { ...prev, [book.id]: safeRealCover }
+                                        )
+                                      }
+                                      className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                                    />
+                                  ) : isKidsBookCover ? (
+                                    <KidsBookCoverArt
+                                      style={shelfStyle}
+                                      bookId={book.id}
+                                      orderIndex={bookOrderIdx}
+                                      className="absolute inset-0 w-full h-full group-hover:scale-105 transition-transform duration-300"
+                                    />
+                                  ) : (
+                                    <NormalBookCoverArt
+                                      style={shelfStyle}
+                                      bookId={book.id}
+                                      orderIndex={bookOrderIdx}
+                                      className="absolute inset-0 w-full h-full group-hover:scale-105 transition-transform duration-300"
+                                    />
+                                  )}
+                                  {/* Realistic hardcover left spine crease & soft glossy sheen */}
                                   <div
-                                    className="absolute inset-0 opacity-95 group-hover:scale-105 transition-transform duration-300"
-                                    style={{ background: coverVisual.coverBackground }}
+                                    aria-hidden="true"
+                                    className="absolute inset-y-0 left-0 w-2.5 bg-gradient-to-r from-black/38 via-white/18 to-transparent pointer-events-none z-[2]"
                                   />
-                                  {coverVisual.renderCoverOverlay()}
+                                  <div
+                                    aria-hidden="true"
+                                    className="absolute inset-x-0 bottom-0 h-[44%] bg-gradient-to-t from-black/82 via-black/44 to-transparent pointer-events-none z-[2]"
+                                  />
+                                  <div
+                                    className="absolute inset-[2px] rounded-[4px] border border-white/30 pointer-events-none z-[3]"
+                                    aria-hidden="true"
+                                  />
                                 </>
                               );
                             })()}
@@ -3861,23 +3849,11 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                             <div className="relative z-10 flex items-center justify-between gap-0.5">
                               <button
                                 onClick={(e) => onToggleFavorite(book.id, e)}
-                                className={`p-0.5 sm:p-1 rounded-full border transition ${
+                                className={`p-0.5 sm:p-1 rounded-full border transition shadow-sm ${
                                   kidsMode?.enabled
-                                    ? 'bg-white/85 border-white hover:bg-white text-rose-500 shadow-sm'
-                                    : coverVisual.isLightSurface
-                                    ? 'bg-white/65 border-white/80 hover:bg-white/90'
-                                    : 'bg-black/45 hover:bg-black/65'
+                                    ? 'bg-white/85 border-white hover:bg-white text-rose-500'
+                                    : 'bg-black/55 border-white/40 hover:bg-black/75 text-white'
                                 }`}
-                                style={
-                                  kidsMode?.enabled
-                                    ? undefined
-                                    : {
-                                        color: coverVisual.chipIconColor,
-                                        ...(!coverVisual.isLightSurface
-                                          ? { borderColor: coverVisual.spineEdgeBorder }
-                                          : {}),
-                                      }
-                                }
                                 title={book.favorite ? 'Quitar de favoritos' : 'Añadir a favoritos'}
                               >
                                 <Heart
@@ -3887,25 +3863,7 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                                 />
                               </button>
 
-                              <span
-                                className={`text-[6px] sm:text-[8px] font-mono font-bold uppercase px-1 sm:px-1.5 py-0.2 rounded-full border leading-tight ${
-                                  kidsMode?.enabled
-                                    ? 'bg-black/65 border-white/40 text-white'
-                                    : coverVisual.isLightSurface
-                                    ? 'bg-white/65 border-white/80'
-                                    : 'bg-black/45'
-                                }`}
-                                style={
-                                  kidsMode?.enabled
-                                    ? undefined
-                                    : {
-                                        color: coverVisual.titleColor,
-                                        ...(!coverVisual.isLightSurface
-                                          ? { borderColor: coverVisual.spineEdgeBorder }
-                                          : {}),
-                                      }
-                                }
-                              >
+                              <span className="text-[6px] sm:text-[8px] font-mono font-bold uppercase px-1 sm:px-1.5 py-0.2 rounded-full border leading-tight bg-black/65 border-white/40 text-white">
                                 {book.type === 'epub'
                                   ? 'EPUB'
                                   : book.type === 'pdf'
@@ -3914,102 +3872,43 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                               </span>
                             </div>
 
-                            {/* Center Cover Graphic (hidden in Kids Mode when real cover art already occupies the face) */}
-                            {kidsMode?.enabled && isKidsShelfStyle(shelfStyle) ? (
-                              (() => {
-                                const safeCheckCover = sanitizeImageUrl(book.coverImage);
-                                const hasRealCover = Boolean(
-                                  safeCheckCover && failedCoverUrls[book.id] !== safeCheckCover
-                                );
-                                return (
-                                  <div className="relative z-10 flex flex-col justify-end text-center mt-auto pt-1 pb-0.5">
-                                    {!hasRealCover && (
-                                      <>
-                                        <h4
-                                          className="font-cute font-extrabold text-[8px] sm:text-[9.5px] md:text-[10.5px] line-clamp-2 px-0.5 leading-tight text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]"
-                                        >
-                                          {book.title}
-                                        </h4>
-                                        {book.author && (
-                                          <p className="hidden sm:block text-[7.5px] md:text-[8.5px] font-medium line-clamp-1 mt-0.5 px-0.5 text-white/90 drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">
-                                            {book.author}
-                                          </p>
-                                        )}
-                                      </>
-                                    )}
-                                  </div>
-                                );
-                              })()
-                            ) : (
-                              <div className="relative z-10 flex flex-col items-center text-center my-auto py-0.5">
-                                <span
-                                  className={`w-6 h-6 sm:w-8 sm:h-8 rounded-full border flex items-center justify-center shadow-inner mb-1 group-hover:scale-105 transition-transform ${
-                                    coverVisual.isLightSurface
-                                      ? 'bg-white/55 border-white/75'
-                                      : 'bg-black/30'
-                                  }`}
-                                  style={
-                                    !coverVisual.isLightSurface
-                                      ? { borderColor: coverVisual.spineEdgeBorder }
-                                      : undefined
-                                  }
-                                >
-                                  {coverVisual.renderOrnament('w-3.5 h-3.5 sm:w-4 sm:h-4')}
-                                </span>
-                                <h4
-                                  className={`${
-                                    coverVisual.isCuteFont
-                                      ? 'font-cute font-bold'
-                                      : 'font-serif font-semibold tracking-wide'
-                                  } text-[8px] sm:text-[10px] md:text-[11px] line-clamp-2 px-0.5 leading-tight`}
-                                  style={{
-                                    color: coverVisual.titleColor,
-                                    textShadow: coverVisual.titleShadow,
-                                  }}
-                                >
-                                  {book.title}
-                                </h4>
-                                {book.author && (
-                                  <p
-                                    className="hidden sm:block text-[8px] md:text-[9px] font-medium line-clamp-1 mt-0.5 px-0.5"
-                                    style={{
-                                      color: coverVisual.percentColor,
-                                      textShadow: coverVisual.titleShadow,
-                                    }}
-                                  >
-                                    {book.author}
-                                  </p>
-                                )}
-                              </div>
-                            )}
+                            {/* Bottom Title / Author (hidden when real cover image already occupies the face) */}
+                            {(() => {
+                              const safeCheckCover = sanitizeImageUrl(book.coverImage);
+                              const hasRealCover = Boolean(
+                                safeCheckCover && failedCoverUrls[book.id] !== safeCheckCover
+                              );
+                              return (
+                                <div className="relative z-10 flex flex-col justify-end text-center mt-auto pt-1 pb-0.5">
+                                  {!hasRealCover && (
+                                    <>
+                                      <h4
+                                        className={`${
+                                          coverVisual.isCuteFont || kidsMode?.enabled
+                                            ? 'font-cute font-extrabold'
+                                            : 'font-serif font-semibold tracking-wide'
+                                        } text-[8px] sm:text-[9.5px] md:text-[10.5px] line-clamp-2 px-0.5 leading-tight text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.92)]`}
+                                      >
+                                        {book.title}
+                                      </h4>
+                                      {book.author && (
+                                        <p className="hidden sm:block text-[7.5px] md:text-[8.5px] font-medium line-clamp-1 mt-0.5 px-0.5 text-white/90 drop-shadow-[0_1px_2px_rgba(0,0,0,0.88)]">
+                                          {book.author}
+                                        </p>
+                                      )}
+                                    </>
+                                  )}
+                                </div>
+                              );
+                            })()}
 
                             {/* Bottom: Reading Progress Indicator */}
                             <div className="relative z-10">
-                              <div
-                                className={`flex items-center justify-between text-[7px] sm:text-[8px] font-mono font-bold mb-0.5 leading-none ${
-                                  kidsMode?.enabled ? 'text-[#fef08a] drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]' : ''
-                                }`}
-                                style={
-                                  kidsMode?.enabled
-                                    ? undefined
-                                    : {
-                                        color: coverVisual.percentColor,
-                                        textShadow: coverVisual.titleShadow,
-                                      }
-                                }
-                              >
+                              <div className="flex items-center justify-between text-[7px] sm:text-[8px] font-mono font-bold mb-0.5 leading-none text-[#fef08a] drop-shadow-[0_1px_2px_rgba(0,0,0,0.92)]">
                                 <span>{percent}%</span>
                                 <span className="hidden sm:inline">Pág. {book.currentPage || 1}</span>
                               </div>
-                              <div
-                                className={`w-full h-[3px] sm:h-1 rounded-full overflow-hidden border ${
-                                  kidsMode?.enabled
-                                    ? 'bg-black/50 border-white/40'
-                                    : coverVisual.isLightSurface
-                                    ? 'bg-black/20 border-white/40'
-                                    : 'bg-black/45 border-white/20'
-                                }`}
-                              >
+                              <div className="w-full h-[3px] sm:h-1 rounded-full overflow-hidden border bg-black/50 border-white/40">
                                 <div
                                   className="h-full rounded-full transition-all duration-300"
                                   style={{
