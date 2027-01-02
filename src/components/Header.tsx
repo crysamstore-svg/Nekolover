@@ -38,7 +38,6 @@ interface HeaderProps {
   onSwitchView: (view: HeaderSectionView) => void;
   isVip?: boolean;
   onOpenVipModal?: (reason?: VipFeatureReason) => void;
-  onOpenNewYearModal?: () => void;
   // Hidden filters drawer toggle (shown in library)
   isLibraryFiltersOpen?: boolean;
   onToggleLibraryFilters?: () => void;
@@ -69,7 +68,6 @@ export const Header: React.FC<HeaderProps> = ({
   onSwitchView,
   isVip,
   onOpenVipModal,
-  onOpenNewYearModal,
   isLibraryFiltersOpen = false,
   onToggleLibraryFilters,
   hasActiveLibraryFilters = false,
@@ -121,9 +119,6 @@ export const Header: React.FC<HeaderProps> = ({
         <div className="min-w-0 flex-1">
           <span className="dark-reborn-title block text-xs sm:text-lg font-bold text-white leading-tight truncate">
             NekoLover Read
-          </span>
-          <span className="block text-[10px] sm:text-[11px] text-amber-200/95 font-medium truncate">
-            Rumbo al 2027 ✨
           </span>
         </div>
       </button>
@@ -568,24 +563,6 @@ export const Header: React.FC<HeaderProps> = ({
                     {kidsModeEnabled && (
                       <span className="text-[10px] font-bold text-emerald-300 shrink-0">Activo</span>
                     )}
-                  </button>
-                )}
-
-                {/* Rumbo al 2027 */}
-                {onOpenNewYearModal && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsMoreMenuOpen(false);
-                      onOpenNewYearModal();
-                    }}
-                    className="w-full px-3 py-2 rounded-xl text-xs font-semibold hover:bg-amber-400/10 text-amber-200 flex items-center justify-between transition cursor-pointer"
-                  >
-                    <span className="flex items-center gap-2 min-w-0">
-                      <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                      <span className="truncate">Rumbo al 2027</span>
-                    </span>
-                    <span className="text-[10px] font-mono font-bold text-amber-300/90 shrink-0">2027</span>
                   </button>
                 )}
 

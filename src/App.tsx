@@ -9,7 +9,7 @@ import {
 import { DEFAULT_JOURNAL_CATEGORIES, mergeJournalCategories } from './data/journalCategories';
 import { Header } from './components/Header';
 import { Bookshelf } from './components/Bookshelf';
-import { NewYear2027Modal } from './components/NewYear2027Modal';
+import { NewYear2027Modal, NEW_YEAR_2027_GREETING_STORAGE_KEY } from './components/NewYear2027Modal';
 import { KidsModeModal } from './components/KidsModeModal';
 import { ThemeModal } from './components/ThemeModal';
 import { FontModal } from './components/FontModal';
@@ -561,8 +561,31 @@ export default function App() {
     });
   };
 
-  // Rumbo al 2027 Countdown & Celebration Modal
+  // New Year 2027 One-Time Illustrated Greeting Modal
   const [isNewYearModalOpen, setIsNewYearModalOpen] = useState(false);
+
+  useEffect(() => {
+    try {
+      if (localStorage.getItem(NEW_YEAR_2027_GREETING_STORAGE_KEY) === '1') {
+        return;
+      }
+    } catch {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setIsNewYearModalOpen(true);
+    }, 650);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  const handleCloseNewYearModal = () => {
+    setIsNewYearModalOpen(false);
+    try {
+      localStorage.setItem(NEW_YEAR_2027_GREETING_STORAGE_KEY, '1');
+    } catch {
+      // Ignore storage write errors (e.g. private browsing)
+    }
+  };
 
   // Kids & Teen Mode (up to 16 years old)
   const [kidsMode, setKidsMode] = useState<KidsModeConfig>(() => loadKidsModeConfig());
@@ -3695,7 +3718,6 @@ export default function App() {
         }}
         isVip={isVip}
         onOpenVipModal={(reason) => openVipModal(reason)}
-        onOpenNewYearModal={() => setIsNewYearModalOpen(true)}
         isLibraryFiltersOpen={isLibraryFiltersOpen}
         onToggleLibraryFilters={() => setIsLibraryFiltersOpen((prev) => !prev)}
         hasActiveLibraryFilters={hasActiveLibraryFilters}
@@ -4244,7 +4266,7 @@ export default function App() {
 
       <NewYear2027Modal
         isOpen={isNewYearModalOpen}
-        onClose={() => setIsNewYearModalOpen(false)}
+        onClose={handleCloseNewYearModal}
         onOpenStats={() => setCurrentView('stats')}
       />
 
